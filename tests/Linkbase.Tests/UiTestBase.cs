@@ -50,6 +50,10 @@ public abstract class UiTestBase : BunitContext, IAsyncLifetime
         // Explore has a question box. A test that wants one to answer registers its own compiler after this.
         Services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(new Microsoft.Extensions.Configuration.ConfigurationManager());
         Services.AddSingleton(TimeProvider.System);
+        Services.AddSingleton(TestUser);
+        Services.AddSingleton<Linkbase.Core.Security.ICurrentUserAccessor>(TestUser);
+        Services.AddSingleton<Linkbase.Core.Upload.UploadService>();
+        Services.AddScoped<Linkbase.Core.Watching.WatchBadge>();
         Services.AddSingleton<Linkbase.Core.Ask.IQuestionCompiler>(new FakeQuestionCompiler(_ => throw new Linkbase.Core.Ask.QuestionFailedException("No compiler in this test.")));
         Services.AddSingleton<Linkbase.Core.Ask.QuestionService>();
     }
@@ -237,10 +241,22 @@ public abstract class UiTestBase : BunitContext, IAsyncLifetime
 
     // The home, cleanup, path and timeline repositories. Registered again with the others when the store changes, so they
     // read the same database.
+    // Who the page tests are signed in as. Change Id to be someone else.
+    protected TestUserAccessor TestUser { get; } = new("test.user");
+
+    protected sealed class TestUserAccessor(string? id) : Linkbase.Core.Security.ICurrentUserAccessor
+    {
+        public string? Id { get; set; } = id;
+
+        public ValueTask<Linkbase.Core.Security.CurrentUser> GetAsync(CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult(new Linkbase.Core.Security.CurrentUser(Id));
+    }
+
     private void AddEverydayRepositories()
     {
         Services.AddSingleton<Linkbase.Core.Home.HomeRepository>();
         Services.AddSingleton<Linkbase.Core.Cleanup.CleanupRepository>();
+        Services.AddSingleton<Linkbase.Core.Watching.WatchRepository>();
         Services.AddSingleton<Linkbase.Core.Paths.PathRepository>();
         Services.AddSingleton<Linkbase.Core.Paths.TraceRepository>();
         Services.AddSingleton<Linkbase.Core.Timeline.TimelineRepository>();

@@ -25,7 +25,7 @@ public sealed partial class RecordRepository
         var changes = new List<RecordChange>();
         var logged = new List<PendingChange>();
         var created = await CreateInAsync(db, type, key, input, changes, logged, cancellationToken);
-        var changeSet = await ChangeRecorder.WriteAsync(db, settings, JustificationKind.Manual, kept, logged, cancellationToken: cancellationToken);
+        var changeSet = await ChangeRecorder.WriteAsync(db, settings, JustificationKind.Manual, kept, logged, actor: await users.IdAsync(cancellationToken), cancellationToken: cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         await hooks.AfterChangeAsync(changes, changeSet, cancellationToken);
 
@@ -166,7 +166,7 @@ public sealed partial class RecordRepository
         await db.SaveChangesAsync(cancellationToken);
         var after = Values(node.Props);
         var changeSet = await ChangeRecorder.WriteAsync(
-            db, settings, JustificationKind.Manual, kept, ChangeRecorder.NodeUpdated(id, oldName, before, node.Name, after).ToList(), cancellationToken: cancellationToken);
+            db, settings, JustificationKind.Manual, kept, ChangeRecorder.NodeUpdated(id, oldName, before, node.Name, after).ToList(), actor: await users.IdAsync(cancellationToken), cancellationToken: cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         await hooks.AfterChangeAsync([new RecordChange(RecordChangeKind.Updated, node.Type, id, before, after)], changeSet, cancellationToken);
     }
@@ -246,7 +246,7 @@ public sealed partial class RecordRepository
 
             await ExternalRefRepository.RemoveForNodesAsync(db, db.Nodes.Where(n => n.Id == id && n.UserId == AppUser.DefaultId).Select(n => n.Id), cancellationToken);
             await db.Nodes.Where(n => n.Id == id && n.UserId == AppUser.DefaultId).ExecuteDeleteAsync(cancellationToken);
-            changeSet = await ChangeRecorder.WriteAsync(db, settings, JustificationKind.Manual, kept, logged, cancellationToken: cancellationToken);
+            changeSet = await ChangeRecorder.WriteAsync(db, settings, JustificationKind.Manual, kept, logged, actor: await users.IdAsync(cancellationToken), cancellationToken: cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
@@ -294,7 +294,7 @@ public sealed partial class RecordRepository
         await db.SaveChangesAsync(cancellationToken);
         await CountAsync(db, source.Type, relType, target.Type, 1, cancellationToken);
         var changeSet = await ChangeRecorder.WriteAsync(
-            db, settings, JustificationKind.Manual, kept, [ChangeRecorder.LinkCreated(sourceId, relType, targetId, Values(props))], cancellationToken: cancellationToken);
+            db, settings, JustificationKind.Manual, kept, [ChangeRecorder.LinkCreated(sourceId, relType, targetId, Values(props))], actor: await users.IdAsync(cancellationToken), cancellationToken: cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         await hooks.AfterChangeAsync(LinkChanges(RecordChangeKind.Linked, source.Type, sourceId, relType, target.Type, targetId, after: Values(props)), changeSet, cancellationToken);
     }
@@ -349,7 +349,7 @@ public sealed partial class RecordRepository
         await db.SaveChangesAsync(cancellationToken);
         var after = Values(props);
         var changeSet = await ChangeRecorder.WriteAsync(
-            db, settings, JustificationKind.Manual, kept, ChangeRecorder.LinkUpdated(link.SourceId, link.RelType, link.TargetId, before, after).ToList(), cancellationToken: cancellationToken);
+            db, settings, JustificationKind.Manual, kept, ChangeRecorder.LinkUpdated(link.SourceId, link.RelType, link.TargetId, before, after).ToList(), actor: await users.IdAsync(cancellationToken), cancellationToken: cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         if (!before.SequenceEqual(after))
         {
@@ -418,7 +418,7 @@ public sealed partial class RecordRepository
         await CountAsync(db, link.SourceType, link.RelType, link.TargetType, -removed, cancellationToken);
         var changeSet = removed > 0
             ? await ChangeRecorder.WriteAsync(
-                db, settings, JustificationKind.Manual, kept, [ChangeRecorder.LinkDeleted(link.SourceId, link.RelType, link.TargetId, Values(link.Props))], cancellationToken: cancellationToken)
+                db, settings, JustificationKind.Manual, kept, [ChangeRecorder.LinkDeleted(link.SourceId, link.RelType, link.TargetId, Values(link.Props))], actor: await users.IdAsync(cancellationToken), cancellationToken: cancellationToken)
             : null;
         await transaction.CommitAsync(cancellationToken);
         if (removed > 0)

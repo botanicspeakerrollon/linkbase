@@ -259,6 +259,7 @@ public sealed partial class ModelEditor
         FieldType.Date => "a date",
         FieldType.Boolean => "a yes/no",
         FieldType.Choice => "a choice",
+        FieldType.Image => "an image",
         _ => "text",
     };
 

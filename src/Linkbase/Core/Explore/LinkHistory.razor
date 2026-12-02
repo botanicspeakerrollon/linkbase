@@ -1,5 +1,7 @@
+@using Linkbase.Core.Time
 @using System.Globalization
 @using Linkbase.Core.History
+@inject TimeProvider Time
 @inject HistoryRepository History
 
 @* One link's history in Explore's details panel: when it was made, edited or removed, and why. Nothing is shown where there is none. *@
@@ -10,7 +12,7 @@
         @foreach (var entry in _entries)
         {
             <li>
-                <span class="link-history-when">@entry.When.ToLocalTime().ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture)</span>
+                <span class="link-history-when">@Time.Format(entry.When, "d MMM yyyy HH:mm")</span>
                 @foreach (var change in entry.Changes)
                 {
                     <span>@Describe(change)</span>

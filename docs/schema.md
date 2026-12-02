@@ -273,6 +273,63 @@ runs, at the newest event, so a new hook doesn't replay the past.
 | `last_event_id` | bigint | the id of the last event the hook took. It moves on only after the hook has handled the batch |
 | `updated_at` | timestamptz | default `now()` |
 
+### `watch`
+A person's watch on a record ([watch-notifications-plan](history/watch-notifications-plan.md)). In each model's own database.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | bigint | PK, identity |
+| `user_id` | text | who watches: the same id an API key stores |
+| `node_id` | text | the record watched. No foreign key, like `external_ref`, so a deleted record's watch stays (and is invisible) |
+| `created_at` | timestamptz | default `now()` |
+
+Unique on (`user_id`, `node_id`); index on `node_id`.
+
+### `watch_notification`
+What happened to something a person watches. Written by the built-in `watch` hook for every watcher; read on the person's own
+connection, so a record they can't see drops out. It holds ids and field keys only, never values.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | bigint | PK, identity |
+| `user_id` | text | who is told |
+| `node_id` | text | the record the notification is about (either end of a link gets its own) |
+| `change_event_id` | bigint | the `change_event` it came from |
+| `ordinal` | int | the entity's place in the event, with `node_id` and `user_id` it makes a repeated delivery add nothing |
+| `kind` | text | `node` or `link` |
+| `op` | text | `create`, `update` or `delete` |
+| `fields` | text | the changed field keys, comma separated |
+| `rel` | text | for a link, the relationship type |
+| `other_id` | text | for a link, the record at the other end |
+| `created_at` | timestamptz | default `now()` |
+| `read_at` | timestamptz | null until the person marks it read |
+
+Unique on (`user_id`, `node_id`, `change_event_id`, `ordinal`); index on (`user_id`, `read_at`).
+
+### `upload_log`
+Which file was attached to which record, by whom and where (INT-6), written when `Upload:KeepLog` is on, and always for a file kept in the database. It holds names and the label; the bytes of a database-kept file are in `upload_content`.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | bigint | PK, identity |
+| `file_name`, `size_bytes`, `content_type` | text, bigint, text | what was sent |
+| `destination` | text | the `IFileDestination` id; null when the file was only kept in the database |
+| `sent_by` | text | the sender, if known |
+| `label_level`, `label_any_of`, `label_all_of` | text | the label chosen, if any |
+| `succeeded`, `detail` | bool, text | the outcome |
+| `node_id` | text | the record it was attached to. No foreign key |
+| `stored_in_database` | bool | the bytes are in `upload_content` |
+| `reference` | text | what the destination gave back to fetch the file with (an address or id). Opaque, never shown |
+| `created_at` | timestamptz | default `now()`; index |
+
+### `upload_content`
+The bytes of a file kept in the database (`Upload:Store:Database`), served on download after the record and label are checked.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `upload_id` | bigint | PK, foreign key to `upload_log.id`, no cascade |
+| `content` | bytea | the file |
+
 ### `api_key`
 Keys for the [read API](history/api-plan.md), in the default model's database only. A key is shown once when made and only a
 SHA-256 of its secret is kept.
@@ -343,4 +400,4 @@ Climbing's Insights shapes (`climbing_ascent_facts`, `climbing_trip` and the oth
 ## Migration history
 
 `__EFMigrationsHistory` has `20261115053007_InitialCreate`, the one baseline, then `20261115234803_AddChangeEvent`
-(the `change_event` table), `20261116000422_AddApiKey` (the `api_key` table), `20261116005233_AddHookPosition` (the `hook_position` table) and any later migrations in `src/Linkbase/Data/Migrations`.
+(the `change_event` table), `20261116000422_AddApiKey` (the `api_key` table), `20261116005233_AddHookPosition` (the `hook_position` table), `20261202082619_AddWatches` (the `watch` and `watch_notification` tables), `20261202090944_AddUploadLog` (the `upload_log` table), `AttachedFilesInDatabase` (the `upload_content` table, a nullable `destination`, and no `record_id`) and any later migrations in `src/Linkbase/Data/Migrations`.

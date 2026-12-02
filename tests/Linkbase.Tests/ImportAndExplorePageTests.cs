@@ -5,6 +5,8 @@ using System.Text.Json.Nodes;
 using Linkbase.Data;
 using Linkbase.Domains.Climbing.Data;
 using Linkbase.Core.Graph;
+using Linkbase.Core.History;
+using Linkbase.Core.Records;
 using Linkbase.Core.Explore;
 using Linkbase.Core.Views;
 using Microsoft.AspNetCore.Components;
@@ -313,6 +315,52 @@ public class ExplorePageTests : UiTestBase, IClassFixture<PostgresFixture>
         Sees(cut, "explore-table");
         Sees(cut, ">Sum<");
         Assert.Contains("update", GraphCalls);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Choosing_a_day_before_a_record_existed_takes_it_out_of_the_table_and_the_cards(bool table)
+    {
+        var s = await SeedAsync();
+        var cut = OpenAt(new ExploreState { Pattern = NamedRoute(s.Route), Table = table, Cards = !table }.Encode());
+        Sees(cut, table ? "explore-table-row" : "explore-card");
+        Assert.Contains(cut.FindAll(table ? "tr.explore-table-row" : ".explore-card"), r => r.TextContent.Contains(s.Route, StringComparison.Ordinal));
+
+        var picker = cut.FindComponent<MudBlazor.MudDatePicker>();
+        await cut.InvokeAsync(() => picker.Instance.DateChanged.InvokeAsync(DateTime.Today.AddDays(-2)));
+
+        cut.WaitForAssertion(() => Assert.DoesNotContain(cut.FindAll(table ? "tr.explore-table-row" : ".explore-card"), r => r.TextContent.Contains(s.Route, StringComparison.Ordinal)));
+
+        await cut.InvokeAsync(() => picker.Instance.DateChanged.InvokeAsync(null));
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll(table ? "tr.explore-table-row" : ".explore-card"), r => r.TextContent.Contains(s.Route, StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Choosing_a_day_shows_the_table_and_the_cards_with_the_values_of_that_day(bool table)
+    {
+        var s = await SeedAsync(grade: "VS 4c");
+        var store = await UseClimbingStoreAsync();
+        await using (var db = store.CreateDbContext())
+        {
+            // The records were made a week ago, and the grade was edited since.
+            await db.Nodes.ExecuteUpdateAsync(n => n.SetProperty(x => x.CreatedAt, DateTimeOffset.UtcNow.AddDays(-7)));
+        }
+
+        var values = new Dictionary<string, string?> { ["grade"] = "E2 5c", ["grade_system"] = "uk_trad", ["discipline"] = "trad", ["length_m"] = "20", ["pitches"] = "2" };
+        await Services.GetRequiredService<IRecordRepository>().UpdateAsync($"route:{s.RouteId}", new RecordInput(s.Route, values), new ChangeReason("Regraded"));
+
+        var cut = OpenAt(new ExploreState { Pattern = NamedRoute(s.Route), Table = table, Cards = !table }.Encode());
+        var rows = table ? "tr.explore-table-row" : ".explore-card";
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll(rows), r => r.TextContent.Contains("E2 5c", StringComparison.Ordinal)));
+
+        var picker = cut.FindComponent<MudBlazor.MudDatePicker>();
+        await cut.InvokeAsync(() => picker.Instance.DateChanged.InvokeAsync(DateTime.Today.AddDays(-2)));
+
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll(rows), r => r.TextContent.Contains("VS 4c", StringComparison.Ordinal)));
+        Assert.DoesNotContain(cut.FindAll(rows), r => r.TextContent.Contains("E2 5c", StringComparison.Ordinal));
     }
 
     [Fact]

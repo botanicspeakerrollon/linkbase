@@ -14,7 +14,7 @@ public sealed record HistoryChange(
 // A change set with its reason, as the timeline shows it. Only the changes that touch the record are listed.
 public sealed record HistoryEntry(
     long ChangeSetId, DateTimeOffset When, JustificationKind Kind, string? Note, string? SourceId, string? SourceKind, string? SourceComment,
-    long? ImportBatchId, long? CauseChangeSetId, IReadOnlyList<HistoryChange> Changes);
+    long? ImportBatchId, long? CauseChangeSetId, IReadOnlyList<HistoryChange> Changes, string? Actor = null);
 
 // One change near a record, in one line, for "what changed near here since...". RecordName is the record the change is to, or for
 // a link the end of it that is nearer.
@@ -150,6 +150,7 @@ public sealed class HistoryRepository(IDbContextFactory<LinkbaseDbContext> conte
                 s.Justification.SourceKind,
                 s.Justification.SourceComment,
                 s.Justification.ImportBatchId,
+                s.Justification.Actor,
                 s.CauseChangeSetId,
             })
             .ToListAsync(cancellationToken);
@@ -160,7 +161,7 @@ public sealed class HistoryRepository(IDbContextFactory<LinkbaseDbContext> conte
             e.Id, e.CreatedAt, e.Kind, e.Note, e.SourceId, e.SourceKind, e.SourceComment, e.ImportBatchId, e.CauseChangeSetId,
             changes.Where(c => c.ChangeSetId == e.Id)
                 .Select(c => new HistoryChange(c.EntityKind, c.Op, c.EntityId, c.FieldKey, c.RelType, c.RelatedId, null, c.OldValue, c.NewValue))
-                .ToList())).ToList();
+                .ToList(), e.Actor)).ToList();
 
         if (entries.Count < PageSize && !changes.Any(c => c.Op == ChangeOp.Create))
         {
@@ -303,6 +304,7 @@ public sealed class HistoryRepository(IDbContextFactory<LinkbaseDbContext> conte
                 s.Justification.SourceKind,
                 s.Justification.SourceComment,
                 s.Justification.ImportBatchId,
+                s.Justification.Actor,
                 s.CauseChangeSetId,
             })
             .ToListAsync(cancellationToken);
@@ -319,7 +321,7 @@ public sealed class HistoryRepository(IDbContextFactory<LinkbaseDbContext> conte
                 var other = c.EntityKind == ChangeEntityKind.Link ? (c.EntityId == nodeId ? c.RelatedId : c.EntityId) : null;
                 return new HistoryChange(c.EntityKind, c.Op, c.EntityId, c.FieldKey, c.RelType, c.RelatedId,
                     other is null ? null : names.GetValueOrDefault(other) ?? other, c.OldValue, c.NewValue);
-            }).ToList())).ToList();
+            }).ToList(), e.Actor)).ToList();
 
         // A record an import added has no changes of its own, because creates aren't logged row by row. Its first entry comes
         // from the batch, at the end of the history.

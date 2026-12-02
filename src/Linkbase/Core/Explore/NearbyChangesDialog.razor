@@ -1,11 +1,13 @@
+@using Linkbase.Core.Time
 @using System.Globalization
 @using Linkbase.Core.History
+@inject TimeProvider Time
 @inject HistoryRepository History
 
 @* What changed in a record's neighbourhood since a date: to it, to what it is linked to, and to their links. *@
 <MudDialog>
     <DialogContent>
-        <MudDatePicker Label="Since" Variant="Variant.Outlined" Margin="Margin.Dense" Date="_since" DateChanged="ChooseAsync" MaxDate="DateTime.Today"
+        <MudDatePicker Label="Since" Variant="Variant.Outlined" Margin="Margin.Dense" Date="_since" DateChanged="ChooseAsync" MaxDate="Time.LocalToday()"
                        DateFormat="yyyy-MM-dd" Class="mb-2" />
         @if (_busy)
         {
@@ -22,7 +24,7 @@
                     @foreach (var change in _changes)
                     {
                         <tr>
-                            <td class="nearby-when">@change.When.ToLocalTime().ToString("d MMM HH:mm", CultureInfo.InvariantCulture)</td>
+                            <td class="nearby-when">@Time.Format(change.When, "d MMM HH:mm")</td>
                             <td>@change.RecordName</td>
                             <td>@change.Description@(string.IsNullOrWhiteSpace(change.Note) ? "" : $" ({change.Note})")</td>
                         </tr>
@@ -44,18 +46,18 @@
     [CascadingParameter] private IMudDialogInstance Instance { get; set; } = null!;
     [Parameter, EditorRequired] public GraphNode Node { get; set; } = null!;
 
-    private DateTime? _since = DateTime.Today.AddDays(-30);
+    private DateTime? _since;
     private bool _busy = true;
     private IReadOnlyList<NearbyChange> _changes = [];
 
-    protected override Task OnInitializedAsync() => ChooseAsync(_since);
+    protected override Task OnInitializedAsync() => ChooseAsync(null);
 
     private async Task ChooseAsync(DateTime? date)
     {
-        _since = date ?? DateTime.Today.AddDays(-30);
+        _since = date ?? Time.LocalToday().AddDays(-30);
         _busy = true;
-        var local = DateTime.SpecifyKind(_since.Value.Date, DateTimeKind.Local);
-        _changes = await History.NearbyAsync(Node.Id, new DateTimeOffset(local));
+        var local = _since.Value.Date;
+        _changes = await History.NearbyAsync(Node.Id, Time.ToInstant(local));
         _busy = false;
     }
 }

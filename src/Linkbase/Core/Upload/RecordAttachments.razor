@@ -1,0 +1,257 @@
+@using System.Globalization
+@using Linkbase.Core.Security
+@inject UploadService Uploads
+@inject IViewerResolver Viewers
+@inject ISnackbar Snackbar
+
+@* The files attached to one record, newest first, each a download that goes through the app so the label is checked again.
+   Where the deployment has somewhere to send files, the record also gets an Attach a file panel (key u on the record page):
+   choose a file, choose a label if the model has them, press Attach (or Ctrl+Enter). Hidden when there is nothing to list
+   and nothing to do. *@
+@if (_files.Count > 0 || _options?.Available == true)
+{
+    <MudText Typo="Typo.h6" HtmlTag="h2" Class="mt-6 mb-2">Attachments</MudText>
+}
+
+@if (_files.Count > 0)
+{
+    <MudList T="string" Dense="true" Class="record-attachments">
+        @foreach (var file in _files)
+        {
+            <MudListItem T="string">
+                <div class="d-flex align-center" style="gap: 8px">
+                    @if (file.CanFetch)
+                    {
+                        <a href="/uploads/@file.Id" download="@file.FileName" rel="noopener">@file.FileName</a>
+                    }
+                    else
+                    {
+                        <span>@file.FileName</span>
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Can't be fetched</MudChip>
+                    }
+                    <MudText Typo="Typo.caption" Style="color: var(--mud-palette-text-secondary)">
+                        @FormatSize(file.SizeBytes) · @file.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)@(file.SentBy is null ? "" : $" · {file.SentBy}")@(file.Label is null ? "" : $" · {file.Label}")
+                    </MudText>
+                </div>
+            </MudListItem>
+        }
+    </MudList>
+}
+
+@if (_options?.Available == true)
+{
+    @if (!_open)
+    {
+        <MudButton OnClick="OpenAsync" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.AttachFile" Class="mt-2">Attach a file</MudButton>
+    }
+    else
+    {
+        <MudPaper Class="pa-4 mt-2" Elevation="1" @onkeydown="OnKey" id="attach-panel">
+            <MudText Typo="Typo.body2" Class="mb-2" Style="color: var(--mud-palette-text-secondary)">
+                @Where()
+                @if (_options.CanLabel)
+                {
+                    <text>The label says who may see it. You can only choose values you hold yourself.</text>
+                }
+            </MudText>
+
+            <MudFileUpload T="IBrowserFile" FilesChanged="Choose" MaxFileSize="_options.MaxBytes">
+                <CustomContent Context="upload">
+                    <MudButton OnClick="@upload.OpenFilePickerAsync" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.UploadFile">@(_file is null ? "Choose a file" : "Choose another file")</MudButton>
+                </CustomContent>
+                <SelectedTemplate />
+            </MudFileUpload>
+            @if (_file is not null)
+            {
+                <MudText Typo="Typo.body2" Class="mt-2">@_file.Name (@FormatSize(_file.Size))</MudText>
+            }
+
+            @if (_options.Destinations.Count > 1 || (_options.Destinations.Count == 1 && _options.StoreInDatabase))
+            {
+                <MudSelect T="string" @bind-Value="_destination" Label="Send to" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-3" Style="max-width: 24rem">
+                    @if (_options.StoreInDatabase)
+                    {
+                        <MudSelectItem T="string" Value="@("")">Nowhere, only keep it here</MudSelectItem>
+                    }
+                    @foreach (var (id, name) in _options.Destinations)
+                    {
+                        <MudSelectItem T="string" Value="@id">@name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+
+            @if (_options.CanLabel)
+            {
+                <div class="mt-3" style="max-width: 24rem">
+                    @if (_options.Security!.Level is { } level)
+                    {
+                        <MudSelect T="string" @bind-Value="_level" Label="@level.Name" Clearable="true" Placeholder="None" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2">
+                            @foreach (var value in (level.Values ?? []).Where((_, i) => _viewer is null || i <= _viewer.Level))
+                            {
+                                <MudSelectItem T="string" Value="@value">@value</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+
+                    @foreach (var (key, part) in _options.Security.Parts.Where(p => p.Key != ModelSecurity.LevelKey))
+                    {
+                        var held = key == ModelSecurity.AnyOfKey ? _viewer?.AnyOf : _viewer?.AllOf;
+                        var known = (part.Values ?? []).Where(v => held is null || held.Contains(v)).ToList();
+                        <MudSelect T="string" MultiSelection="true" SelectedValues="Chosen(key)" SelectedValuesChanged="@(v => _sets[key] = v.ToList())"
+                                   Label="@part.Name" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2">
+                            @foreach (var value in known)
+                            {
+                                <MudSelectItem T="string" Value="@value">@value</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                </div>
+            }
+
+            <div class="d-flex mt-2" style="gap: 8px">
+                <MudButton OnClick="AttachAsync" Disabled="@(_file is null || _busy)" Color="Color.Primary" Variant="Variant.Filled"
+                           StartIcon="@Icons.Material.Filled.AttachFile">Attach</MudButton>
+                <MudButton OnClick="Close" Disabled="_busy" Variant="Variant.Text">Cancel</MudButton>
+            </div>
+            @if (_busy)
+            {
+                <MudProgressLinear Indeterminate="true" Class="mt-2" />
+            }
+
+            @if (_message is not null)
+            {
+                <MudAlert Severity="@(_ok ? Severity.Success : Severity.Warning)" Dense="true" Class="mt-3">@_message</MudAlert>
+            }
+        </MudPaper>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public string RecordId { get; set; } = "";
+
+    private IReadOnlyList<Attachment> _files = [];
+    private UploadOptions? _options;
+    private Viewer? _viewer;
+    private string? _loaded;
+    private bool _open;
+    private IBrowserFile? _file;
+    private string? _destination;
+    private string? _level;
+    private readonly Dictionary<string, List<string>> _sets = [];
+    private bool _busy;
+    private bool _ok;
+    private string? _message;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded != RecordId)
+        {
+            _loaded = RecordId;
+            _open = false;
+            _file = null;
+            _message = null;
+            _options ??= await Uploads.OptionsAsync();
+            if (_options.CanLabel && _viewer is null)
+            {
+                _viewer = await Viewers.ResolveAsync(_options.Security!);
+            }
+
+            _destination ??= _options.Destinations.Count == 1 ? _options.Destinations[0].Id : _options.Destinations.Count == 0 ? "" : null;
+            _files = await Uploads.AttachmentsAsync(RecordId);
+        }
+    }
+
+    // The record page's hotkey calls this. It does nothing where files can't be attached.
+    public async Task OpenAsync()
+    {
+        if (_options?.Available != true)
+        {
+            return;
+        }
+
+        _open = true;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void Close()
+    {
+        _open = false;
+        _file = null;
+        _message = null;
+    }
+
+    private IReadOnlyCollection<string> Chosen(string key) => _sets.TryGetValue(key, out var v) ? v : [];
+
+    private string Where()
+    {
+        var o = _options!;
+        var place = o.Destinations.Count == 1 ? o.Destinations[0].Name : "the place you choose";
+        return (o.StoreInDatabase, o.Destinations.Count > 0) switch
+        {
+            (true, true) => $"The file is kept here and can also be sent to {place}, and is listed on this record.",
+            (true, false) => "The file is kept here and listed on this record.",
+            _ => $"The file is handed to {place} and listed here.",
+        };
+    }
+
+    private static string FormatSize(long bytes) =>
+        bytes < 1024 ? $"{bytes} B" : bytes < 1024 * 1024 ? $"{bytes / 1024.0:0.#} KB" : $"{bytes / 1024.0 / 1024.0:0.#} MB";
+
+    private void Choose(IBrowserFile? file)
+    {
+        _file = file;
+        _message = null;
+    }
+
+    private async Task OnKey(KeyboardEventArgs e)
+    {
+        if (e.CtrlKey && e.Key == "Enter" && _file is not null && !_busy)
+        {
+            await AttachAsync();
+        }
+        else if (e.Key == "Escape" && !_busy)
+        {
+            Close();
+        }
+    }
+
+    private async Task AttachAsync()
+    {
+        if (_file is null || _options is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        _message = null;
+        try
+        {
+            await using var stream = _file.OpenReadStream(_options.MaxBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            var label = _options.CanLabel
+                ? new LabelValue(_level, _sets.GetValueOrDefault(ModelSecurity.AnyOfKey) ?? [], _sets.GetValueOrDefault(ModelSecurity.AllOfKey) ?? [])
+                : null;
+            var outcome = await Uploads.AttachAsync(RecordId, _file.Name, _file.ContentType, buffer.ToArray(), _destination, label);
+            _ok = outcome.Succeeded;
+            _message = outcome.Message;
+            if (outcome.Succeeded)
+            {
+                _file = null;
+                _open = false;
+                Snackbar.Add(outcome.Message, Severity.Success);
+            }
+        }
+        catch (IOException)
+        {
+            _ok = false;
+            _message = $"The file is over the {_options.MaxBytes / 1024 / 1024} MB limit.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        _files = await Uploads.AttachmentsAsync(RecordId);
+    }
+}

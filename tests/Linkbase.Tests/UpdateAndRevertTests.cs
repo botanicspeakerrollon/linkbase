@@ -348,4 +348,98 @@ public sealed class UpdateAndRevertTests(PostgresFixture fixture) : IDisposable,
         Assert.Contains("imports page", (await Assert.ThrowsAsync<LinkbaseValidationException>(() => reverter.RevertAsync(import))).Message);
         Assert.Contains("no such change", (await Assert.ThrowsAsync<LinkbaseValidationException>(() => reverter.RevertAsync(999_999))).Message);
     }
+
+    [Fact]
+    public async Task Reverting_a_create_removes_the_record_unless_it_was_edited_since()
+    {
+        var (factory, records, reverter) = await WithPersonAsync();
+        await records.CreateAsync("Person", "z2", TestModels.Person("Yan Brown"), new ChangeReason("Added"));
+        await reverter.RevertAsync(await LatestAsync(factory, "person:z2"));
+        Assert.Null(await records.GetAsync("Person", "z2"));
+
+        await records.CreateAsync("Person", "z3", TestModels.Person("Xia Cole"), new ChangeReason("Added"));
+        var created = await LatestAsync(factory, "person:z3");
+        await records.UpdateAsync("person:z3", TestModels.Person("Xia Cole", new() { ["title"] = "Analyst" }), new ChangeReason("Titled"));
+        Assert.Contains("edited since", (await Assert.ThrowsAsync<LinkbaseValidationException>(() => reverter.RevertAsync(created))).Message);
+
+        // Once it has gone, there's nothing left to revert.
+        await records.DeleteAsync("person:z3", new ChangeReason("Left"));
+        Assert.Contains("already gone", (await Assert.ThrowsAsync<LinkbaseValidationException>(() => reverter.RevertAsync(created))).Message);
+    }
+
+    [Fact]
+    public async Task Reverting_a_rename_puts_the_name_back_and_a_gone_record_cannot_be_reverted()
+    {
+        var (factory, records, reverter) = await WithPersonAsync();
+        await records.UpdateAsync("person:z1", TestModels.Person("Zoe Adamson", new() { ["title"] = "Designer" }), new ChangeReason("Renamed"));
+        var renamed = await LatestAsync(factory, "person:z1");
+        await reverter.RevertAsync(renamed);
+        Assert.Equal("Zoe Adams", (await records.GetAsync("Person", "z1"))!.Name);
+
+        await records.UpdateAsync("person:z1", TestModels.Person("Zoe Adams", new() { ["title"] = "Lead" }), new ChangeReason("Promoted"));
+        var promoted = await LatestAsync(factory, "person:z1");
+        await records.DeleteAsync("person:z1", new ChangeReason("Left"));
+        Assert.Contains("no longer exists", (await Assert.ThrowsAsync<LinkbaseValidationException>(() => reverter.RevertAsync(promoted))).Message);
+    }
+
+    [Fact]
+    public async Task Reverting_a_delete_refuses_when_the_record_is_back_and_reports_ids_it_cannot_restore()
+    {
+        var (factory, records, reverter) = await WithPersonAsync();
+        await records.DeleteAsync("person:z1", new ChangeReason("Left"));
+        var deleted = await LatestAsync(factory, "person:z1");
+        await records.CreateAsync("Person", "z1", TestModels.Person("Zoe Again"), new ChangeReason("Back"));
+        Assert.Contains("again already", (await Assert.ThrowsAsync<LinkbaseValidationException>(() => reverter.RevertAsync(deleted))).Message);
+    }
+
+    [Fact]
+    public async Task Reverting_a_link_edit_puts_its_values_back_and_refuses_when_changed_again()
+    {
+        var (factory, records, reverter) = await WithPersonAsync();
+        await records.AddLinkAsync("person:z1", "WORKS_ON", "project:pr1", new Dictionary<string, string?> { ["role"] = "Designer" }, new ChangeReason("Staffed"));
+        var link = (await records.LinksAsync("person:z1")).Single(g => g.RelType == "WORKS_ON").Links.Single();
+        await records.UpdateLinkAsync(link.Id, new Dictionary<string, string?> { ["role"] = "Lead" }, new ChangeReason("Promoted"));
+        var edited = await LatestAsync(factory, "person:z1");
+
+        await reverter.RevertAsync(edited);
+        Assert.Equal("Designer", (await records.LinksAsync("person:z1")).Single(g => g.RelType == "WORKS_ON").Links.Single().Values["role"]);
+
+        // The values are already back.
+        Assert.Contains("already back", (await Assert.ThrowsAsync<LinkbaseValidationException>(() => reverter.RevertAsync(edited))).Message);
+
+        // Changed again since.
+        await records.UpdateLinkAsync(link.Id, new Dictionary<string, string?> { ["role"] = "Lead" }, new ChangeReason("Promoted"));
+        var again = await LatestAsync(factory, "person:z1");
+        await records.UpdateLinkAsync(link.Id, new Dictionary<string, string?> { ["role"] = "Director" }, new ChangeReason("Promoted more"));
+        Assert.Contains("changed again", (await Assert.ThrowsAsync<LinkbaseValidationException>(() => reverter.RevertAsync(again))).Message);
+    }
+
+    [Fact]
+    public async Task Reverting_an_added_link_refuses_when_its_values_were_changed_since()
+    {
+        var (factory, records, reverter) = await WithPersonAsync();
+        await records.AddLinkAsync("person:z1", "WORKS_ON", "project:pr1", new Dictionary<string, string?> { ["role"] = "Designer" }, new ChangeReason("Staffed"));
+        var staffed = await LatestAsync(factory, "person:z1");
+        var link = (await records.LinksAsync("person:z1")).Single(g => g.RelType == "WORKS_ON").Links.Single();
+        await records.UpdateLinkAsync(link.Id, new Dictionary<string, string?> { ["role"] = "Lead" }, new ChangeReason("Promoted"));
+        Assert.Contains("already gone", (await Assert.ThrowsAsync<LinkbaseValidationException>(() => reverter.RevertAsync(staffed))).Message);
+    }
+
+    [Fact]
+    public async Task Reverting_a_create_takes_its_links_with_it_but_stops_at_one_added_since()
+    {
+        var (factory, records, reverter) = await WithPersonAsync();
+        var withLink = TestModels.Person("Wen Diaz", null, [new NewLink("WORKS_ON", "project:pr1", new Dictionary<string, string?> { ["role"] = "Analyst" })]);
+        await records.CreateAsync("Person", "z4", withLink, new ChangeReason("Added with a project"));
+        await reverter.RevertAsync(await LatestAsync(factory, "person:z4"));
+        Assert.Null(await records.GetAsync("Person", "z4"));
+        Assert.DoesNotContain((await records.LinksAsync("project:pr1")).SelectMany(g => g.Links), l => l.OtherId == "person:z4");
+
+        await records.CreateAsync("Person", "z5", withLink, new ChangeReason("Added with a project"));
+        var created = await LatestAsync(factory, "person:z5");
+        await records.AddLinkAsync("person:z5", "WORKS_ON", "project:pr2", new Dictionary<string, string?> { ["role"] = "Lead" }, new ChangeReason("Another"));
+        var ex = await Assert.ThrowsAsync<LinkbaseValidationException>(() => reverter.RevertAsync(created));
+        Assert.Contains("linked to something since", ex.Message);
+        Assert.NotNull(await records.GetAsync("Person", "z5"));
+    }
 }

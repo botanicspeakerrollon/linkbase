@@ -1,5 +1,6 @@
 using Bunit;
 using Linkbase.Core;
+using Linkbase.Core.History;
 using Linkbase.Core.Models;
 using Linkbase.Data;
 using Microsoft.AspNetCore.Components;
@@ -12,13 +13,18 @@ namespace Linkbase.Tests;
 [Trait("Category", "Database")]
 public sealed class ModelEditorPageTests(PostgresFixture fixture) : UiTestBase(fixture), IClassFixture<PostgresFixture>
 {
-    private async Task<IRenderedComponent<ModelEditorPage>> OpenAsync()
+    private async Task<IRenderedComponent<ModelEditorPage>> OpenAsync(Func<ModelEditor, Task>? setup = null)
     {
         var factory = new ModelFactory(await Fixture.CreateModelDatabaseAsync("SELECT 1"));
         await TestModels.LoadAsync(factory, RepoPaths.Resolve("models/consultancy/model.json"), TextWriter.Null);
         Services.AddSingleton<IDbContextFactory<LinkbaseDbContext>>(factory);
         Services.AddSingleton<Linkbase.Core.Records.RecordRepository>();
         Services.AddSingleton<ModelEditor>();
+        if (setup is not null)
+        {
+            await setup(Services.GetRequiredService<ModelEditor>());
+        }
+
         var cut = RenderPage<ModelEditorPage>();
         Sees(cut, "Person");
         return cut;
@@ -122,5 +128,211 @@ public sealed class ModelEditorPageTests(PostgresFixture fixture) : UiTestBase(f
         Press(Dialogs, "Delete anyway");
 
         DoesNotSee(cut, "sector");
+    }
+
+    [Fact]
+    public async Task Hierarchy_says_what_a_type_needs_before_it_can_be_a_tree()
+    {
+        var cut = await OpenAsync();
+
+        ClickFresh(cut, () => cut.FindAll("button").First(b => b.TextContent.Trim() == "Hierarchy"));
+
+        Sees(Dialogs, "needs a required choice field");
+        Press(Dialogs, "Cancel");
+    }
+
+    [Fact]
+    public async Task Changing_a_fields_type_stops_when_a_value_does_not_fit_and_keeps_the_dialog_open()
+    {
+        var cut = await OpenAsync();
+
+        ClickFresh(cut, () => cut.Find("[aria-label^='Change sector']"));
+        Sees(Dialogs, "sector is text now.");
+        Press(Dialogs, "Change type");
+
+        WaitUntil(() => Snackbar.ShownSnackbars.Any(), "a message about the values that don't fit");
+        Sees(Dialogs, "New type");
+    }
+
+    [Fact]
+    public async Task A_relationships_rules_can_be_edited_and_the_dialog_can_be_cancelled()
+    {
+        var cut = await OpenAsync();
+        OpenTab(cut, "Relationships (r)");
+
+        ClickFresh(cut, () => cut.Find("[aria-label^='Edit Person WORKS_ON']"));
+        Sees(Dialogs, "Max links (optional)");
+        Type(Dialogs, "Max links (optional)", "5");
+        Press(Dialogs, "Save");
+
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Max links (optional)", Dialogs.Markup));
+
+        ClickFresh(cut, () => cut.Find("[aria-label^='Edit Person WORKS_ON']"));
+        Sees(Dialogs, "Max links (optional)");
+        Press(Dialogs, "Cancel");
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Max links (optional)", Dialogs.Markup));
+    }
+
+    [Fact]
+    public async Task A_relationship_can_be_added_between_two_types()
+    {
+        var cut = await OpenAsync();
+        OpenTab(cut, "Relationships (r)");
+
+        Press(cut, "Add relationship");
+        Sees(Dialogs, "From type");
+        Type(Dialogs, "Relationship", "MENTORS");
+        Press(Dialogs, "Add");
+
+        // Both types start as the first one, so it links that type to itself.
+        Sees(cut, "MENTORS");
+    }
+
+    [Fact]
+    public async Task A_hierarchy_is_set_from_a_choice_field_and_a_relationship_to_itself_and_can_be_edited_again()
+    {
+        var cut = await OpenAsync();
+        var editor = Services.GetRequiredService<ModelEditor>();
+        await editor.AddTypeAsync("Unit");
+        await editor.AddFieldAsync(FieldHome.OfType("Unit"), new FieldSpec("level", FieldType.Choice, ["top", "mid"], Required: true));
+        await editor.AddRelationshipAsync("Unit", "PART_OF", "Unit");
+        var dialogs = Services.GetRequiredService<MudBlazor.IDialogService>();
+
+        async Task<MudBlazor.IDialogReference> OpenDialogAsync()
+        {
+            var outline = await editor.OutlineAsync();
+            return await Dialogs.InvokeAsync(() => dialogs.ShowAsync<HierarchyDialog>("Unit's hierarchy", new MudBlazor.DialogParameters<HierarchyDialog>
+            {
+                { d => d.Type, outline.Types.Single(t => t.Name == "Unit") }, { d => d.Relationships, outline.Relationships },
+                { d => d.Settings, new HistorySettings(false, false) },
+            }));
+        }
+
+        await OpenDialogAsync();
+        Sees(Dialogs, "Level field");
+        Sees(Dialogs, "Unit PART_OF Unit");
+        // The top level has no parent. The other one may sit under it.
+        await SetAsync(Dialogs, Dialogs.FindComponents<MudBlazor.MudCheckBox<bool>>()[0].Instance.ValueChanged, true);
+        Dialogs.WaitForAssertion(() => Assert.Contains("May be under", Dialogs.Markup));
+        var under = Dialogs.FindComponents<MudBlazor.MudSelect<string>>().First(c => c.Instance.Label == "May be under");
+        await SetAsync<MudBlazor.MudDialogProvider, IReadOnlyCollection<string?>?>(Dialogs, under.Instance.SelectedValuesChanged, (IReadOnlyCollection<string?>)["top"]);
+        Press(Dialogs, "Save");
+
+        Dialogs.WaitForAssertion(() => Assert.DoesNotContain("Level field", Dialogs.Markup));
+        var saved = (await editor.OutlineAsync()).Types.Single(t => t.Name == "Unit").Hierarchy;
+        Assert.NotNull(saved);
+        Assert.Equal("PART_OF", saved.Via);
+        Assert.Equal(["top"], saved.Levels.Single(l => l.Kind == "mid").Under);
+
+        // Opened again it starts from what was saved, and Cancel changes nothing.
+        await OpenDialogAsync();
+        Sees(Dialogs, "At the top, with no parent");
+        Press(Dialogs, "Cancel");
+        Dialogs.WaitForAssertion(() => Assert.DoesNotContain("Level field", Dialogs.Markup));
+    }
+
+    [Fact]
+    public async Task A_hierarchy_needs_a_relationship_to_itself_that_is_not_required()
+    {
+        await OpenAsync();
+        var editor = Services.GetRequiredService<ModelEditor>();
+        await editor.AddTypeAsync("Unit");
+        await editor.AddFieldAsync(FieldHome.OfType("Unit"), new FieldSpec("level", FieldType.Choice, ["top", "mid"], Required: true));
+        var outline = await editor.OutlineAsync();
+
+        await Dialogs.InvokeAsync(() => Services.GetRequiredService<MudBlazor.IDialogService>().ShowAsync<HierarchyDialog>("Unit's hierarchy", new MudBlazor.DialogParameters<HierarchyDialog>
+        {
+            { d => d.Type, outline.Types.Single(t => t.Name == "Unit") }, { d => d.Relationships, outline.Relationships },
+        }));
+
+        Sees(Dialogs, "needs a relationship to itself");
+    }
+
+    [Fact]
+    public async Task A_type_can_be_edited_and_an_unused_one_deleted_but_a_used_one_is_refused()
+    {
+        var cut = await OpenAsync(e => e.AddTypeAsync("Supplier"));
+        Sees(cut, "Supplier");
+
+        ClickFresh(cut, () => cut.Find("[aria-label='Edit Supplier']"));
+        Sees(Dialogs, "Edit Supplier");
+        Type(Dialogs, "Colour (optional)", "#3a7bd5");
+        Press(Dialogs, "Save");
+        Dialogs.WaitForAssertion(() => Assert.DoesNotContain("Edit Supplier", Dialogs.Markup));
+        ClickFresh(cut, () => cut.Find("[aria-label='Edit Supplier']"));
+        Press(Dialogs, "Cancel");
+
+        ClickFresh(cut, () => cut.Find("[aria-label='Delete Person']"));
+        Press(Dialogs, "Delete");
+        WaitUntil(() => Snackbar.ShownSnackbars.Any(), "a refusal, because Person has records");
+        Sees(cut, "Person");
+
+        ClickFresh(cut, () => cut.Find("[aria-label='Delete Supplier']"));
+        Press(Dialogs, "Delete");
+        cut.WaitForAssertion(() => DoesNotSee(cut, "Supplier"));
+    }
+
+    [Fact]
+    public async Task A_field_can_be_edited_renamed_and_retyped_from_the_page()
+    {
+        var cut = await OpenAsync(e => e.AddFieldAsync(FieldHome.OfType("Person"), new FieldSpec("nickname", FieldType.Text)));
+        Sees(cut, "nickname");
+
+        ClickFresh(cut, () => cut.Find("[aria-label^='Edit nickname']"));
+        Press(Dialogs, "Cancel");
+        Dialogs.WaitForAssertion(() => Assert.DoesNotContain("Cancel", Dialogs.Markup));
+
+        ClickFresh(cut, () => cut.Find("[aria-label^='Rename nickname']"));
+        Type(Dialogs, "New key", "alias");
+        Press(Dialogs, "Rename");
+        Sees(cut, "alias");
+
+        ClickFresh(cut, () => cut.Find("[aria-label^='Change alias']"));
+        Sees(Dialogs, "New type");
+        Press(Dialogs, "Cancel");
+        Dialogs.WaitForAssertion(() => Assert.DoesNotContain("New type", Dialogs.Markup));
+    }
+
+    [Fact]
+    public async Task A_relationship_can_be_renamed_and_deleted_from_the_page_unless_it_has_links()
+    {
+        var cut = await OpenAsync(e => e.AddRelationshipAsync("Person", "MENTORS", "Person"));
+        OpenTab(cut, "Relationships (r)");
+        Sees(cut, "Person MENTORS Person");
+
+        ClickFresh(cut, () => cut.Find("[aria-label^='Rename Person MENTORS']"));
+        Type(Dialogs, "New name", "COACHES");
+        Press(Dialogs, "Rename");
+        Sees(cut, "Person COACHES Person");
+
+        ClickFresh(cut, () => cut.Find("[aria-label^='Delete Person WORKS_ON']"));
+        Press(Dialogs, "Delete");
+        WaitUntil(() => Snackbar.ShownSnackbars.Any(), "a refusal, because the relationship has links");
+        Sees(cut, "Person WORKS_ON Project");
+
+        ClickFresh(cut, () => cut.Find("[aria-label^='Delete Person COACHES']"));
+        Press(Dialogs, "Delete");
+        cut.WaitForAssertion(() => DoesNotSee(cut, "COACHES"));
+    }
+
+    [Fact]
+    public async Task A_hierarchy_can_be_removed_from_the_page_and_the_tab_hotkeys_switch_tabs()
+    {
+        var cut = await OpenAsync(async e =>
+        {
+            await e.AddTypeAsync("Unit");
+            await e.AddFieldAsync(FieldHome.OfType("Unit"), new FieldSpec("level", FieldType.Choice, ["top", "mid"], Required: true));
+            await e.AddRelationshipAsync("Unit", "PART_OF", "Unit");
+            await e.SetHierarchyAsync("Unit", new HierarchySpec("level", "PART_OF", [new LevelSpec("top", true, []), new LevelSpec("mid", false, ["top"])]), null);
+        });
+        var editor = Services.GetRequiredService<ModelEditor>();
+
+        ClickFresh(cut, () => cut.FindAll("button").First(b => b.TextContent.Trim() == "Remove"));
+        Sees(Dialogs, "Records keep their level");
+        Press(Dialogs, "Remove");
+        cut.WaitForAssertion(() => Assert.Null(editor.OutlineAsync().Result.Types.Single(t => t.Name == "Unit").Hierarchy));
+
+        await cut.InvokeAsync(() => cut.Instance.GetType().GetMethod("OnHotkeyAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(cut.Instance, ["r"]) as Task ?? Task.CompletedTask);
+        Sees(cut, "Person WORKS_ON Project");
     }
 }

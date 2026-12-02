@@ -87,7 +87,7 @@
                 <tbody>
                     <tr><td>Type</td><td>A kind of record</td><td>Person, Project, Stop</td></tr>
                     <tr><td>Record, or node</td><td>One thing of a type, with a name and fields</td><td>A person called Ada</td></tr>
-                    <tr><td>Field</td><td>A value on a record: text, number, date, yes/no, a choice or a list</td><td>joined = 2021-03-01</td></tr>
+                    <tr><td>Field</td><td>A value on a record: text, number, date, yes/no, a choice, a list or a picture (an image address)</td><td>joined = 2021-03-01</td></tr>
                     <tr><td>Relationship</td><td>A named way two types can be linked</td><td>WORKS_ON, from Person to Project</td></tr>
                     <tr><td>Link, or edge</td><td>One actual connection between two records. It can carry values of its own</td><td>Ada WORKS_ON Atlas, as Lead, 3 days a week</td></tr>
                     <tr><td>Model</td><td>A complete set of types, records and links, kept apart from other models</td><td>The consultancy, or the rail network</td></tr>
@@ -98,7 +98,7 @@
 
         <GuideSection Id="around" Title="Getting around" Icon="@Icons.Material.Filled.Navigation">
             <ul class="guide-list">
-                <li><strong>The rail</strong> on the left has Home, Explore, a list for each type of record, Import, Timeline, Cleanup and this guide. Hover over it to read the names. When there is more than one model, the name at the top switches between them.</li>
+                <li><strong>The rail</strong> on the left has Home, Explore, a list for each type of record, Import, Timeline, Cleanup, this guide and Notifications. Hover over it to read the names. When there is more than one model, the name at the top switches between them.</li>
                 <li><strong>Quick-find</strong> is <kbd>Ctrl</kbd> <kbd>K</kbd>, from any page, even while typing in a box. Type part of a name to jump to that record, or the name of a page, or <em>Add</em> and a type to start a new record. <kbd>↑</kbd> <kbd>↓</kbd> choose and <kbd>Enter</kbd> goes.</li>
                 <li><strong>Every page has an address you can share.</strong> Explore and the record lists keep their state in the address bar, so copying it, or pressing <em>Copy link</em>, opens the same view for anyone who can use this model. Back leaves the page rather than undoing each click.</li>
             </ul>
@@ -163,7 +163,7 @@
 
             <MudText Typo="Typo.h6" HtmlTag="h3" Class="guide-sub">4. Keep and share what you built</MudText>
             <ul class="guide-list">
-                <li><strong>Saved views</strong> (<kbd>v</kbd>) remember a search, the canvas, the table or cards and the totals under a name, and any list of records with its search and filters. Pin one to put it on Home. Tick <em>Keep nodes exactly where they are</em> when saving to remember their positions too, not just which nodes are on the canvas.</li>
+                <li><strong>Saved views</strong> (<kbd>v</kbd>) remember a search, the canvas, the table or cards and the totals under a name, and any list of records with its search and filters. Views are yours alone. Pin one to put it on Home. Tick <em>Keep nodes exactly where they are</em> when saving to remember their positions too, not just which nodes are on the canvas.</li>
                 <li><strong>Export</strong> the canvas as nodes (CSV, also <kbd>x</kbd>), links (CSV), nodes and links together (JSON) or a picture (PNG). The nodes CSV has a column for every field of the types shown, even one nobody has filled in, so you can fill it in with a spreadsheet and import it again.</li>
             </ul>
 
@@ -182,6 +182,8 @@
                 <li><strong>Home</strong> shows your pinned views, what is in the model, what was added or edited lately, the latest changes and imports, and how many records were added each month. A review waiting to be committed has a link there.</li>
                 <li><strong>Timeline</strong> lays the records of a type out by one of its dates, newest first, with a bar for each month. Click a month to look closer.</li>
                 <li><strong>Cleanup</strong> finds records whose names match apart from capitals and spacing, records with no links, and records missing a required value. Records the app works out for itself, such as trips, are left out.</li>
+                <li><strong>Attaching a file</strong>: where your installation allows it, a record's page has an <em>Attach a file</em> button (or press <kbd>u</kbd>). Choose a file, give it a security label if you like (you can only pick values you hold) and press <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. The record then lists its <strong>Attachments</strong>; click a name to download it. You only see files whose label you could see.</li>
+                <li><strong>Watching</strong>: press <em>Watch</em> (or <kbd>w</kbd>) on a record to be told when it, or one of its links, changes. What changed shows on <strong>Notifications</strong> (<kbd>g</kbd> <kbd>n</kbd>), with a count in the rail until you mark it read. You are told only about records you may see, the list is your own, and you are told of your own edits too.</li>
                 <li>To <strong>merge</strong> duplicates, choose the record to keep and press <em>Merge</em>. It keeps its own values, gains any it lacked, and takes over the others' links and ids. The others are deleted, and the history says what went where. If the merged record would break a limit, such as being in two teams, nothing changes and you are told why.</li>
             </ul>
         </GuideSection>
@@ -211,7 +213,7 @@
             </p>
             <ul class="guide-list">
                 <li>When you save, delete or link something, you are asked for a <strong>reason</strong>: a line in your own words. You can also say where the information came from, such as a web address. A model can make the reason optional.</li>
-                <li>A record's page lists its <strong>history</strong>, newest first: each edit with the old and new value, when it was made and why. A record that came from an import says so at the start.</li>
+                <li>A record's page lists its <strong>history</strong>, newest first: each edit with the old and new value, when it was made, by whom (when people sign in) and why. A record that came from an import says so at the start.</li>
                 <li><strong>Revert</strong> beside an edit puts it back, as an edit of its own with its own entry. It only goes ahead if nothing has changed since: if the value was edited again, the link has gone or the record has moved on, you are told, and nothing happens. It can undo a field edit, a link added, removed or edited, a record you created, and a record you deleted, which returns with its values and the links it needs.</li>
                 <li>To go back further, use <em>As of</em> in Explore to see the whole graph on an earlier day, or <em>What changed nearby</em> to see what has happened around one record.</li>
             </ul>
@@ -251,10 +253,11 @@
             </p>
             <MudText Typo="Typo.h6" HtmlTag="h3" Class="mt-3">Read text</MudText>
             <p>
-                Paste text, or fetch a page if the site allows it, and Claude looks for records and links of the types in the current model.
+                Paste text, or fetch a page if the site allows it, and the system looks for records and links of the types in the current model.
                 Only what the text actually says is kept: a name or value that is not in it is dropped and
-                listed in the review's notes. Records already here are left as they are but can still be linked to, if you untick <em>Update records that are already here</em> (ticked to begin with):
-                then a record with exactly the same name takes the values the text gives where they differ, and the review shows each change. Everything is staged
+                listed in the review's notes. <em>Update records that are already here</em> is ticked to begin with, so a record with exactly the same name
+                (ignoring capitals and spacing) takes the values the text gives where they differ, and the review shows each change. Untick it and records
+                already here are left as they are, though they can still be linked to. Links that already exist are not offered again. Everything is staged
                 for review first, and undoing the import puts changed values back.
             </p>
             <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">

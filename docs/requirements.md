@@ -36,9 +36,7 @@ someone... see" mean in testable terms, for the one app and one database design 
 One ASP.NET Core / Blazor Interactive Server app, one Postgres instance holding one database per model. In scope: the
 generic data model and its pages (Explore, lists, records, import, the model editor, home, timeline, cleanup, history, saved
 views, Quick-find, the guide), the climbing domain module (logbook, insights, trips, importers), label-based row and field
-security, the operational requirements to run one instance, the demo (one command, and on Azure), and, planned, change
-hooks and, built, a read-only HTTP API for other systems (INT-\*). Out of scope for this version: a production sign-in scheme, roles and who-may-label permissions (§1.5), and a
-managed offering for customers.
+security, the operational requirements to run one instance, the demo (one command, and on Azure), change manasffor customers.
 
 ### 1.3 Intended readers
 
@@ -55,14 +53,9 @@ model, Anthropic or OpenAI-compatible, that reads text for Read text and Ask.
 
 Deliberately not required by this version, and not to be treated as a defect:
 
-- A production sign-in scheme (each deployment adds its own; the demo's passwordless picker is not one), roles, and who may
-  label or import (**SEC-1**, **SEC-8**; see [security-design.md](history/security-design.md)).
-- Multiple customers behind one running instance (one instance, one owner, one or more models).
-- A phone-optimised layout for every page.
-- Link values and hierarchies inferred by **New model from CSV files** (they are added afterwards in the model editor, or come
-  from a model file).
-- Renaming a type, and bulk-editing many records' values at once beyond what a CSV update does.
-- Phone-width quick logging of climbs.
+- Roles beyond one administrator claim, and a
+  provider's group overage, which needs a custom claims provider (**SEC-14**, **SEC-16**; see
+  [security-design.md](history/security-design.md)).
 
 ### 1.6 References
 
@@ -79,9 +72,8 @@ Deliberately not required by this version, and not to be treated as a defect:
 ### 2.1 Product perspective
 
 Self-hosted. The app is the only writer of its databases; nothing else may write `node`, `node_link` or the history tables
-directly; other systems learn of changes through change hooks (planned) and read through the API (INT-\*), never
-from the tables. The one external dependency that is optional is the LLM provider (Anthropic or an OpenAI-compatible server, for Read text and Ask); the app is fully usable with
-it disabled.
+directly; other systems learn of changes through change hooks and read through the API (INT-\*), never
+from the tables. The one external dependency that is optional is the LLM provider (Anthropic or an OpenAI-compatible server, for Read text and Ask); the app is fully usable with it disabled.
 
 ### 2.2 User classes
 
@@ -99,7 +91,8 @@ multi-user audience. A viewer's identity (SEC-\*) decides only what they may see
 ### 2.3 Assumptions and dependencies
 
 - **ASM-1.** Single owner per deployed instance. Every row's `user_id` is `AppUser.DefaultId`; identities under SEC-\* choose
-  what is *visible*, not who owns it.
+  what is *visible*, not who owns it. Who *made* a change is recorded separately (HIS-9), and saved views and watches belong to
+  the signed-in person.
 - **ASM-2.** Postgres is reachable and migrated before the app serves traffic other than `/health/*`.
 - **ASM-3.** The LLM provider may be unconfigured (no `Anthropic:ApiKey`, or no `Llm:Model` with `Llm:Provider` set to `openai`); features that need it (Read text, Ask) are then unavailable, not broken.
 - **ASM-4.** A model's database holds only that model's data; the app never joins across two models' tables.
@@ -127,12 +120,13 @@ Each requirement is independently testable. "Record" and "link" are as defined i
 | DAT-1 | M | The system shall represent domain data as typed records and named, directed relationships between them (a graph), never as free-form rows with no type. | Met |
 | DAT-2 | M | Every record shall belong to exactly one model, and no relationship shall be creatable between records of two different models. | Met |
 | DAT-3 | M | A record's identity (id) shall be derived from its type and key and shall not change when the model is reloaded, so that saved canvases and external references survive a reload. | Met |
-| DAT-4 | M | A field shall be one of: text, number, date, boolean, choice (≤ 50 options), or list of text; a field may be declared `required` and/or `multiple`. | Met |
+| DAT-4 | M | A field shall be one of: text, number, date, boolean, choice (≤ 50 options), list of text, or image (DAT-10); a field may be declared `required` and/or `multiple`. | Met |
 | DAT-5 | S | A relationship may declare a maximum number of links per source record (`max`), enforced on every write path (form, link dialog, import commit). | Met |
 | DAT-6 | S | A relationship may carry its own values ("link attributes"), distinct from either endpoint's fields; a search may filter on them (and Ask may use that), and a CSV re-import may update them. | Met |
 | DAT-7 | S | A type's records may be constrained to a hierarchy (levels, parent relationship, which level may sit under which), enforced on create, link, edit and import commit. | Met |
 | DAT-8 | C | A type's name may be computed from a template over its own fields, so the record's name need not be entered separately. | Met |
 | DAT-9 | C | A type's fields may be put in named groups, shown as headings on the record page, the form and Explore's panel. | Met |
+| DAT-10 | S | An `image` field holds one address, an `http` or `https` one or a path on the app's own site such as `/img/logo.svg`, and any other value (`javascript:`, `data:`, `file:`, spaces, over 2,000 characters) is refused by the form and CSV import. The record page and Explore's panel draw it as a picture linked to the full-size image, loaded lazily with no referrer; a stored value that isn't a safe address is shown as text and never put in a `src`. Lists and exports show the address. | Met |
 
 ### 3.2 Exploring and searching (FUN)
 
@@ -149,7 +143,7 @@ Each requirement is independently testable. "Record" and "link" are as defined i
 | FUN-9 | S | The system shall list every change made, since a chosen date, to a record, to the records linked to it, and to those links (up to 500 entries), and shall list a selected link's own changes under its values. | Met |
 | FUN-10 | S | The system shall let a user view the graph as it existed on a past date, using only data already captured in the audit trail, and shall not claim completeness for a record deleted since or a link that predates audit capture. | Met |
 | FUN-11 | S | The current search, canvas contents (up to 150 nodes; beyond that only the search is kept and its first page of matches reopens), expansion filters, graph, table or cards choice and totals state, and a record list's search, sort and filters, shall be encodable in the page's own address (at most 8,000 characters; a longer one is ignored), so it can be reopened or shared by URL. Whatever the address names shall be checked against the model before use. | Met |
-| FUN-12 | C | A named "view" (a page's address state, for Explore or a record list) may be saved, reopened, replaced by saving under the same name, deleted, and optionally pinned to the home page. A saved Explore view may also pin the canvas's node positions ("Keep nodes exactly where they are"), so reopening it places the nodes where they were instead of laying them out afresh. | Met |
+| FUN-12 | C | A named "view" (a page's address state, for Explore or a record list) may be saved, reopened, replaced by saving under the same name, deleted, and optionally pinned to the home page. Views are each person's own (by the signed-in user's id): nobody sees, replaces, pins or deletes another's, and with nobody identified, as in a deployment with no sign-in, they share one list. A saved Explore view may also pin the canvas's node positions ("Keep nodes exactly where they are"), so reopening it places the nodes where they were instead of laying them out afresh. | Met |
 | FUN-13 | C | ~~A named "scene" (canvas layout only) may be saved and reloaded.~~ | Withdrawn — there is no separate scene; a layout is saved as a view with its positions pinned (FUN-12) |
 | FUN-14 | S | The canvas's nodes and links shall be exportable as CSV (nodes), CSV (links), combined JSON, or a PNG image. The nodes CSV shall have a column for every field the model defines for the types shown that the viewer may see, even when no node has a value, so it can be filled in and imported again. | Met |
 | FUN-15 | C | The selected node's own page shall open from Explore by keyboard (`o`), in the same tab or, with `Ctrl+O`, a new one so the graph stays as it is. | Met |
@@ -196,10 +190,11 @@ Each requirement is independently testable. "Record" and "link" are as defined i
 | HIS-1 | M | Every creation, edit, deletion and link change to a record shall be written to an append-only audit trail in the same transaction as the change itself. | Met |
 | HIS-2 | M | A manual change shall require a brief reason before it is saved, unless the model has explicitly made the reason optional. | Met |
 | HIS-3 | S | A model may disable history entirely; doing so shall not retroactively remove history already recorded. | Met |
-| HIS-4 | S | A single manual change (a field edit, a link add/remove/edit, a record creation, or a record deletion) shall be revertible from its entry in the record's history, and the revert shall itself be logged ("Reverted change #n") and shall run the same validation and module hooks as any other change. | Met — reverting a deletion has no button, because a deleted record has no page |
+| HIS-4 | S | A single manual change (a field edit, a link add/remove/edit, a record creation, or a record deletion) shall be revertible from its entry in the record's history, and reverting a creation shall also remove the links it was created with, but be refused if the record has gained a link since; the revert shall itself be logged ("Reverted change #n") and shall run the same validation and module hooks as any other change. | Met — reverting a deletion has no button, because a deleted record has no page |
 | HIS-5 | M | A revert shall be refused, with no change made, if the state it would restore no longer matches what the audit trail recorded as "before" (something changed again since). | Met |
 | HIS-6 | C | A change set spanning more than one record (an import, a correction, a derived rebuild, a merge) shall be revertible as a unit. | Planned — a revert of such a change is refused with the reason; import undo (IMP-4) is the current substitute |
 | HIS-8 | S | A save, delete or link shall record a justification of kind manual, import, derived or correction, with a brief note (up to 500 characters) and an optional source (an address, a kind and a comment); a model file may list the source kinds on offer. | Met |
+| HIS-9 | S | A change shall record who made it (the signed-in person's id, as the model's security grants name it), and an import batch who ran it, and the record's History shall show it. A change made with nobody identified, or before this was recorded, has no one named. | Met |
 | HIS-7 | S | An import's record creations shall be represented by the batch's own entry rather than one audit row per created record, so that an import of millions of links does not write millions of audit rows. | Met |
 
 ### 3.6 Models and extensibility (MOD)
@@ -249,6 +244,7 @@ Each requirement is independently testable. "Record" and "link" are as defined i
 | Id | Priority | Requirement | Status |
 | --- | --- | --- | --- |
 | TIM-1 | C | The system shall lay out the records of a chosen type by one of its single-valued date fields, newest first (300 at a time), with a bar per month (up to 600 months), a date range filter, and selecting a month narrowing the list. | Met |
+| TIM-2 | S | Explore shall offer a date picker and a slider (from the earliest recorded change to today) that show the graph as it was on a past day: records and links that did not exist yet are left out, and the rest show the names and values they had, rewound from the audit trail. The graph, table, cards and exports all follow the chosen day. | Partial — a record deleted since is not shown, and a link made before history was kept looks as if it always existed |
 
 ### 3.10 Climbing domain (CLM)
 
@@ -273,6 +269,8 @@ How other systems learn of changes and read records without the browser. The rea
 | INT-2 | M | Change events shall be handed, after commit and in commit order per model, to any number of hooks: code registered through one documented extension point, each configured by settings, with a built-in hook that posts the event to an HTTP address. Delivery shall be at least once, with retry and back-off, each event with a stable id; a hook that fails or is slow shall never delay, block or undo the change that raised the event, nor hold up another hook; each hook's position and failures shall be visible to the operator. | Partial — built: the dispatcher (a background service, polling every 5 seconds, one instance serving a hook at a time through an advisory lock), a position per hook (table `hook_position`), the registered-kinds extension point (`IChangeHook`, `ChangeHookKinds`) and a `console` hook that writes each event as a line of JSON to standard output. Not built: the HTTP hook, back-off on failure (a failed hook is tried again every 5 seconds), a way to see a hook's position and failures, and removing old events. [change-hooks-plan](history/change-hooks-plan.md) |
 | INT-3 | M | An HTTP API shall let another program read a model's records without the browser: at least a free-text search (`GET /api/v1/{model}/search?q=…`, up to 20 matches as Quick-find finds them, `type` optional and repeatable), and a record by type and key with its values, masked field keys and links (`GET /api/v1/{model}/records/{type}/{key}`), as JSON. It shall be read-only, versioned in the path, shall authenticate every caller with a bearer token, and shall read as that caller so row and field security apply exactly as on the pages (SEC-2, SEC-3, SEC-9); a record the caller can't see is 404. Callers use API keys (`lbk_…`, stored only as a hash, made with `api-key create <user> <name> [days]`, revocable, optionally expiring); `Api:Scheme` names another authentication scheme, such as OpenID Connect bearer tokens, to take their place with no change to the endpoints, and `Api:Enabled=false` turns the API off. | Met — [api-plan](history/api-plan.md). Not yet: paging a record's links, listing a type's records |
 | INT-4 | S | The pages, the API and the event dispatcher shall be startable as one process (as today) or as separate processes from the same image, chosen by configuration, sharing only the database; no feature shall depend on two of them sharing memory. | Planned |
+| INT-5 | S | A signed-in person shall be able to watch a record and be told, inside the app, when it changes: it is edited or deleted, or a link to or from it is added, changed or removed. Watches and notifications belong to the person (whatever the identity setting, including the demo's users) and to the model, so nobody can read or change another's. A notification names the record, what happened and the changed field keys, never values; it shall be shown only for a record the person can see (SEC-2) with hidden fields' keys left out, and a record that can't be seen can't be watched. People shall see an unread count in the rail, a Notifications page (`/notifications`) listing what changed and what they watch, mark one or all notifications read, and watch or unwatch from the record's page (`w`). The matching shall be a built-in change hook (INT-2), so it never delays a save, and a `watch-console` hook shall show how to send the same news to another channel. | Met — [watch-notifications-plan](history/watch-notifications-plan.md). `model migrate` adds the tables. Not built: mail or chat delivery (the example hook is the route), watching a type or a search, leaving out a person's own edits (events carry no actor), and removing old notifications |
+| INT-6 | C | A person who may add to a record shall be able to attach a file to it from the record's own page (Attach a file, key `u`; not on Import). The deployment chooses where files are kept, and each way works alone or with the other: a destination that code registers (`services.AddFileDestination<T>()` for an `IFileDestination`; an HTTP one is built in and set by `Upload:Url`), the database itself (`Upload:Store:Database`, table `upload_content`), both (the person may choose to keep it here only), or neither, which turns attaching off. The record is found only among records the person can see. The person may give the file a security label, never above their own grants or outside the model; `Upload:SendLabel` sends the label to the destination, and `Upload:KeepLog` records who attached what, where and with which label (table `upload_log`; a database-kept file always has its line). A failed send is reported and logged; a file also kept in the database is still attached, and the message says the send failed. A record's page lists its files (name, size, who, when, label) and each can be downloaded on demand, from the database or fetched from its destination, which gives a reference when it can (the HTTP one reads the `Location` header or a JSON `url`/`id`, and fetches only from the server of `Upload:Url`), and only for a person who can see the record and whose grants cover the file's label; anything else is a 404. Downloads are always attachments. Files are limited to `Upload:MaxMegabytes` (10 by default). | Met |
 
 ---
 
@@ -294,19 +292,24 @@ security on; a model that doesn't is unaffected (SEC-6).
 
 | Id | Priority | Requirement | Status |
 | --- | --- | --- | --- |
-| SEC-1 | M | The system shall learn who is using it through one seam (a configured user, the signed-in principal, or the demo picker), and a viewer with no identity shall see nothing of a model that uses levels. | Partial — the seam, `principal` and `demo` exist; no production sign-in scheme ships, each deployment adds its own |
+| SEC-1 | M | The system shall learn who is using it through one seam (a configured user, the signed-in principal, the demo picker, or an OpenID Connect sign-in), and a viewer with no identity shall see nothing of a model that uses levels. | Met — `configured`, `principal`, `demo` and `oidc` (SEC-14) |
 | SEC-2 | M | Row visibility shall be enforced by the database for every read path, including raw SQL graph queries and free-text search, not only EF LINQ, and shall fail closed when the viewer is unset. | Partial — the generic store (`node`, `node_link`, `external_ref`, the graph views), which holds climbing's records too; Insights reads them as the viewer. The import paths and trips still skip the field policy |
 | SEC-3 | S | Individual fields (e.g. notes, partner identity, precise location) shall be hideable per viewer, independent of record-level visibility, and shown as a mask rather than left out. | Met — by the field definition's label and per-record overrides (the lock on the record page) |
-| SEC-4 | M | Until a production sign-in scheme is in place, the system shall not be exposed beyond a single trusted operator's own machine or network, except behind something that decides who may open it (DEM-4). | Met (documented constraint, not a software control) |
+| SEC-4 | M | Unless `Security:Identity` is `oidc` (SEC-14) or a deployment's own scheme, the system shall not be exposed beyond a single trusted operator's own machine or network, except behind something that decides who may open it (DEM-4). | Met (documented constraint, not a software control) |
 | SEC-5 | M | Visibility shall follow a label of classification (at least), department (any of) and project (all of), on nodes, links and properties, and a link shall be visible only if both its ends are. | Met — nodes, links, field definitions and per-record property overrides |
 | SEC-6 | M | A model with security off shall behave and perform as it does without the feature, and turning security off shall leave every record visible. | Met |
 | SEC-7 | S | Labels shall be assignable in bulk by selection ("Label (n)…" on a record list), by every record a list matches ("Label all n…"), CSV import and model default, each part offering "Leave as it is" so a bulk change touches only what is set. | Partial — for records; links are labelled only by import or default |
-| SEC-8 | S | Only a person permitted to label shall be able to change labels, and import and saved views shall respect the viewer. | Planned — nobody is checked yet |
+| SEC-8 | S | Only a person permitted to label shall be able to change labels, and import and saved views shall respect the viewer. | Partial — with `Auth:Admin` set, labelling and every import step are refused in the services for anyone without the claim, and hidden from the menu (SEC-15). Without it everyone may. Saved views are each person's own (FUN-12). Who made a change is recorded and shown in History (HIS-9) |
 | SEC-9 | M | History, counts, search hits and graph edges shall not reveal that anything the viewer can't see exists. | Met — history is filtered and masked, link counts are live for restricted viewers |
 | SEC-10 | M | Fetching a web page for Read text shall connect only to public addresses: loopback, private, link-local (including a cloud's metadata address), carrier-grade NAT and multicast addresses shall be refused, whatever name or redirect leads to them, and the body shall be limited to 5 MB however it is sent. The reason a fetch failed shall not be shown. | Met — checked on the address connected to; `Extraction:AllowPrivateAddresses=true` lifts it for a deployment whose pages are on its own network |
 | SEC-11 | S | Every response shall forbid being framed, sniffed or sending its address on (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, and a Content-Security-Policy of `frame-ancestors`, `base-uri`, `object-src` and `form-action` only); the model cookie shall be `Secure` over HTTPS. | Met — no script or style policy, which Blazor and MudBlazor would need relaxed |
 | SEC-12 | S | Demo sign-in shall be a POST carrying an anti-forgery token, so a link on another site can't sign a visitor in as someone. | Met — still no password (DEM-4) |
 | SEC-13 | S | Anyone who can reach the app can make a model, so no more than 50 may be made in the app, and abandoned CSV uploads shall be removed after a day. | Met |
+| SEC-14 | M | With `Security:Identity=oidc`, a deployment shall need only `Auth:Oidc:Authority` and `Auth:Oidc:ClientId` (and a secret if the provider wants one) to sign people in through any OpenID Connect provider: authorization code flow with PKCE, the provider's own claim names kept, nested claims reachable through `Auth:ClaimPaths`, the sign-in ending after `Auth:Oidc:SessionMinutes` (default 480) and an open circuit told when it has, and sign-out that also ends the provider's session where the provider has an end-session endpoint. Everything but health probes and the sign-in routes shall need a signed-in person. A model's `claims` grant sources then supply the security triad (MOD-6). | Met — tested against Dex; Entra, Okta and Keycloak are configured the same way from their published metadata and not tried here. UserInfo-only claims and Entra group overage are untested |
+| SEC-15 | S | `Auth:Admin:Claim` and `Auth:Admin:Values` shall name who may label records and import (read text, CSV, undo); the services shall refuse anyone else, whatever the page shows. Unset, everyone is an administrator. | Met |
+| SEC-16 | S | When a provider's bearer tokens are to call the API (INT-3), `Auth:Jwt:Audience` shall turn on JWT validation against `Auth:Oidc:Authority` beside API keys, and `Bearer lbk_…` shall still mean an API key. | Met — validated by unit tests of the settings and scheme choice, not against a live token |
+| SEC-17 | S | A signed-in person shall be able to see, on `/account`, the claims their sign-in carried and, for each model, what each security part makes of them: where the grants came from, which claim values the model's map ignored, and what is held. | Met |
+| SEC-18 | S | A person removed at the provider shall lose access within `Auth:Oidc:SessionMinutes` for a new request and within about a minute for an open circuit (data already on the screen stays until the next interaction). The app does not ask the provider again before then. | Met — a documented revocation window, not instant revocation |
 
 ### 4.3 Reliability and data integrity (REL)
 
@@ -335,6 +338,7 @@ security on; a model that doesn't is unaffected (SEC-6).
 | OPS-4 | S | A documented, scriptable backup and restore procedure shall exist and shall be rehearsable without touching the real database. | Met |
 | OPS-5 | S | Logs shall be structured (JSON) and always written to stdout; no reliance on a local log file. | Met |
 | OPS-8 | C | Traces, metrics and logs shall be exported in OpenTelemetry's standard form to any collector, only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, with health probes left out of the traces. | Met |
+| OPS-9 | S | The app shall have one time zone, set by `Time:Zone` (an IANA name; default UTC; an unknown name stops startup). Times are stored as UTC instants. Times shown on pages, "today", the month boundaries of the home page's growth chart, the as-of slider and export file names shall use that zone, never the server machine's. | Met — one zone for everyone; no per-user zone or in-app picker |
 | OPS-6 | C | Off-site backup copies and per-customer monitoring shall exist before the system is operated for anyone other than its single owner. | Planned |
 | OPS-7 | S | The system shall ask search engines to stay out (a `robots.txt` that disallows everything, an `X-Robots-Tag: noindex` header, and a meta tag). This is a courtesy, not access control. | Met |
 
@@ -346,7 +350,22 @@ security on; a model that doesn't is unaffected (SEC-6).
 | MNT-2 | M | A new write path to `node` or `node_link` shall be covered by the audit-trail coverage test, which fails the build if a write path omits logging. | Met |
 | MNT-3 | S | Column, table, key and enum naming shall follow one convention (snake_case, enums as snake_case strings) applied centrally, not per migration. | Met |
 
-### 4.7 Demonstration (DEM)
+### 4.7 Testing (TST)
+
+| Id | Priority | Requirement | Status |
+| --- | --- | --- | --- |
+| TST-1 | M | Every change shall build with warnings as errors, pass a whitespace-format check and pass the whole automated test suite in CI before it is merged. | Met — `.github/workflows/ci.yml`, `Directory.Build.props` |
+| TST-2 | M | Tests that touch the database shall run against a real Postgres started by Testcontainers, never a substitute, never the real database, and carry the `Database` category so they can be selected or left out. | Met |
+| TST-3 | M | No test shall call a language-model provider or need an API key: the model client is mocked, and `Extraction:Fixture` gives the same without a key. | Met |
+| TST-4 | S | Page behaviour shall be tested with bUnit against real repositories; layout, real mouse events and `graph.js` shall be tested in a real browser (Playwright, `Browser` category), which reaches only the test database. | Met |
+| TST-5 | S | Test data shall be made up (people, places, dates), never taken from a real logbook, so the repository stays anonymous. | Met (standing rule, checked per change) |
+| TST-6 | S | A bug fix shall come with a test that fails without it, and a change in behaviour shall change the test that states it. | Met (standing rule, checked per change) |
+| TST-7 | S | Coverage shall be measurable on a developer's machine without rewriting assemblies on disk (`coverage.runsettings`, in memory). | Met |
+| TST-8 | S | Tests shall not depend on each other's order, on the time zone or on data left by an earlier run, so the suite gives the same result on a developer's machine and in CI. | Partial — checked per change; no test randomises order |
+| TST-9 | S | Performance shall be tested against the real database and the large sample (PERF-1, PERF-4), and recovery rehearsed without touching the real database (OPS-4). | Partial — the load test and `scripts/rehearse-recovery.ps1` are run by hand, not in CI |
+| TST-10 | S | Test results shall be kept as a CI artifact for 14 days, so a failure can be read without re-running. | Met |
+
+### 4.8 Demonstration (DEM)
 
 | Id | Priority | Requirement | Status |
 | --- | --- | --- | --- |
@@ -356,6 +375,23 @@ security on; a model that doesn't is unaffected (SEC-6).
 | DEM-4 | S | The demo shall be deployable to Azure from one script (Container Apps, Postgres, Key Vault), shall keep the model provider's key out of the repo, the image and the deployment history, and by default shall admit only the deployer's public address; its traces and logs shall go to Application Insights, and one example model's database shall be resettable so a changed model file can be reloaded (`-ResetModel`). | Met — not exercised by CI |
 | DEM-5 | C | A hosted demo shall show this specification, so a visitor can read what the app is required to do without a source checkout. | Met — `Docs:Pages` in `appsettings.Demo.json`; off elsewhere |
 
+### 4.9 Delivery and deployment (DEP)
+
+How a change becomes an image and how that image reaches a cluster. The manifests are examples to copy (see [deploy/README.md](../deploy/README.md)); none of them has been applied to a real cluster, and no CI job renders or lints them.
+
+| Id | Priority | Requirement | Status |
+| --- | --- | --- | --- |
+| DEP-1 | M | Every push to `main` and every pull request shall run a pipeline that builds, checks formatting, runs the tests, builds the container image from the `Dockerfile`, scans it and keeps a software bill of materials (SBOM, CycloneDX) for 90 days. The scan reports high and critical findings that have a fix, but doesn't fail the build, because most come from the base image. | Met — `.github/workflows/ci.yml` (`build-and-test`, `image`); the scan is advisory by design |
+| DEP-2 | S | The pipeline shall also exist for self-hosted GitLab runners with no Docker daemon: tests against a service Postgres, the image built with Buildah and pushed to the project's registry (`latest` on the default branch only), the same scan and SBOM, and every base image replaceable by a CI variable so it runs behind a registry mirror. | Partial — `.gitlab-ci.yml`; not run by this repository's own CI, and the browser tests are off by default |
+| DEP-3 | S | One set of Kubernetes manifests shall deploy the image to any Kubernetes or OpenShift cluster: a shared base (Deployment, Service, ConfigMap, NetworkPolicy), an OpenShift overlay (Route, internal registry image), a Kubernetes overlay (Ingress) and a dev overlay with a throwaway Postgres that is never for real data. | Partial — `deploy/kustomize`; rendered and validated by hand, not by CI, and never applied to a real cluster |
+| DEP-4 | S | The same deployment shall be available as a Helm chart, with a Route or an Ingress chosen by values, and the database secret either supplied by an existing Secret or made from values. | Partial — `deploy/helm/linkbase`; linted and rendered by hand, not by CI, and never installed on a real cluster |
+| DEP-5 | S | A pod shall run under OpenShift's restricted security context with no changes (OPS-1, CON-4): non-root with no fixed user id, no privilege escalation, every capability dropped, a read-only root filesystem with a writable `/tmp`. | Partial — set in the base manifests and chart; not checked on a real OpenShift cluster |
+| DEP-6 | S | Migrations shall run before a pod takes traffic, from the same image and settings, in an init container, so pods starting together take turns and a failed migration stops the pod. No platform hook shall be needed. | Partial — built into the manifests and chart; not exercised on a cluster |
+| DEP-7 | S | Probes shall use the health endpoints (OPS-2): startup and readiness on `/health/ready`, liveness on `/health/live`. The default shall be one replica, and the examples shall say that more needs sticky sessions, because Blazor Server keeps each browser on one pod (PERF-4). | Partial — manifests and chart; not exercised on a cluster |
+| DEP-8 | C | A deployment shall be rolled out by GitOps: Argo CD applications for the OpenShift overlay and for the Helm chart, and a GitLab job that, once `GITOPS_TOKEN` is set, points the chosen overlay at the image just built and pushes that commit for Argo CD to apply. | Partial — `deploy/argocd`, the `deploy-tag` job; never run against a real Argo CD |
+| DEP-9 | C | Deploy secrets (the database connection string, API keys, the GitOps token) shall never be in the repository, in an image or in rendered output; a deployment supplies them from its own secret store, and each is listed by name in the operations guide (OPS-3). | Met for the examples, which ship only `secret.example.yaml` and an empty `existingSecret`; see DEM-4 for Azure |
+| DEP-10 | C | Every deployment example shall be validated on each change (`kubectl kustomize` for each overlay, `helm lint` and a render of the chart, and kubeconform against the Kubernetes schemas), and the Azure template shall be compiled (`az bicep build`), so a broken manifest fails the pipeline. | Planned — done by hand and recorded in `deploy/README.md`, in no CI job |
+
 ---
 
 ## 5. External interface requirements
@@ -364,11 +400,11 @@ security on; a model that doesn't is unaffected (SEC-6).
 | --- | --- | --- |
 | Browser (Blazor Server, SignalR circuit) | In/out | The end-user interface. |
 | HTTP API | In | Read-only JSON over HTTPS for other programs, under `/api/v1/{model}/`: search and read records as the authenticated caller, with a bearer API key or another scheme (INT-3). Not routable pages, so not listed in §5.1. |
-| Change hooks | Out | Change events handed after commit, at least once, to hooks named under `Hooks` in configuration. Only a `console` hook (one JSON line per event on standard output) exists; an HTTP post or a message bus is planned (INT-1, INT-2). |
+| Change hooks | Out | Change events handed after commit, at least once, to hooks named under `Hooks` in configuration. Only a `console` hook (one JSON line per event on standard output) and the watch hooks (INT-5: the built-in `watch`, and the `watch-console` example) exist; an HTTP post or a message bus is planned (INT-1, INT-2). |
 | Postgres | Out | One connection string per model; `pg_trgm` extension required for trigram search. |
 | LLM provider (Anthropic API, or an OpenAI-compatible server) | Out, optional | Used only for Read text and Ask (IMP-7, FUN-4); absence shall degrade those two features only (ASM-3). |
 | Container runtime | In | Environment variables only (OPS-3); port 8080; no mounted config files required. |
-| Identity provider | In, optional | Any ASP.NET Core authentication scheme a deployment adds, or the claims it supplies, through the one identity seam (SEC-1). |
+| Identity provider | In, optional | Any OpenID Connect provider named by `Auth:Oidc:Authority` (SEC-14), whose discovery document, keys and token endpoint the app reads, or any ASP.NET Core authentication scheme a deployment adds, through the one identity seam (SEC-1). |
 | Grant directory | Out, optional | A model's security parts may read people's grants from an HTTP directory with a bearer token (MOD-6). |
 
 ### 5.1 Pages
@@ -392,8 +428,10 @@ Every routable page, so that a new page cannot be added without being specified 
 | `/import-csv/review/{BatchId:long}` | Review a staged CSV import | IMP-3, IMP-4 |
 | `/model` | Model editor | MOD-4, MOD-5 |
 | `/new-model` | New model | IMP-6, MOD-1 |
+| `/account` | Account (what the sign-in sent) | SEC-17 |
 | `/guide` | Guide | UI-8 |
 | `/guide/climbing` | Climbing guide | UI-8 |
+| `/notifications` | Notifications: what changed in the records you watch, and what you watch | INT-5 |
 | `/docs/{Slug}` | A listed document | DEM-5 |
 | `/not-found` | Page not found | — |
 | `/Error` | Error page | — |
@@ -418,7 +456,9 @@ Maps each requirement group to where it is described for a reader and where its 
 | SEC | [security-design](history/security-design.md), [models.md](models.md#security) | `RowSecurityTests`, `SecurityRuleTests`, `SecurityLabelsTests`, `FieldPolicyTests`, `HistorySecurityTests`, `IdentityTests`, `LabelUiTests` |
 | TIM, CLM | §10 Home, Timeline and Cleanup; §17 climbing | `EverydayUseTests`, `LogbookRepositoryTests`, `InsightsRepositoryTests`, `TripBuilderTests`, `ClimbingHookTests`, `GradeRankingTests` |
 | INT | [api-plan](history/api-plan.md), [change-hooks-plan](history/change-hooks-plan.md) | `ChangeEventTests`, `ApiTests`, `ApiKeyRepositoryTests`, `ApiKeyTokenTests` |
+| TST | `CLAUDE.md` (working style), [operations.md](operations.md) | CI `test` job; `coverage.runsettings`, `scripts/rehearse-recovery.ps1` |
 | DEM | [deploy/azure/README.md](../deploy/azure/README.md), `docker-compose.demo.yml` | CI `demo` job; `ModelSetupTests` |
+| DEP | [deploy/README.md](../deploy/README.md), [deploy/azure/README.md](../deploy/azure/README.md) | CI `image` job (build, scan, SBOM); the manifests, chart and `.gitlab-ci.yml` are checked by hand |
 | REL, USE, OPS, MNT | Part IV | CI (`.github/workflows/ci.yml`), `.gitlab-ci.yml` |
 
 ## 7. Appendix B — Change log
@@ -438,6 +478,7 @@ Maps each requirement group to where it is described for a reader and where its 
 | 2026-11-16 | INT-1 and INT-2 reworded to match [change-hooks-plan](history/change-hooks-plan.md): events name types and changed field keys but no values, an import names its batch, ids are stable, and one hook can't hold up another. Still Planned. |
 | 2026-11-15 | IMP-9: language-model providers sit behind one `ILlmToolClient` contract and a `LlmProviders` registry, so the OpenAI path no longer borrows Anthropic classes and a new provider is one client class. No behaviour change. |
 | 2026-11-16 | INT-1 now Partial: every write path raises a `change_event` in its own transaction, with history on or off (new table `change_event`; the climbing ascent rename is its own derived event). Nothing reads the events yet; INT-2 stays Planned. Events carry ids, not separate types. |
+| 2026-11-16 | New group TST (§4.7, Testing): the CI gate, real Postgres, no model calls, page versus browser tests, made-up data, a test with each fix, in-memory coverage, order and time-zone independence, performance and recovery runs, kept results. Demonstration is now §4.8. |
 | 2026-11-16 | IMP-11 added: Read text can update records already here by exact name, opt-in, with the changes shown in review and undoable; IMP-5 reworded. |
 | 2026-11-16 | IMP-11: Read text may now update a type a domain module watches (climbing's routes, crags, areas and ascents); the module sets its own fields. |
 | 2026-11-16 | Read text no longer stages a link between two records that are already linked that way; the review shows only links that would be new. |
@@ -446,9 +487,19 @@ Maps each requirement group to where it is described for a reader and where its 
 | 2026-11-16 | Read text no longer drops a *notes* summary for not being in the text (IMP-11). |
 | 2026-11-16 | *Update records that are already here* on Read text is now ticked to begin with (IMP-11). New setting `Extraction:KeepWording` (default off, set for the whole installation) lets values be up to 2,000 characters and copy the text's wording. |
 | 2026-11-16 | What a domain module adds is stated generically: MOD-9 to MOD-12 (record hooks), MOD-13 (pages), MOD-14 (no tables or views), MOD-15 (importers), MOD-16 (commands), MOD-17 (presentation); MOD-3 points to them and CLM-1 to CLM-5 now say which they use. No behaviour changed. |
-
 | 2026-11-16 | INT-3 now Met: read-only `GET /api/v1/{model}/search` and `/records/{type}/{key}`, authenticated by API keys (new table `api_key`, `api-key` commands) or another scheme named by `Api:Scheme`, reading as the key's user so row and field security apply. Settings `Api:Enabled` and `Api:Scheme`. §1.2, §2.1 and §5 updated. |
 | 2026-11-16 | Documentation only: architecture, models and README now cover the read API, the change-event outbox and the record hook's extraction methods. No behaviour changed. |
+| 2026-11-16 | HIS-4: reverting a record's creation now takes the links it was created with, and is refused only if a link was added since (it used to fail with "Remove them first"). Found by new revert tests. |
+| 2026-11-16 | Documentation only: the in-app guide, climbing guide and README now describe Read text updating existing records (IMP-11) and no longer name a particular model; the two change-log rows that had lost their table are repaired. No behaviour changed. |
+| 2026-11-16 | New group DEP (§4.9, Delivery and deployment): the CI pipeline with image scan and SBOM (DEP-1), the GitLab pipeline (DEP-2), Kustomize overlays, the Helm chart, OpenShift's restricted context, init-container migrations, probes, Argo CD and the GitOps job (DEP-3 to DEP-8), deploy secrets (DEP-9) and manifest validation in CI (DEP-10, Planned). Mostly Partial: the manifests have never been applied to a real cluster. Documentation only; no behaviour changed. |
+| 2026-12-02 | TIM-2 added (it was missing): Explore's as-of day; the table, cards and exports now follow it, as the graph does, leaving out what did not exist yet and showing that day's names and values. |
+| 2026-12-02 | DAT-10 added: an `image` field type, drawn as a picture on the record page and in Explore; DAT-4 lists it. |
+| 2026-12-02 | INT-5 added (Met): watch a record and be told in the app when it or a link to it changes. New page `/notifications`, a Watch button on every record page (`w`), an unread count in the rail (`g n`), per-user and per-model tables `watch` and `watch_notification` (run `model migrate`), a built-in `watch` change hook (`Watch:Enabled`) and a `watch-console` example hook. §5 and §5.1 updated. |
+| 2026-12-02 | INT-6 added (Met): attach a file to a record from its page, with an optional security label, kept in a registered destination, in the database (`Upload:Store:Database`), both or neither (off), with a log (`upload_log`, `upload_content`; run `model migrate`). `Upload:*` settings. The record page lists a record's attachments, each served on demand through `GET /uploads/{id}`. Also DAT-4 and DAT-10 cover an `image` field type (see their rows). |
+| 2026-12-02 | OPS-9 added (Met): one app time zone, `Time:Zone`, through a single `TimeProvider` (`Core/Time/AppTime.cs`). Displayed times, "today", the growth chart's months, the as-of slider, nearby-changes dates and export file names use it instead of the server machine's zone. |
+| 2026-12-02 | HIS-9 added (Met): each change records who made it (`justification.actor`) and each import batch who ran it (`import_batch.created_by`), shown as "by …" in a record's History; blank when nobody was identified and for older rows (run `model migrate`). ASM-1 and SEC-8 reworded. |
+| 2026-12-02 | Saved views are per user: `saved_view.user_id` is now the signed-in user's id (text), so each person has their own list and pins, and views from before go to the shared list used when nobody is identified (run `model migrate`). FUN-12 and SEC-8 reworded; the out-of-scope bullet dropped. |
+| 2026-12-02 | Sign-in built for real: SEC-1 now Met, SEC-4 and SEC-8 reworded, SEC-14 to SEC-18 added (OpenID Connect sign-in from a URL and client id, an administrator claim, bearer tokens for the API, the `/account` page, and the revocation window). `/account` added to §5.1; §1.5 and the identity provider interface reworded. Per-user saved views were not built and stay under ASM-1. |
 
 Update this table whenever a requirement's status or wording changes; don't silently edit history above this line without a
 note here.

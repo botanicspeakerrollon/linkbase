@@ -541,6 +541,10 @@ namespace Linkbase.Data.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
                     b.Property<string>("RawPayload")
                         .HasColumnType("jsonb")
                         .HasColumnName("raw_payload");
@@ -586,6 +590,10 @@ namespace Linkbase.Data.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Actor")
+                        .HasColumnType("text")
+                        .HasColumnName("actor");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -1073,8 +1081,9 @@ namespace Linkbase.Data.Migrations
                         .HasColumnName("updated_at")
                         .HasDefaultValueSql("now()");
 
-                    b.Property<long>("UserId")
-                        .HasColumnType("bigint")
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text")
                         .HasColumnName("user_id");
 
                     b.HasKey("Id")
@@ -1151,6 +1160,100 @@ namespace Linkbase.Data.Migrations
                     b.ToTable("staged_item");
                 });
 
+            modelBuilder.Entity("Linkbase.Data.UploadContent", b =>
+                {
+                    b.Property<long>("UploadId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("upload_id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.HasKey("UploadId")
+                        .HasName("pk_upload_content");
+
+                    b.ToTable("upload_content");
+                });
+
+            modelBuilder.Entity("Linkbase.Data.UploadLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ContentType")
+                        .HasColumnType("text")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Destination")
+                        .HasColumnType("text")
+                        .HasColumnName("destination");
+
+                    b.Property<string>("Detail")
+                        .HasColumnType("text")
+                        .HasColumnName("detail");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("file_name");
+
+                    b.Property<string>("LabelAllOf")
+                        .HasColumnType("text")
+                        .HasColumnName("label_all_of");
+
+                    b.Property<string>("LabelAnyOf")
+                        .HasColumnType("text")
+                        .HasColumnName("label_any_of");
+
+                    b.Property<string>("LabelLevel")
+                        .HasColumnType("text")
+                        .HasColumnName("label_level");
+
+                    b.Property<string>("NodeId")
+                        .HasColumnType("text")
+                        .HasColumnName("node_id");
+
+                    b.Property<string>("Reference")
+                        .HasColumnType("text")
+                        .HasColumnName("reference");
+
+                    b.Property<string>("SentBy")
+                        .HasColumnType("text")
+                        .HasColumnName("sent_by");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<bool>("StoredInDatabase")
+                        .HasColumnType("boolean")
+                        .HasColumnName("stored_in_database");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("boolean")
+                        .HasColumnName("succeeded");
+
+                    b.HasKey("Id")
+                        .HasName("pk_upload_log");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_upload_log_created_at");
+
+                    b.ToTable("upload_log");
+                });
+
             modelBuilder.Entity("Linkbase.Data.UserModel", b =>
                 {
                     b.Property<string>("Key")
@@ -1175,6 +1278,117 @@ namespace Linkbase.Data.Migrations
                         .HasName("pk_user_model");
 
                     b.ToTable("user_model");
+                });
+
+            modelBuilder.Entity("Linkbase.Data.Watch", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("NodeId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("node_id");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_watch");
+
+                    b.HasIndex("NodeId")
+                        .HasDatabaseName("ix_watch_node_id");
+
+                    b.HasIndex("UserId", "NodeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_watch_user_id_node_id");
+
+                    b.ToTable("watch");
+                });
+
+            modelBuilder.Entity("Linkbase.Data.WatchNotification", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ChangeEventId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("change_event_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Fields")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("fields");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("NodeId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("node_id");
+
+                    b.Property<string>("Op")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("op");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer")
+                        .HasColumnName("ordinal");
+
+                    b.Property<string>("OtherId")
+                        .HasColumnType("text")
+                        .HasColumnName("other_id");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.Property<string>("Rel")
+                        .HasColumnType("text")
+                        .HasColumnName("rel");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_watch_notification");
+
+                    b.HasIndex("UserId", "ReadAt")
+                        .HasDatabaseName("ix_watch_notification_user_id_read_at");
+
+                    b.HasIndex("UserId", "NodeId", "ChangeEventId", "Ordinal")
+                        .IsUnique()
+                        .HasDatabaseName("ix_watch_notification_user_id_node_id_change_event_id_ordinal");
+
+                    b.ToTable("watch_notification");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
@@ -1417,18 +1631,6 @@ namespace Linkbase.Data.Migrations
                     b.Navigation("Target");
                 });
 
-            modelBuilder.Entity("Linkbase.Data.SavedView", b =>
-                {
-                    b.HasOne("Linkbase.Data.AppUser", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_saved_view_app_user_user_id");
-
-                    b.Navigation("User");
-                });
-
             modelBuilder.Entity("Linkbase.Data.StagedItem", b =>
                 {
                     b.HasOne("Linkbase.Data.ImportBatch", "ImportBatch")
@@ -1439,6 +1641,16 @@ namespace Linkbase.Data.Migrations
                         .HasConstraintName("fk_staged_item_import_batch_import_batch_id");
 
                     b.Navigation("ImportBatch");
+                });
+
+            modelBuilder.Entity("Linkbase.Data.UploadContent", b =>
+                {
+                    b.HasOne("Linkbase.Data.UploadLog", null)
+                        .WithOne()
+                        .HasForeignKey("Linkbase.Data.UploadContent", "UploadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_upload_content_upload_log_upload_id");
                 });
 
             modelBuilder.Entity("Linkbase.Data.LinkDefinition", b =>

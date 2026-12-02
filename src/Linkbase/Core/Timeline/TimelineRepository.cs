@@ -1,3 +1,4 @@
+using Linkbase.Core.Time;
 using System.Globalization;
 using Linkbase.Core.Graph;
 using Linkbase.Data;
@@ -30,7 +31,7 @@ public sealed record AsOfView(
 
 // Dated records on a timeline, and the graph as it was. Dates are kept as text, yyyy-MM-dd, which sorts the same as dates do, so
 // a malformed value can't make a whole query fail.
-public sealed class TimelineRepository(IDbContextFactory<LinkbaseDbContext> contextFactory, Security.FieldPolicy fieldPolicy)
+public sealed class TimelineRepository(IDbContextFactory<LinkbaseDbContext> contextFactory, Security.FieldPolicy fieldPolicy, TimeProvider time)
 {
     public const int EntryLimit = 300;
     private const int MonthLimit = 600;
@@ -116,7 +117,7 @@ public sealed class TimelineRepository(IDbContextFactory<LinkbaseDbContext> cont
         var change = await db.ChangeSets.AsNoTracking().OrderBy(s => s.Id).Select(s => (DateTimeOffset?)s.CreatedAt).FirstOrDefaultAsync(cancellationToken);
         var import = await db.ImportBatches.AsNoTracking().OrderBy(b => b.Id).Select(b => (DateTimeOffset?)b.CreatedAt).FirstOrDefaultAsync(cancellationToken);
         var first = new[] { change, import }.Where(d => d is not null).Select(d => d!.Value).DefaultIfEmpty().Min();
-        return change is null && import is null ? null : DateOnly.FromDateTime(first.LocalDateTime);
+        return change is null && import is null ? null : DateOnly.FromDateTime(time.ToLocal(first).DateTime);
     }
 
     // Works out which of the records and links shown didn't exist at the time, and how the others looked. A record is new if it

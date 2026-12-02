@@ -35,6 +35,17 @@ function focusSearch() {
     return true;
 }
 
+// A rail link by where it goes, for the ones that aren't numbered (g n is Notifications).
+function goToRailLinkByHref(href) {
+  const link = Array.from(document.querySelectorAll('.app-rail a.mud-nav-link')).find(a => (a.getAttribute('href') || '').replace(/^\//, '') === href);
+  if (!link) {
+    return false;
+  }
+
+  link.click();
+  return true;
+}
+
 // The rail's links in order, so g then 1 is the first one.
 function goToRailLink(index) {
     const links = [...document.querySelectorAll('.app-rail a.mud-nav-link')];
@@ -114,6 +125,7 @@ function onKeyDown(event) {
         const handled = /^[1-9]$/.test(key) ? goToRailLink(Number(key) - 1)
             : key === 'h' ? goToRailLink(0)
             : key === 'e' ? goToRailLink(1)
+            : key === 'n' ? goToRailLinkByHref('notifications')
             : false;
         if (handled) {
             event.preventDefault();

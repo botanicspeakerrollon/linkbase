@@ -145,7 +145,7 @@ Property values live in `node.props` JSON, which a row policy can't look inside,
 | `link_definition.links` | **Built.** With row security on, `ConnectionCountsAsync` counts links live through the policies, which is slower on a very large model; with it off the kept counts are used as before. |
 | Totals, "N results", pagination | Computed after the policy: lists, graph totals and search all read through row security, never from a cached unfiltered count. |
 | Error messages | The foreign-key failures say only that the record "was linked to something else" or "is in use", never naming the other record. |
-| Saved views | A view stores filters and record ids, not data, but views belong to the one app user, so every viewer of a deployment sees every view's name and filters until sign-in gives each viewer their own (step 7). A filter on a field the viewer can't see fails like an unknown field. |
+| Saved views | A view stores filters and record ids, not data, and views belong to the person who saved them (the signed-in user's id), so nobody sees another's names or filters. With nobody identified they share one list. A filter on a field the viewer can't see fails like an unknown field. |
 | `external_ref` | Has its own policy: visible only with its record. History shows an external id only with its record. |
 | Backups | Contain everything. Treat them as the most sensitive thing in the system and encrypt them (`docs/operations.md`). |
 
@@ -362,13 +362,17 @@ to the deployment. Nothing here is tied to one directory or protocol.
     cookie. Use it only for made-up data, and keep a hosted demo behind something that decides who may open it (App Service
     authentication with Entra "require authentication", or an address allowlist). It reads the same users and grants as
     `principal`, so moving to a real scheme changes only how the id arrives. Code: `Components/Layout/DemoSignIn.cs`.
+  - `oidc`: the app signs people in itself, through any OpenID Connect provider, from only an authority and a client id
+    (`Auth:Oidc:*`). Code flow with PKCE, a cookie of fixed length, and the provider's claim names kept as they are, so a
+    model's `claims` source can name `groups` or a nested path (`Auth:ClaimPaths`). `Auth:Admin` makes a claim decide who
+    may label and import, refused in the services. `/api` also accepts the provider's bearer tokens (`Auth:Jwt`). See
+    [operations](../operations.md#sign-in-openid-connect) for settings, the revocation window and examples. Code: `Core/Security/Oidc`.
   - Or register your own `ICurrentUserAccessor`, for example to trust a header a gateway sets.
-- **How people sign in** is standard ASP.NET Core, added by the deployment in `Program.cs` with the usual packages: OpenID
-  Connect for Entra ID, Okta, Keycloak, Auth0 and any other OAuth2/OIDC or SSO provider (`AddOpenIdConnect`); Negotiate for
+- **How people sign in** is standard ASP.NET Core. `oidc` above is built in for OpenID Connect providers (Entra ID, Okta,
+  Keycloak, Auth0 and the like). Anything else a deployment adds in `Program.cs` with its own package: Negotiate for
   Active Directory with Kerberos or NTLM (`AddNegotiate`; on Windows the user's groups arrive as group SID claims, which a
   `claims` source can `map` to the model's values); a
-  gateway such as oauth2-proxy that authenticates for the app. This repo ships none of those packages, because each deployment
-  needs a different one, so the app starts with no sign-in and `principal` then treats everyone as nobody (fail closed).
+  gateway such as oauth2-proxy that authenticates for the app. This repo ships only the OpenID Connect one, so with no sign-in configured `principal` treats everyone as nobody (fail closed).
 - **What each person holds** comes from each part's grant source, as above, and a source can use the identity:
   - `config`, `api`: look the user's id up in the model file or a directory.
   - `claims`: read the grants out of the sign-in itself, such as the `groups` claim an identity provider or AD puts in the
@@ -420,7 +424,7 @@ to the deployment. Nothing here is tied to one directory or protocol.
    directly, and the import paths (`CsvImportService`, undo, trips) build their own `RecordRepository` without the policy.
 5. History, `external_ref`, saved views and the other side tables. **Built** as the table under "Other places that repeat
    data" says: history is filtered and masked, link counts are live for restricted viewers, `external_ref` has a policy.
-   Not built: a label snapshot per history entry, and per-viewer saved views (they wait for identity).
+   Not built: a label snapshot per history entry, (saved views are now per person, see step 7).
 6. Label UI, the model editor tab and bulk assignment. **Built** for records: a Label… button on a record's page, a
    selection column with Label (n)… and Label all n… on a list (the second covers every page the search and filters
    match), and a read-only Security tab in the model editor. All need a model with security, and the dialog is keyboard
@@ -428,8 +432,8 @@ to the deployment. Nothing here is tied to one directory or protocol.
    editor shows the `security` section but doesn't edit it (that is the model file).
 7. Identity and the user directory. **Built** as the seam above: `ICurrentUserAccessor` (configured and principal),
    `claims` and `custom` grant sources, and the existing `config` and `api` sources, all tested with fake principals and
-   providers. Not built: a sign-in scheme (each deployment adds its own), a sign-in page or menu, who may label or import
-   (so `raw_payload` and saved views stay as listed above), and per-user saved views.
+   providers. **Also built**: OIDC sign-in, `Auth:Admin` (who may label and import, so `raw_payload` is now guarded by it), JWT bearer
+   for `/api`, and the `/account` inspector. Saved views are per person. Not built: following Entra's group overage link, and revoking a sign-in before it ends.
 
 ## Open questions
 

@@ -93,6 +93,9 @@ public sealed partial class RecordRepository
         FieldType.Choice => FieldValues.MatchChoice(text, field.Options) is { } option
             ? JsonValue.Create(option)
             : throw new LinkbaseValidationException($"{Title(field.Key)} must be one of {FieldValues.Listed(field.Options)}."),
+        FieldType.Image => FieldValues.IsImageUrl(text.Trim())
+            ? JsonValue.Create(text.Trim())
+            : throw new LinkbaseValidationException($"{Title(field.Key)} must be an http or https address, or a path on this site such as /img/logo.svg."),
         _ => JsonValue.Create(text),
     };
 

@@ -53,7 +53,7 @@
     [Parameter] public FieldSpec? Existing { get; set; }
     [Parameter] public HistorySettings Settings { get; set; } = HistorySettings.Default;
 
-    private static readonly FieldType[] Types = [FieldType.Text, FieldType.Number, FieldType.Date, FieldType.Boolean, FieldType.Choice];
+    private static readonly FieldType[] Types = [FieldType.Text, FieldType.Number, FieldType.Date, FieldType.Boolean, FieldType.Choice, FieldType.Image];
 
     private MudForm? _form;
     private string _key = "";
@@ -87,6 +87,7 @@
         FieldType.Date => "Date",
         FieldType.Boolean => "Yes/no",
         FieldType.Choice => "Choice",
+        FieldType.Image => "Image",
         _ => type.ToString(),
     };
 

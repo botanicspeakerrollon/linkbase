@@ -41,7 +41,7 @@ Everything is a **record** (a row in `node`) or a **link** (a row in `node_link`
 
 - A record has a **type**, a **key** that is unique within its type, a **name**, and **fields**. Its id is the type in lower case,
   a colon and the key, such as `stop:8503000`, so ids survive a reload.
-- A **field** has a type: `text`, `number`, `date`, `boolean`, `choice` (one of up to 50 listed values) or `list`
+- A **field** has a type: `text`, `number`, `date`, `boolean`, `choice` (one of up to 50 listed values), `list` or `image` (an address drawn as a picture on the record page and in Explore)
   (several texts). A field may be `required`, may hold `multiple` values, and may carry a description and a group.
 - A link joins two records and has a **relationship** name such as `WORKS_ON`. The model says which types a relationship may join,
   which way it points, whether every record of the source type needs one (`required`), and how many one record may have (`max`).
@@ -163,7 +163,8 @@ back. *Show on graph* draws what the tree is showing, up to 500 records.
 *Link history.* Selecting a link lists its changes under its values.
 
 *As of.* A date or slider hides records and links that did not exist on that day and shows the rest with the
-values they had, rewound from the audit trail.
+values they had, rewound from the audit trail. The table, cards and exports follow the same day: they leave out records and links that
+did not exist yet and show the names and values of that day.
 
 **Limits.** Saved canvases keep at most 150 nodes in an address; beyond that only the pattern is kept and the first page of
 matches reopens. An address over 8,000 characters is ignored.
@@ -331,6 +332,15 @@ recent imports (a staged one links to its review); records added per month. A mo
 **Timeline** (`/timeline`). The records of a type laid out by one of its single-valued date fields, newest first (300 at a time),
 with a bar per month (up to 600 months). Selecting a month narrows the list.
 
+**Watching** (`/notifications`, keys `m` `u`; `w` on a record, `g n` anywhere). A signed-in person can watch a record from its page and is
+told, on the Notifications page and by a count in the rail, when it changes, when a link to it is added or removed, or when it is
+deleted. A notification says what happened (the changed fields by name, never their values) and links to the record. Watches
+are the person's own, kept per model, and a person is only told about records they can see. Mark one or all read, or show only
+unread; the page also lists what you watch, with an Unwatch button. The newest 200 are shown. Whoever you are, you are also
+told of your own edits.
+
+**Attach a file** (a record's page, in its Attachments section; the button or key `u` appears when a destination is registered or `Upload:Store:Database` is on). Choose a file (up to `Upload:MaxMegabytes`), a security label (only values you hold) and, when both are set up, where it goes: the destination, or *Nowhere, only keep it here*. Ctrl+Enter attaches, Esc cancels. Labels are checked against the model and your own grants. The record lists its **Attachments**; each name downloads the file, from the database, or fetched from its destination when you click (a destination that can't give a file back is shown as *Can't be fetched*). You only see files whose label you could see. Destinations are code (`IFileDestination`); the built-in one posts to `Upload:Url`.
+
 **Cleanup** (`/cleanup`, keys `d` `u` `m`, `r` to look again). Three finders: names that match apart from case and spacing; records
 with no links; records missing a required value or link. 50 groups and 200 items are shown. Types a module owns are left out.
 **Merge** keeps the chosen record's values, fills its gaps from the others, moves their links and external ids to it, then deletes
@@ -351,12 +361,16 @@ note; an optional source with an id, a kind and a comment), `change_set` (one sa
 record with its links. An import's creates are implied by the batch rather than written row by row, so a 45-million-link import
 doesn't write 45 million history rows; its updates and later edits are.
 
+*Who.* Each entry records who made it, as the signed-in person's id (`justification.actor`), and an import batch who ran it
+(`import_batch.created_by`); a record's History shows "by …". With nobody signed in, or for entries from before this was kept, it is
+blank. Rebuilds of derived records name no one, but point at the change that caused them.
+
 *Reasons.* A save, delete or link asks for a reason (a line in your own words; up to 500 characters) and an optional source. The
 model file can make the reason optional (`history.requireReason: false`) or turn history off (`history.record: false`), and lists
 the source kinds on offer (`history.sourceKinds`, `Internet` if left out).
 
 *Revert.* Each manual edit in a record's History has **Revert**. It reverts a field edit, a link added, removed or edited, a record
-created (if nothing was done to it) and a record deleted (with its values and the links its type requires). It is itself an edit,
+created (if it was not edited since; the links it was created with go with it, but a link added since stops the revert) and a record deleted (with its values and the links its type requires). It is itself an edit,
 logged as "Reverted change #n", and runs the module's hooks. It refuses, with the reason, if the value changed again, the link is
 gone or the record was edited since.
 
@@ -377,7 +391,7 @@ filters, and table and totals switches; a record list keeps its search, sort and
 give the same view. A **saved view** (`v`) is that state under a name (up to 80 characters); saving under an existing name
 replaces it. Pinned views show on Home. Saving an Explore view can also tick *Keep nodes exactly where they are*, which adds
 each node's canvas position to the state, so reopening it places nodes back exactly where they were instead of laying them out
-fresh. Whatever the state names is checked against the model before use, so a stale or tampered address can only fail to open.
+fresh. Views are your own: other people don't see, replace or delete them, and pins on Home are yours. (With no sign-in, everyone shares one list.) Whatever the state names is checked against the model before use, so a stale or tampered address can only fail to open.
 
 **Not yet.** Sharing a view as read-only waits for sign-in.
 
@@ -511,6 +525,8 @@ The `?` dialog is the source of truth; this is its content.
 | Search box, empty | `← →` move between steps · `Backspace` take off the last condition · `Enter` search · `Esc` close suggestions, then leave |
 | Explore | `t` graph, table, cards · `x` export nodes · `s` totals · `v` views · `a` Ask · `f` fit · `c` clear · `n` `p` next or previous node · `e` expand · `w` path · `r` trace · `d` changes nearby · `Delete` remove node · `Esc` close menu or selection |
 | Cleanup | `d` `u` `m` pick a finder · `r` look again |
+| A record | `w` watch or unwatch it |
+| Notifications | `m` mark all read · `u` unread only · `g n` go there |
 
 # Appendix B. Status at a glance
 

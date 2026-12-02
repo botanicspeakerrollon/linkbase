@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" role="img" aria-label="Copperfield Health">
+  <rect width="240" height="180" fill="#1e293b"/>
+  <path d="M50 150V70h140v80 M108 90h24v50h-24z M95 103h50v24H95z" fill="#b45309" stroke="#e2e8f0" stroke-width="2"/>
+  <text x="120" y="172" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#e2e8f0">Copperfield Health</text>
+</svg>

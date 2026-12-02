@@ -1,0 +1,22 @@
+@using Linkbase.Core.Models
+
+@* An image field's value, drawn as the picture it points to, linked to the full-size one. A value that isn't a safe address
+   (FieldValues.IsImageUrl) is shown as the text it is, never put in a src. The browser fetches the picture itself, with no
+   referrer, so the image's host learns only the viewer's address. *@
+@if (FieldValues.IsImageUrl(Value))
+{
+    <a href="@Value" target="_blank" rel="noopener noreferrer" title="Open the full-size image">
+        <img src="@Value" alt="@Alt" class="record-image" loading="lazy" referrerpolicy="no-referrer" />
+    </a>
+}
+else
+{
+    @Value
+}
+
+@code {
+    [Parameter] public string? Value { get; set; }
+
+    // What the picture shows, for people who can't see it: the record's name.
+    [Parameter] public string? Alt { get; set; }
+}

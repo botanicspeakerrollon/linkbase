@@ -132,7 +132,7 @@ public partial class ExplorePage
 
     private async Task SelectFromTableAsync(GraphNode node)
     {
-        _selected = node;
+        _selected = _shown.Find(node.Id) ?? node;
         _menu = null;
         await SelectOnCanvasAsync(node.Id);
     }

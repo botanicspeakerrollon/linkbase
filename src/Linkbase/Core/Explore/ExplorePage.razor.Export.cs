@@ -13,13 +13,13 @@ namespace Linkbase.Core.Explore;
 public partial class ExplorePage
 {
     private Task ExportNodesAsync() =>
-        SaveAsync(ExploreExport.FileName("nodes", "csv", DateTimeOffset.Now), "text/csv", ExploreExport.NodesCsv(VisibleNodes.ToList(), _schema));
+        SaveAsync(ExploreExport.FileName("nodes", "csv", Time.GetLocalNow()), "text/csv", ExploreExport.NodesCsv(VisibleNodes.ToList(), _schema));
 
     private Task ExportLinksAsync() =>
-        SaveAsync(ExploreExport.FileName("links", "csv", DateTimeOffset.Now), "text/csv", ExploreExport.LinksCsv(VisibleNodes.ToList(), _edges));
+        SaveAsync(ExploreExport.FileName("links", "csv", Time.GetLocalNow()), "text/csv", ExploreExport.LinksCsv(VisibleNodes.ToList(), VisibleEdges.ToList()));
 
     private Task ExportJsonAsync() =>
-        SaveAsync(ExploreExport.FileName("graph", "json", DateTimeOffset.Now), "application/json", ExploreExport.AsJson(VisibleNodes.ToList(), _edges));
+        SaveAsync(ExploreExport.FileName("graph", "json", Time.GetLocalNow()), "application/json", ExploreExport.AsJson(VisibleNodes.ToList(), VisibleEdges.ToList()));
 
     private async Task SaveAsync(string fileName, string contentType, string text)
     {
@@ -32,7 +32,7 @@ public partial class ExplorePage
     // Cytoscape draws the picture from the whole graph, whether or not the table is covering it.
     private async Task ExportPictureAsync()
     {
-        if (_module is not null && !await _module.InvokeAsync<bool>("savePng", ExploreExport.FileName("graph", "png", DateTimeOffset.Now)))
+        if (_module is not null && !await _module.InvokeAsync<bool>("savePng", ExploreExport.FileName("graph", "png", Time.GetLocalNow())))
         {
             Snackbar.Add("There's nothing on the canvas to draw.", Severity.Info);
         }

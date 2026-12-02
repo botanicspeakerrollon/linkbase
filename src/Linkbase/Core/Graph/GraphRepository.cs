@@ -559,6 +559,7 @@ public sealed class GraphRepository(IDbContextFactory<LinkbaseDbContext> context
         FieldType.Boolean => GraphValueType.Boolean,
         FieldType.Choice => GraphValueType.Choice,
         FieldType.List => GraphValueType.List,
+        FieldType.Image => GraphValueType.Image,
         _ => GraphValueType.Text,
     };
 

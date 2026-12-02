@@ -18,6 +18,7 @@ public sealed partial class ImportStagingService
     // in the model, unless nothing is left of them.
     public async Task<StagedUndo> UndoAsync(long batchId, CancellationToken cancellationToken = default)
     {
+        await RequireAdminAsync(cancellationToken);
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var batch = await db.ImportBatches.SingleOrDefaultAsync(b => b.Id == batchId && b.UserId == AppUser.DefaultId && GenericSources.Contains(b.Source), cancellationToken)
             ?? throw new LinkbaseValidationException("There's no such import.");
@@ -109,7 +110,7 @@ public sealed partial class ImportStagingService
             .. reverted,
         ];
         var changeSet = await ChangeRecorder.WriteAsync(db, await ChangeRecorder.SettingsAsync(db, cancellationToken), JustificationKind.Import, new ChangeReason($"Import #{batchId} undone", batch.SourceUrl), undone,
-            importBatchId: batchId, cancellationToken: cancellationToken);
+            importBatchId: batchId, actor: await users.IdAsync(cancellationToken), cancellationToken: cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         await _hooks.AfterChangeAsync(changes, changeSet, cancellationToken);
@@ -137,7 +138,7 @@ public sealed partial class ImportStagingService
             return (restored, logged);
         }
 
-        var records = new RecordRepository(contextFactory, RecordHooks.None, Linkbase.Core.Security.FieldPolicy.Unrestricted);
+        var records = new RecordRepository(contextFactory, RecordHooks.None, Linkbase.Core.Security.FieldPolicy.Unrestricted, users);
         var types = new Dictionary<string, RecordType?>(StringComparer.Ordinal);
         var shown = 0;
         foreach (var group in updates.GroupBy(u => u.EntityId))

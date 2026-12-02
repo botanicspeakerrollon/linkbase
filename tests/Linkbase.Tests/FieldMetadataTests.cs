@@ -102,6 +102,7 @@ public sealed class FieldMetadataFileTests : IDisposable
     [InlineData("\"key\": \"title\"", "\"key\": \"title\", \"group\": \"\"", "has a group of 1 to 40 characters")]
     [InlineData("\"key\": \"title\"", "\"key\": \"title\", \"description\": \"line\\none\"", "has a description with control characters")]
     [InlineData("\"key\": \"title\"", "\"key\": \"title\", \"type\": \"boolean\", \"multiple\": true", "is a boolean, which can't have several values")]
+    [InlineData("\"key\": \"title\"", "\"key\": \"title\", \"type\": \"image\", \"multiple\": true", "is an image, which has one address")]
     [InlineData("\"max\": 1", "\"max\": 0", "has a max of 0")]
     [InlineData("{name_first} {name_middle} {name_last}", "{name_first} {nope}", "uses {nope}, which isn't a field of the type")]
     [InlineData("{name_first} {name_middle} {name_last}", "{skills}", "needs to be a field with one value")]

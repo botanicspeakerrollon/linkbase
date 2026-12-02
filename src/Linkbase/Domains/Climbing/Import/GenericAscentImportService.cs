@@ -26,7 +26,7 @@ public sealed record ImportSummary(
 // take it back. A row is matched by an external id first, then by an identical name in the same place; similar names are
 // never merged. The trips and the ascents' names follow
 // from GenericTripService and the records themselves. See docs/history/climbing-to-generic-plan.md.
-public sealed class GenericAscentImportService(IDbContextFactory<LinkbaseDbContext> contextFactory)
+public sealed class GenericAscentImportService(IDbContextFactory<LinkbaseDbContext> contextFactory, Linkbase.Core.Security.ICurrentUserAccessor? users = null)
 {
     public async Task<ImportSummary> ImportAsync(
         DataSource source, string? sourceUrl, IReadOnlyList<ParsedAscent> rows, CancellationToken cancellationToken = default)
@@ -38,10 +38,11 @@ public sealed class GenericAscentImportService(IDbContextFactory<LinkbaseDbConte
 
         long batch;
         await using (var create = new NpgsqlCommand(
-            "INSERT INTO import_batch (user_id, source, source_url, status, raw_payload, created_at, updated_at) VALUES (@user, @source, @url, 'committed', @payload, now(), now()) RETURNING id",
+            "INSERT INTO import_batch (user_id, source, source_url, status, raw_payload, created_by, created_at, updated_at) VALUES (@user, @source, @url, 'committed', @payload, @createdBy, now(), now()) RETURNING id",
             connection, transaction))
         {
             create.Parameters.Add(new NpgsqlParameter("user", NpgsqlDbType.Bigint) { Value = AppUser.DefaultId });
+            create.Parameters.Add(new NpgsqlParameter("createdBy", NpgsqlDbType.Text) { Value = (object?)await users.IdAsync(cancellationToken) ?? DBNull.Value });
             create.Parameters.Add(new NpgsqlParameter("source", NpgsqlDbType.Text) { Value = SnakeCaseEnumConverter<DataSource>.ToStore(source) });
             create.Parameters.Add(new NpgsqlParameter("url", NpgsqlDbType.Text) { Value = (object?)sourceUrl ?? DBNull.Value });
             create.Parameters.Add(new NpgsqlParameter("payload", NpgsqlDbType.Jsonb) { Value = JsonSerializer.Serialize(rows.Select(r => r.Raw)) });

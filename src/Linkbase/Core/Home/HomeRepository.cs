@@ -1,3 +1,4 @@
+using Linkbase.Core.Time;
 using Linkbase.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,7 +18,7 @@ public sealed record MonthCount(DateOnly Month, int Count);
 // What the home page shows beyond the counts. Recent records and changes come from the audit trail, which is indexed by
 // id, rather than from sorting every record, so they stay quick on a model with millions. Growth does read every record,
 // so the page asks for it after it has drawn.
-public sealed class HomeRepository(IDbContextFactory<LinkbaseDbContext> contextFactory)
+public sealed class HomeRepository(IDbContextFactory<LinkbaseDbContext> contextFactory, TimeProvider time)
 {
     // Panels a model's configuration can hide with Models:<key>:Home:Hide.
     public const string RecentRecords = "records";
@@ -79,13 +80,16 @@ public sealed class HomeRepository(IDbContextFactory<LinkbaseDbContext> contextF
     public async Task<IReadOnlyList<MonthCount>> GrowthAsync(int months, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
-        var utc = now.UtcDateTime;
-        var first = new DateTime(utc.Year, utc.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(1 - months);
-        var from = new DateTimeOffset(first, TimeSpan.Zero);
+        // Months start at midnight on the 1st in the app's zone, so a record made late on the 31st counts in the month a person saw.
+        var zone = time.LocalTimeZone;
+        var local = time.ToLocal(now);
+        var first = new DateTime(local.Year, local.Month, 1, 0, 0, 0, DateTimeKind.Unspecified).AddMonths(1 - months);
+        var from = new DateTimeOffset(first, zone.GetUtcOffset(first)).ToUniversalTime();
         var user = AppUser.DefaultId;
+        var zoneName = time.SqlZone();
         var rows = await db.Database.SqlQuery<MonthRow>(
             $"""
-            SELECT date_trunc('month', created_at AT TIME ZONE 'UTC') AS "Month", count(*)::int AS "Count"
+            SELECT date_trunc('month', created_at AT TIME ZONE {zoneName}) AS "Month", count(*)::int AS "Count"
             FROM node
             WHERE user_id = {user} AND created_at >= {from}
             GROUP BY 1

@@ -18,6 +18,7 @@ public sealed partial class ImportStagingService
     // that has no values to give doesn't repeat links that have some. The staged items go once they're in.
     public async Task<StagedCommit> CommitAsync(long batchId, CancellationToken cancellationToken = default)
     {
+        await RequireAdminAsync(cancellationToken);
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var batch = await EnsureStagedAsync(db, batchId, cancellationToken);
         var summary = JsonNode.Parse(batch.RawPayload ?? "{}") as JsonObject ?? [];
@@ -195,7 +196,7 @@ public sealed partial class ImportStagingService
             ChangeEntityKind.Definition, $"relationship:{(string?)r["from"]} {(string?)r["rel"]} {(string?)r["to"]}", ChangeOp.Create)));
         var changeSet = await ChangeRecorder.WriteAsync(connection, transaction, (await ChangeRecorder.SettingsAsync(db, cancellationToken)).Record,
             JustificationKind.Import, $"Import #{batchId} committed", batch.SourceUrl, logged,
-            importBatchId: batchId, cancellationToken: cancellationToken);
+            importBatchId: batchId, actor: await users.IdAsync(cancellationToken), cancellationToken: cancellationToken);
 
         await ExecuteAsync(connection, transaction, "DELETE FROM staged_item WHERE import_batch_id = @batch", ("batch", batchId, NpgsqlDbType.Bigint));
 

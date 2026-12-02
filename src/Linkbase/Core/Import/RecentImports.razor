@@ -1,4 +1,6 @@
+@using Linkbase.Core.Time
 @using System.Globalization
+@inject TimeProvider Time
 @inject CsvImportService Importer
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
@@ -16,7 +18,7 @@
             @foreach (var batch in _recent)
             {
                 <tr>
-                    <td style="white-space: nowrap">@batch.At.ToLocalTime().ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture)</td>
+                    <td style="white-space: nowrap">@Time.Format(batch.At, "d MMM yyyy HH:mm")</td>
                     <td>@batch.File</td>
                     <td>@batch.What</td>
                     <td>@Count(batch.Added)</td>

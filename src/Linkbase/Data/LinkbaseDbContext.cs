@@ -31,6 +31,10 @@ public class LinkbaseDbContext(DbContextOptions<LinkbaseDbContext> options) : Db
     public DbSet<ChangeEvent> ChangeEvents => Set<ChangeEvent>();
     public DbSet<HookPosition> HookPositions => Set<HookPosition>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+    public DbSet<Watch> Watches => Set<Watch>();
+    public DbSet<WatchNotification> WatchNotifications => Set<WatchNotification>();
+    public DbSet<UploadLog> UploadLogs => Set<UploadLog>();
+    public DbSet<UploadContent> UploadContents => Set<UploadContent>();
     public DbSet<GraphNodeRow> GraphNodes => Set<GraphNodeRow>();
     public DbSet<GraphEdgeRow> GraphEdges => Set<GraphEdgeRow>();
 
@@ -219,6 +223,32 @@ public class LinkbaseDbContext(DbContextOptions<LinkbaseDbContext> options) : Db
         {
             position.HasKey(p => p.HookKey);
             position.Property(p => p.UpdatedAt).HasDefaultValueSql("now()");
+        });
+
+        modelBuilder.Entity<Watch>(watch =>
+        {
+            watch.Property(w => w.CreatedAt).HasDefaultValueSql("now()");
+            watch.HasIndex(w => new { w.UserId, w.NodeId }).IsUnique();
+            watch.HasIndex(w => w.NodeId);
+        });
+
+        modelBuilder.Entity<WatchNotification>(notification =>
+        {
+            notification.Property(n => n.CreatedAt).HasDefaultValueSql("now()");
+            notification.HasIndex(n => new { n.UserId, n.NodeId, n.ChangeEventId, n.Ordinal }).IsUnique();
+            notification.HasIndex(n => new { n.UserId, n.ReadAt });
+        });
+
+        modelBuilder.Entity<UploadLog>(log =>
+        {
+            log.Property(l => l.CreatedAt).HasDefaultValueSql("now()");
+            log.HasIndex(l => l.CreatedAt);
+        });
+
+        modelBuilder.Entity<UploadContent>(content =>
+        {
+            content.HasKey(c => c.UploadId);
+            content.HasOne<UploadLog>().WithOne().HasForeignKey<UploadContent>(c => c.UploadId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<ApiKey>(key =>

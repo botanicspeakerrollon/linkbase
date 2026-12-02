@@ -18,7 +18,7 @@ src/Linkbase/
     Ask/                Plain-English questions: the compiler, PatternChecker (checks the answer), QuestionService
     Records/            Generated list, record and edit pages, RecordRepository (behind IRecordRepository: writes, with the reads in RecordReader, derived records in DerivedRecordWriter, merging in RecordMerger and the hierarchy checks in RecordHierarchy), RecordHooks, ExternalRefRepository
     History/            ChangeRecorder (writes the audit trail and the `change_event` outbox row, in the change's transaction), HistoryRepository (reads it), ChangeReverter
-    Hooks/              Change hooks: IChangeHook, ChangeHookKinds (the kinds the app knows, `console` for now), ChangeDispatcher (hands events to hooks, each with its own position) and the background service that runs it
+    Hooks/              Change hooks: IChangeHook, ChangeHookKinds (the kinds the app knows, `console`, and `watch-console` as the example for telling people), WatchChangeHook (the built-in `watch` hook that writes people's notifications; `Core/Watching` holds WatchRepository, the notifications page and the rail count), ChangeDispatcher (hands events to hooks, each with its own position) and the background service that runs it
     Views/              Saved views and the state a page keeps in its address (ViewState)
     Paths/, Timeline/   Find a path, Trace (TraceRepository), and the timeline page
     Cleanup/, Home/     The cleanup page, and what the home page reads

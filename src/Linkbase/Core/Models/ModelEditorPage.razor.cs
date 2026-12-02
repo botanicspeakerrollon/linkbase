@@ -44,6 +44,7 @@ public sealed partial class ModelEditorPage : ComponentBase
         FieldType.Date => "Date",
         FieldType.Boolean => "Yes/no",
         FieldType.Choice => "Choice",
+        FieldType.Image => "Image",
         _ => type.ToString(),
     };
 

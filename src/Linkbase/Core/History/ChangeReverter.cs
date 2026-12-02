@@ -64,7 +64,7 @@ public sealed class ChangeReverter(IDbContextFactory<LinkbaseDbContext> contextF
                 throw several;
             }
 
-            await RevertCreateAsync(db, created[0], reason, cancellationToken);
+            await RevertCreateAsync(db, created[0], links, reason, cancellationToken);
         }
         else if (deleted.Count == 1)
         {
@@ -166,8 +166,9 @@ public sealed class ChangeReverter(IDbContextFactory<LinkbaseDbContext> contextF
         await records.UpdateAsync(id, new RecordInput(name, values), reason, cancellationToken);
     }
 
-    // A record that was created goes again, as long as nothing has been done to it since.
-    private async Task RevertCreateAsync(LinkbaseDbContext db, Change created, ChangeReason reason, CancellationToken cancellationToken)
+    // A record that was created goes again, as long as nothing has been done to it since. The links it was created with go
+    // first, but only if they are all it has: a link added since is later work, so the revert stops.
+    private async Task RevertCreateAsync(LinkbaseDbContext db, Change created, List<Change> links, ChangeReason reason, CancellationToken cancellationToken)
     {
         var node = await NodeAsync(db, created.EntityId, cancellationToken) ?? throw new LinkbaseValidationException("This record is already gone.");
         var (name, values) = Snapshot(created.NewValue);
@@ -176,7 +177,21 @@ public sealed class ChangeReverter(IDbContextFactory<LinkbaseDbContext> contextF
             throw new LinkbaseValidationException("This can't be reverted, because the record was edited since it was created.");
         }
 
-        await records.DeleteAsync(created.EntityId, reason, cancellationToken);
+        var id = created.EntityId;
+        var there = await db.NodeLinks.AsNoTracking().Where(l => l.SourceId == id || l.TargetId == id)
+            .Select(l => new { l.Id, l.SourceId, l.RelType, l.TargetId }).ToListAsync(cancellationToken);
+        var made = links.Select(l => (l.EntityId, l.RelType, l.RelatedId)).ToHashSet();
+        if (there.Any(l => !made.Contains((l.SourceId, l.RelType, l.TargetId))))
+        {
+            throw new LinkbaseValidationException("This can't be reverted, because the record was linked to something since it was created.");
+        }
+
+        foreach (var link in there)
+        {
+            await records.RemoveLinkAsync(link.Id, reason, cancellationToken);
+        }
+
+        await records.DeleteAsync(id, reason, cancellationToken);
     }
 
     // A record that was deleted comes back with the values and links it had, as a new record with the same id.

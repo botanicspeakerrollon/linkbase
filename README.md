@@ -118,7 +118,7 @@ ascents, and each file is one import batch that can be undone.
 ## Importing from web pages
 
 The Import page adds crags and routes from an article or list. Paste the text, or give it an address to fetch. Pasting is
-the more reliable option, and the right one for sites that block fetching or forbid scraping. Claude extracts the facts,
+the more reliable option, and the right one for sites that block fetching or forbid scraping. the system extracts the facts,
 and you check, edit and match them before anything reaches your logbook. An import can be undone later.
 
 Only facts and a brief summary are stored, never the page's own text. Extraction needs a model provider: `Anthropic:ApiKey`, or the `Llm:*` settings for an OpenAI-compatible server (see Configuration).
@@ -180,11 +180,17 @@ fcose needs layout-base and cose-base at the versions its own package names.
 | `Llm:MaxTokensField`, `Llm:Strict` | With `openai`: `max_tokens` for servers that reject `max_completion_tokens`, and `true` to ask the server to enforce the tool's schema | environment variable |
 | `Api:Enabled` | Set to `false` to turn off the read-only HTTP API (`/api/v1/...`). Keys are made with `api-key create`; see [operations](docs/operations.md#http-api) | `appsettings.json` or environment variable |
 | `Api:Scheme` | The authentication scheme the API requires, so another (such as OpenID Connect bearer tokens) can replace API keys | `appsettings.json` or environment variable |
+| `Security:Identity` | `oidc` signs people in through your identity provider; needs `Auth:Oidc:Authority` and `Auth:Oidc:ClientId` (and `Auth:Oidc:ClientSecret` for a confidential client). See [operations](docs/operations.md#sign-in-openid-connect) | `appsettings.json` or environment variable |
+| `Auth:Admin:Claim`, `Auth:Admin:Values` | Who may label records and import, by a claim they hold. Unset, everyone may | `appsettings.json` or environment variable |
+| `Auth:Jwt:Audience` | Also accept the provider's bearer tokens on `/api`, beside API keys | `appsettings.json` or environment variable |
+| `Auth:ClaimPaths` | Nested claims to read by path, such as `realm_access.roles` | `appsettings.json` or environment variable |
 | `Extraction:Enabled` | Set to `false` to hide every import, and Explore's Ask box, that sends text to the model provider | `appsettings.json` or environment variable |
 | `Ask:Fixture` | Canned answer to every question in Explore's Ask box, as a JSON pattern, instead of calling the API | environment variable |
 | `Extraction:KeepWording` | Set to `true` to let Read text keep values up to 2,000 characters and copy the text's own wording. Off by default, and set for everyone, not per user | `appsettings.json` or environment variable |
 | `Extraction:AllowPrivateAddresses` | Set to `true` to let Read text fetch pages on a private network. Off by default, so a web address can't reach the network the app runs in | `appsettings.json` or environment variable |
+| `Time:Zone` | The zone times are shown in and days start in, as an IANA name such as `Europe/London`. Defaults to UTC. Stored times stay UTC, so changing it only changes what people see. An unknown name stops startup | `appsettings.json` or environment variable (`Time__Zone`) |
 | `Extraction:Fixture` | Canned extraction from a file, instead of calling the API | `linkbase-fixture-extraction` launch config or environment variable |
+| `Upload:Url` and `Upload:*` | Attach a file to a record, kept in the database (`Upload:Store:Database`), sent to an address, or both, with an optional security label; see [operations](docs/operations.md#configuration). Or register your own destination with `services.AddFileDestination<T>()` | `appsettings.json` or environment variable |
 
 Environment variables use a double underscore, for example `ConnectionStrings__Linkbase`. See
 [operations](docs/operations.md#secrets) for how to list secrets, and how to get each one back if it's lost.

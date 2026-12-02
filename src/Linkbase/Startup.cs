@@ -22,7 +22,7 @@ public static class Startup
 
     // Registers who is asking and what that lets them see. Register your own ICurrentUserAccessor and ICustomGrantProvider to
     // go further. See docs/history/security-design.md, "Users and sign-in".
-    public static IServiceCollection AddLinkbaseSecurity(this IServiceCollection services, string identity)
+    public static IServiceCollection AddLinkbaseSecurity(this IServiceCollection services, string identity, IConfiguration? configuration = null)
     {
         services.AddSingleton<Core.Security.RowSecurityState>();
         services.AddScoped<Core.Security.ViewerConnectionInterceptor>();
@@ -33,6 +33,11 @@ public static class Startup
             case "demo":
                 // A page of example users to be, with no password, for showing security working. See DemoSignIn.
                 Components.Layout.DemoSignIn.Add(services);
+                pages = typeof(Core.Security.PrincipalUserAccessor);
+                break;
+            case "oidc":
+                // Sign-in through an OpenID Connect provider named by Auth:Oidc. See OidcSignIn.
+                Core.Security.Oidc.OidcSignIn.Add(services, configuration ?? throw new ArgumentNullException(nameof(configuration), "Security:Identity 'oidc' needs the configuration."));
                 pages = typeof(Core.Security.PrincipalUserAccessor);
                 break;
             case "principal":
@@ -51,6 +56,8 @@ public static class Startup
             () => (Core.Security.ICurrentUserAccessor)provider.GetRequiredService(pages)));
 
         services.AddScoped<Core.Security.IViewerResolver, Core.Security.DirectoryViewerResolver>();
+        services.AddScoped<Core.Security.AdminAccess>();
+        services.AddScoped<Core.Security.AccountInspector>();
         services.AddScoped<Core.Security.LabelRepository>();
         services.AddScoped<Core.Security.FieldPolicy>();
         return services;
@@ -66,6 +73,12 @@ public static class Startup
         }
 
         services.AddSingleton<Core.Api.ApiKeyRepository>();
+        if (Core.Security.Oidc.JwtSettings.Enabled(configuration))
+        {
+            // Bearer tokens from the identity provider, beside API keys. See JwtSignIn.
+            Core.Security.Oidc.JwtSignIn.Add(services, configuration);
+        }
+
         services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, Core.Api.ApiKeyAuthenticationHandler>(Core.Api.ApiSettings.KeyScheme, null);
         services.AddAuthorization();
         return services;
@@ -121,16 +134,23 @@ public static class Startup
         services.AddScoped<ExternalRefRepository>();
         services.AddScoped<Core.Home.HomeRepository>();
         services.AddScoped<Core.Cleanup.CleanupRepository>();
+        services.AddScoped<Core.Watching.WatchRepository>();
+        services.AddScoped<Core.Watching.WatchBadge>();
         services.AddScoped<Core.Paths.PathRepository>();
         services.AddScoped<Core.Paths.TraceRepository>();
         services.AddScoped<Core.Timeline.TimelineRepository>();
         services.AddScoped<CsvImportService>();
         services.AddScoped<CsvModelStarter>();
         services.AddScoped<Core.Staging.ImportStagingService>();
-        services.AddSingleton(TimeProvider.System);
+        // Time:Zone picks the zone times are shown in and days start in (default UTC); stored times stay UTC. See Core/Time/AppTime.cs.
+        services.AddSingleton(Core.Time.AppTime.Create(configuration));
 
         // Hooks that are told of committed changes, when the Hooks section names any (INT-1).
         Core.Hooks.ChangeHookKinds.AddChangeHooks(services, configuration);
+
+        // Sending a file to a destination of the client's own, with an optional label (INT-6). The example HTTP destination is added
+        // when Upload:Url is set; a client adds its own with services.AddFileDestination<T>().
+        Core.Upload.FileDestinations.AddFileUpload(services, configuration);
 
         // The fetcher connects only to public addresses, so a page address can't be used to reach the network the app runs in.
         // Extraction:AllowPrivateAddresses lifts that, for a deployment whose pages are on its own network.

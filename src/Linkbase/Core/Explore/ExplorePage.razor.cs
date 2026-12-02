@@ -1,3 +1,4 @@
+using Linkbase.Core.Time;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.Forms;
@@ -107,19 +108,27 @@ public partial class ExplorePage
     // While an "as of" day is chosen, what didn't exist yet stays in _shown (so clearing the day brings it back) but isn't shown.
     private readonly AsOfState _asOf = new();
 
-    private IEnumerable<GraphNode> VisibleNodes => _shown.Values.Where(n => !_asOf.View.MissingNodes.Contains(n.Id));
+    // What is shown on the chosen day: records that existed then, with the names and values they had.
+    private IEnumerable<GraphNode> VisibleNodes => _shown.Values.Where(n => !_asOf.View.MissingNodes.Contains(n.Id))
+        .Select(n => _asOf.View.Rewound.TryGetValue(n.Id, out var then) ? n with { Name = then.Name, Properties = then.Properties } : n);
+
+    private IEnumerable<GraphEdge> VisibleEdges => _edges.Where(e => !_asOf.View.MissingEdges.Contains(e.Key));
 
     private string ShownName(GraphNode node) => _asOf.View.Rewound.TryGetValue(node.Id, out var then) ? then.Name : node.Name;
 
     private IReadOnlyList<GraphProperty> ShownProperties(GraphNode node) => _asOf.View.Rewound.TryGetValue(node.Id, out var then) ? then.Properties : node.Properties;
 
-    private int HistoryDays => _asOf.HistoryDays(DateTime.Today);
+    // Whether a property is an image field's, so the panel draws it.
+    private bool IsImage(GraphNode node, GraphProperty property) =>
+        _schema?.Properties.Any(p => p.Label == node.Label && p.Key == property.Key && p.Type == GraphValueType.Image) == true;
 
-    private int SliderValue => _asOf.SliderValue(DateTime.Today);
+    private int HistoryDays => _asOf.HistoryDays(Time.LocalToday());
+
+    private int SliderValue => _asOf.SliderValue(Time.LocalToday());
 
     private async Task ChooseAsOfAsync(DateTime? day)
     {
-        _asOf.Choose(day, DateTime.Today);
+        _asOf.Choose(day, Time.LocalToday());
         await DrawAsync(null);
     }
 
@@ -128,7 +137,7 @@ public partial class ExplorePage
     private async Task RefreshAsOfAsync()
     {
         _asOf.View = _asOf.Day is { } day && !_showingModel
-            ? await Times.AsOfAsync(_shown.Values.ToList(), _edges, new DateTimeOffset(day.Date.AddDays(1)))
+            ? await Times.AsOfAsync(_shown.Values.ToList(), _edges, Time.ToInstant(day.Date.AddDays(1)))
             : Linkbase.Core.Timeline.AsOfView.None;
         if (_selected is { } selected && _asOf.View.MissingNodes.Contains(selected.Id))
         {

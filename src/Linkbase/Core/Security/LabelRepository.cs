@@ -18,7 +18,7 @@ public sealed record LabelEdit(string? Level = null, SetEdit? AnyOf = null, SetE
 // Reads and changes labels. Every change is validated against the model's own parts and is written to the audit trail in the
 // same transaction, a change set for the whole batch. Visibility itself (who may read or change a label) is the database's job
 // once row security is on. See docs/history/security-design.md.
-public sealed class LabelRepository(IDbContextFactory<LinkbaseDbContext> contextFactory)
+public sealed class LabelRepository(IDbContextFactory<LinkbaseDbContext> contextFactory, AdminAccess? admin = null, ICurrentUserAccessor? users = null)
 {
     private const int Chunk = 1000;
 
@@ -98,7 +98,7 @@ public sealed class LabelRepository(IDbContextFactory<LinkbaseDbContext> context
             db.ChangeTracker.Clear();
         }
 
-        await ChangeRecorder.WriteAsync(db, history, JustificationKind.Manual, checkedReason, logged, cancellationToken: cancellationToken);
+        await ChangeRecorder.WriteAsync(db, history, JustificationKind.Manual, checkedReason, logged, actor: await users.IdAsync(cancellationToken), cancellationToken: cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         return changed;
@@ -173,7 +173,7 @@ public sealed class LabelRepository(IDbContextFactory<LinkbaseDbContext> context
         await db.SaveChangesAsync(cancellationToken);
         var change = new PendingChange(ChangeEntityKind.PropertyLabel, nodeId, ChangeOp.Update, key, null, null,
             Summary(security, before), Summary(security, after));
-        await ChangeRecorder.WriteAsync(db, history, JustificationKind.Manual, checkedReason, [change], cancellationToken: cancellationToken);
+        await ChangeRecorder.WriteAsync(db, history, JustificationKind.Manual, checkedReason, [change], actor: await users.IdAsync(cancellationToken), cancellationToken: cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         return true;
@@ -244,7 +244,7 @@ public sealed class LabelRepository(IDbContextFactory<LinkbaseDbContext> context
             db.ChangeTracker.Clear();
         }
 
-        await ChangeRecorder.WriteAsync(db, history, JustificationKind.Manual, checkedReason, logged, cancellationToken: cancellationToken);
+        await ChangeRecorder.WriteAsync(db, history, JustificationKind.Manual, checkedReason, logged, actor: await users.IdAsync(cancellationToken), cancellationToken: cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         return changed;
@@ -252,6 +252,12 @@ public sealed class LabelRepository(IDbContextFactory<LinkbaseDbContext> context
 
     private async Task<(ModelSecurity Security, HistorySettings History, ChangeReason? Reason)> PrepareAsync(LabelEdit edit, ChangeReason? reason, CancellationToken cancellationToken)
     {
+        // Who may change labels is the deployment's call (Auth:Admin), and it is checked here, where every label write passes.
+        if (admin is not null)
+        {
+            await admin.RequireAsync(cancellationToken);
+        }
+
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var security = LabelCodec.FromJson(await db.ModelSettings.AsNoTracking().Select(s => s.Security).SingleOrDefaultAsync(cancellationToken))
             ?? throw new LinkbaseValidationException("This model doesn't use security, so there are no labels to change.");

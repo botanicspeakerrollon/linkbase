@@ -184,6 +184,7 @@ public sealed class ChangeDispatcherTests(PostgresFixture fixture) : IDisposable
             ["Hooks:audit:Kind"] = "console",
             ["Hooks:audit:Models:0"] = "default",
             ["Hooks:audit:BatchSize"] = "5000",
+            ["Watch:Enabled"] = "false",
         }).Build();
         var hook = Assert.Single(ChangeHookKinds.Build(good, null!));
         Assert.Equal("audit", hook.Key);

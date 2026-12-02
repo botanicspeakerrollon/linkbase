@@ -26,7 +26,11 @@
     {
       "name": "Client", "color": "#0f766e", "icon": "Business",
       "source": { "file": "clients.csv", "key": "id", "name": "name" },
-      "fields": [ { "key": "sector" }, { "key": "city" } ]
+      "fields": [
+        { "key": "sector" }, { "key": "city" },
+        // An address the browser loads and draws on the record's page and in Explore: an http(s) address, or a path on this site.
+        { "key": "image", "type": "image", "description": "A picture of the client's site, as an address." }
+      ]
     },
     {
       "name": "Project", "color": "#a16207", "icon": "Assignment",

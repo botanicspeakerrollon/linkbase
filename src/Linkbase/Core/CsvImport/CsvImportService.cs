@@ -19,10 +19,10 @@ namespace Linkbase.Core.CsvImport;
 // imports it straight away, which is staging and committing in one go. Records whose key is already there are left as they
 // are, unless the mapping asks to update them: then the values that differ are changed, logged, and put back by undoing.
 // See docs/models.md.
-public sealed partial class CsvImportService(IDbContextFactory<LinkbaseDbContext> contextFactory, RecordHooks? hooks = null)
+public sealed partial class CsvImportService(IDbContextFactory<LinkbaseDbContext> contextFactory, RecordHooks? hooks = null, Security.AdminAccess? admin = null, Security.ICurrentUserAccessor? users = null)
 {
     private readonly RecordHooks _hooks = hooks ?? RecordHooks.None;
-    private readonly ImportStagingService _staging = new(contextFactory, hooks);
+    private readonly ImportStagingService _staging = new(contextFactory, hooks, admin, users);
 
     public const long MaxBytes = 100L * 1024 * 1024;
     private const int Samples = 5;

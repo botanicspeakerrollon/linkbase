@@ -1,0 +1,90 @@
+@page "/account"
+@inject AccountInspector Inspector
+
+@* What the sign-in sent, and what each model makes of it. For finding out why someone sees less than they expect. *@
+<PageTitle>Account</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-1">Account</MudText>
+<MudText Class="mb-4 mud-text-secondary">What your sign-in told this app, and what each model makes of it.</MudText>
+
+@if (_view is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <MudPaper Class="pa-4 mb-4" Elevation="1">
+        <MudText Typo="Typo.h6" HtmlTag="h2">You</MudText>
+        <MudText data-testid="account-user">@(_view.UserId ?? "Not signed in")</MudText>
+        <MudText Class="mud-text-secondary">
+            @(_view.AdminRestricted
+                ? (_view.IsAdmin ? "Administrator: you may label records and import." : "Not an administrator: you can't label records or import.")
+                : "Everyone who can sign in may label records and import (Auth:Admin isn't set).")
+        </MudText>
+    </MudPaper>
+
+    @foreach (var model in _view.Models)
+    {
+        <MudPaper Class="pa-4 mb-4" Elevation="1">
+            <MudText Typo="Typo.h6" HtmlTag="h2">@model.Name</MudText>
+            @if (model.Problem is not null)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true">@model.Problem</MudAlert>
+            }
+            else if (!model.UsesSecurity)
+            {
+                <MudText Class="mud-text-secondary">This model doesn't use security, so everyone sees all of it.</MudText>
+            }
+            else
+            {
+                <MudSimpleTable Dense="true" Hover="true">
+                    <thead><tr><th>Part</th><th>Source</th><th>You hold</th><th>Claim values</th><th>Notes</th></tr></thead>
+                    <tbody>
+                        @foreach (var part in model.Parts)
+                        {
+                            <tr>
+                                <td>@part.Name</td>
+                                <td>@part.Source@(part.Claim is null ? "" : $": {part.Claim}")</td>
+                                <td>@(part.Held.Count == 0 ? "nothing" : string.Join(", ", part.Held))</td>
+                                <td>@(part.ClaimValues.Count == 0 ? "" : string.Join(", ", part.ClaimValues))</td>
+                                <td>@part.Note @(part.Ignored.Count == 0 ? "" : "Not in the map: " + string.Join(", ", part.Ignored))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                @if (!model.RowSecurity)
+                {
+                    <MudText Class="mud-text-secondary mt-2">Row security is off for this model in this deployment, so these are not yet enforced by the database.</MudText>
+                }
+            }
+        </MudPaper>
+    }
+
+    <MudPaper Class="pa-4 mb-4" Elevation="1">
+        <MudText Typo="Typo.h6" HtmlTag="h2">Claims in your sign-in</MudText>
+        @if (_view.Claims.Count == 0)
+        {
+            <MudText Class="mud-text-secondary">There are none.</MudText>
+        }
+        else
+        {
+            <MudSimpleTable Dense="true" Hover="true">
+                <thead><tr><th>Claim</th><th>Value</th></tr></thead>
+                <tbody>
+                    @foreach (var claim in _view.Claims)
+                    {
+                        <tr><td>@claim.Key</td><td style="word-break: break-all">@Shown(claim.Value)</td></tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+    </MudPaper>
+}
+
+@code {
+    private AccountView? _view;
+
+    protected override async Task OnInitializedAsync() => _view = await Inspector.InspectAsync();
+
+    private static string Shown(string value) => value.Length <= 300 ? value : value[..300] + "…";
+}

@@ -110,6 +110,15 @@ A `:` in a setting's name becomes `__` in a variable, so `ConnectionStrings:Link
 | `Extraction__KeepWording` | `true` lets Read text keep values up to 2,000 characters and copy the text's own wording, instead of short facts and summaries. A company decision for the whole installation, not a user's choice; mind the copyright of the sources you read | `false` |
 | `Extraction__AllowPrivateAddresses` | `true` lets Read text fetch pages from private network addresses. By default it refuses them, and cloud metadata addresses, so a web address can't be used to reach the network the app runs in | `false` |
 | `Extraction__Fixture`, `Ask__Fixture` | A file of canned results instead of calling the API, for trying the flow with no key. Not for production | None |
+| `Upload__Url` | Where the built-in HTTP destination posts a file (multipart: `file`, `meta`, and `label` when one is sent). Leave empty to register your own `IFileDestination` in code instead, with `services.AddFileDestination<T>()` | None |
+| `Upload__Name`, `Upload__TokenName` | The destination's display name, and the NAME of the setting that holds its bearer token (`Upload__Token` unless changed). The token is a secret | `Upload` / `Upload:Token` |
+| `Upload__LabelHeaders` | `false` stops the built-in destination adding `X-Linkbase-Label-*` headers (the label is still in the `label` part) | `true` |
+| `Upload__SendLabel` | `false` hides the label choice and sends no label | `true` |
+| `Upload__KeepLog` | `false` stops recording who attached what, where and with which label in `upload_log` for a file that only goes to a destination (a file kept in the database always has its line) | `true` |
+| `Upload__Store__Database` | `true` keeps attached files in the database (`upload_content`), served from there. With a destination too, a person may choose both or only the database; with neither a destination nor this, files can't be attached | `false` |
+| `Upload__Record__Type` | The type of record a sender may opt to make from a file (a new record, labelled with the file's label). Unset means a file never becomes a record | None |
+| `Upload__Record__DetailField` | A text field of that type that gets the file name and size | None |
+| `Upload__MaxMegabytes` | Largest file that can be sent, 1 to 200 | `10` |
 | `Models__<key>__Home__Hide__0` | A home-page panel this model leaves out (`records`, `changes`, `imports`, `growth`) | None |
 | `ASPNETCORE_ENVIRONMENT` | `Development` for plain-text logs and detailed errors | `Production` |
 | `ASPNETCORE_HTTP_PORTS` | The port to listen on | `8080` in the image |
@@ -178,10 +187,62 @@ dotnet run --project src/Linkbase -- api-key revoke <key id>
 - To rotate: create a new key, switch the caller to it, then revoke the old one.
 - Keys are not configuration secrets, so they have no row in the table below. They are in the database, and so in backups.
 - Serve the API over HTTPS only, because a bearer token is sent with every call.
-- To use OpenID Connect or another sign-in instead, register its authentication scheme (for example JwtBearer) and set
+- To accept the identity provider's own bearer tokens as well, set `Auth__Jwt__Audience` (see [Sign-in](#sign-in-openid-connect)):
+  a token that isn't shaped like an API key (`lbk_...`) is checked as a JWT, and keys keep working at the same address.
+- To use another sign-in instead, register its authentication scheme (for example JwtBearer) and set
   `Api__Scheme` to its name. The endpoints, row security and the user mapping (`Security__UserClaim`) are unchanged. A
   deployment that registers its own `ICurrentUserAccessor` replaces the one that maps an API caller to a user, so it must
   read `HttpContext.User` for `/api` requests itself (`CurrentUser.FromPrincipal` does the mapping).
+
+## Sign-in (OpenID Connect)
+
+Set `Security__Identity=oidc` and the app signs people in through your identity provider (Entra ID, Okta, Keycloak, Auth0,
+Google Workspace, or anything that publishes `/.well-known/openid-configuration`). Only two settings are required.
+
+| Key | Meaning |
+| --- | --- |
+| `Auth:Oidc:Authority` | The provider's issuer address. The app reads the rest from `<authority>/.well-known/openid-configuration` |
+| `Auth:Oidc:ClientId` | The client (application) id registered with the provider |
+| `Auth:Oidc:ClientSecret` | Optional. Leave it out for a public client (PKCE is always used); set it if the provider issued a secret. A secret, see below |
+| `Auth:Oidc:Scopes` | Extra scopes beyond `openid` and `profile`, as a list or comma separated, such as `groups` or `roles` |
+| `Auth:Oidc:UserInfo` | `true` also reads the provider's UserInfo endpoint for claims that aren't in the ID token |
+| `Auth:Oidc:SessionMinutes` | How long a sign-in lasts (480). A fixed length, not extended by use |
+| `Auth:Oidc:RequireHttpsMetadata` | `false` only for a provider on plain http in development |
+| `Auth:ClaimPaths` | Nested claims to read by path, such as `realm_access.roles`; each becomes a claim named by the path |
+| `Auth:Admin:Claim`, `Auth:Admin:Values` | Who may label records and import: people holding one of the values in that claim. Unset, everyone may |
+| `Auth:Jwt:Audience` (`Auth:Jwt:Authority`) | Also accept the provider's bearer tokens on `/api`, beside API keys. Authority defaults to `Auth:Oidc:Authority` |
+
+Register the redirect address `https://<your host>/signin-oidc` (and `https://<your host>/signout-callback-oidc` where the
+provider asks for a sign-out address) with the provider. Then each model's `claims` grant sources (see
+[models](models.md#security)) turn the provider's claims into what people may see, and `/account` shows what the sign-in
+sent and what each model makes of it, which is the first place to look when someone sees less than expected.
+
+Worked examples (not tried against live tenants; the Dex provider is the one the tests run against):
+
+- **Entra ID.** Register a web app; redirect `https://<host>/signin-oidc`. `Authority` is
+  `https://login.microsoftonline.com/<tenant id>/v2.0`. In the app's Token configuration add the *groups* claim; it carries
+  group object ids, so a model's `map` names those ids. A person in more than 200 groups gets no `groups` claim, only a
+  pointer to Graph, which this app does not follow: use app roles (claim `roles`) instead, or a custom grant provider.
+- **Okta.** Create an OIDC web app; `Authority` is `https://<org>.okta.com/oauth2/default` (or your authorization server). Add
+  a *groups* claim to the ID token with a filter, and the scope `groups`.
+- **Keycloak.** Create a client with the realm's `Authority` `https://<host>/realms/<realm>`. Add a *Group Membership* mapper
+  to the ID token (claim `groups`), or use `Auth:ClaimPaths` = `realm_access.roles` for realm roles.
+
+Things to know:
+
+- **Revocation is not immediate.** The app doesn't ask the provider again once someone is signed in. Removing a person at the
+  provider takes effect when their app sign-in ends: within `SessionMinutes` for a new request, and an open page notices
+  within about a minute of that end. To cut someone off sooner, lower `SessionMinutes`.
+- **Saved views are per person.** Views saved before sign-in was turned on are in the shared list (user id empty), which only someone
+  with no identified user sees. To give them to a person: `UPDATE saved_view SET user_id = '<their id>' WHERE user_id = '';` in that
+  model's database (the id is the one `/account` shows).
+- Only the ID token is kept in the cookie, to keep it small. Group changes at the provider show up at the next sign-in.
+- **Behind a proxy that ends TLS**, the app must see the original scheme (`X-Forwarded-Proto`), or the redirect address it
+  sends the provider is `http` and the provider refuses it.
+- A provider with no end-session endpoint (Dex) can only end this app's sign-in; "Sign out" then signs in again if the
+  provider still remembers the person.
+- The sign-in itself gets only the identity: bearer tokens on `/api` are checked for issuer, audience and expiry, and the
+  user and claims are read from them the same way.
 
 ## Change hooks
 
@@ -196,6 +257,14 @@ standard output, where the log collector picks it up:
 - `Models` lists the models the hook hears of (none means all). `BatchSize` is how many events it is given at once (1 to 1,000).
   An unknown kind or model stops the app at start-up, with the reason.
 - Run `model migrate` once after upgrading: each hook keeps its place in `hook_position`.
+- **Attaching files** (INT-6) is not a hook: a person attaches a file from the record's own page (**Attach a file**, key `u`). Where it is kept is a deployment choice: in a registered destination (`Upload:Url` or code), in the database (`Upload:Store:Database`), in both, or neither, which turns the feature off. `model migrate` adds `upload_log` and `upload_content`; until a model has them a destination send still works and the record's list is empty. A record's Attachments list is read from `upload_log`, so a destination-only file needs `Upload:KeepLog`. A file can be downloaded if it is in the database, or its destination returned a reference and implements `FetchAsync` (the HTTP one does, from the server of `Upload:Url` only). Downloads (`/uploads/{id}`) check the record and the file's label for the signed-in person. Database-kept files grow the database and its backups; `Upload:MaxMegabytes` limits each.
+- **Watching** (INT-5) rides the same dispatcher with a built-in hook named `watch`, which runs without being configured and
+  writes the notifications people see on `/notifications`. `Watch:Enabled=false` turns it off; `watch` can't be used as the name
+  of a configured hook. `model migrate` adds its tables (`watch`, `watch_notification`), and until a model has them its record
+  pages offer no Watch button. A second kind, `watch-console`, is the example for sending the same news elsewhere: it writes one
+  line per watcher and change (`[tell-people] notify sam.partner about person:z1 in m: update node (title) [event 12]`) to
+  standard output. Copy it to send mail or chat; it is configured like any hook:
+  `"Hooks": { "tell-people": { "Kind": "watch-console", "Models": ["consultancy"] } }`.
 - A new hook starts at the newest event. Events are delivered at least once and in order, so a receiver should drop repeats by the
   event id. A hook that fails is given the same events again at the next 5 second pass, and never skips one on its own.
 - Every instance runs the dispatcher, and a lock means only one serves a hook at a time. The hook is called while a database
@@ -213,7 +282,9 @@ each one back.
 | --- | --- | --- | --- |
 | `ConnectionStrings:Linkbase` | The app's connection to Postgres | Always | Run `./scripts/init-dev.ps1`, which rebuilds it from the password in `.env` |
 | `Anthropic:ApiKey` | Reading text with AI | Only for reading text | Create a new key in the Anthropic Console, because existing keys can't be viewed again |
+| `Upload:Token` (or the setting `Upload:TokenName` names) | Bearer token the built-in HTTP destination sends | Only if the destination wants one | Ask the destination's owner for a new one |
 | `Llm:ApiKey` | Reading text through an OpenAI-compatible server | Only with `Llm:Provider` set to `openai`, and only if that server wants a key | Create a new key with that provider |
+| `Auth:Oidc:ClientSecret` | The client secret the identity provider issued, for sign-in | Only with `Security:Identity` set to `oidc` and a confidential client | Create a new secret at the identity provider |
 | The setting a model's `tokenSetting` names, such as `Security:DirectoryToken` | A bearer token for the directory that holds people's security grants | Only for a security part whose source is `api` | Ask the directory's owner for a new one |
 
 `POSTGRES_PASSWORD` in `.env` is the other secret. It sets the password when the database volume is first created.

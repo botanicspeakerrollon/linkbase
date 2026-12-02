@@ -9,7 +9,7 @@ namespace Linkbase.Core.Records;
 public sealed record MergeResult(int LinksMoved, int LinksDropped, int ValuesFilled, int RefsMoved);
 
 // Folds one record into another. The write is the repository's, so hooks run, but nothing else in RecordRepository is involved.
-public sealed class RecordMerger(IDbContextFactory<LinkbaseDbContext> contextFactory, RecordHooks hooks, RecordReader reader)
+public sealed class RecordMerger(IDbContextFactory<LinkbaseDbContext> contextFactory, RecordHooks hooks, RecordReader reader, Linkbase.Core.Security.ICurrentUserAccessor? users = null)
 {
     // Folds one record into another of the same type: the one kept keeps its name and its own values, gains any value it
     // lacked (and any item of a list it lacked), and takes over every link and external id of the one dropped, which is then
@@ -146,7 +146,7 @@ public sealed class RecordMerger(IDbContextFactory<LinkbaseDbContext> contextFac
 
         await db.NodePropertyLabels.Where(l => l.NodeId == dropId).ExecuteDeleteAsync(cancellationToken);
         await db.Nodes.Where(n => n.Id == dropId && n.UserId == AppUser.DefaultId).ExecuteDeleteAsync(cancellationToken);
-        var changeSet = await ChangeRecorder.WriteAsync(db, settings, JustificationKind.Manual, kept, logged, cancellationToken: cancellationToken);
+        var changeSet = await ChangeRecorder.WriteAsync(db, settings, JustificationKind.Manual, kept, logged, actor: await users.IdAsync(cancellationToken), cancellationToken: cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         await hooks.AfterChangeAsync(changes, changeSet, cancellationToken);
 

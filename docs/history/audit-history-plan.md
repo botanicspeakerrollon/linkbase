@@ -42,7 +42,7 @@ later keeps the log already written but stops adding to it.
 
 | Table | Holds |
 | --- | --- |
-| `justification` | The why: `kind` (`manual`, `import`, `derived`, `correction`), a short paraphrased `note`, a source (`source_id`, `source_kind`, `source_comment`), optional `import_batch_id`, `user_id`, `created_at`. |
+| `justification` | The why: `kind` (`manual`, `import`, `derived`, `correction`), a short paraphrased `note`, a source (`source_id`, `source_kind`, `source_comment`), optional `import_batch_id`, `user_id` (always the one data owner), `actor` (who signed in and made the change; null when nobody was identified), `created_at`. |
 | `change_set` | One intent or transaction: one save, one import commit, one trip rebuild. Has one `justification_id`, and `cause_change_set_id` for derived work. |
 | `change` | One row per thing changed: `change_set_id`, `entity_kind` (`node`, `link`, `external_ref`, `definition`), `entity_id`, `op` (`create`, `update`, `delete`), `field_key`, `old_value`, `new_value`. |
 

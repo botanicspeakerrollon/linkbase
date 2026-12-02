@@ -31,8 +31,9 @@ public sealed class EverydayUseTests(PostgresFixture fixture) : IClassFixture<Po
         public HistoryRepository History => new(Factory, Linkbase.Core.Security.FieldPolicy.Unrestricted);
         public PathRepository Paths => new(Factory);
         public TraceRepository Trace => new(Factory);
-        public TimelineRepository Timeline => new(Factory, Linkbase.Core.Security.FieldPolicy.Unrestricted);
-        public HomeRepository Home => new(Factory);
+        public TimelineRepository Timeline => new(Factory, Linkbase.Core.Security.FieldPolicy.Unrestricted, Utc);
+        public HomeRepository Home => new(Factory, Utc);
+        private static TimeProvider Utc => new Linkbase.Core.Time.AppTimeProvider(TimeZoneInfo.Utc);
     }
 
     private async Task<World> ExampleAsync()
@@ -117,6 +118,25 @@ public sealed class EverydayUseTests(PostgresFixture fixture) : IClassFixture<Po
         var issue = Assert.Single(missing.Items);
         Assert.Equal("project:no-status", issue.Id);
         Assert.Equal("No status", issue.Problem);
+    }
+
+    [Fact]
+    public async Task Cleanup_finds_records_missing_a_link_their_type_requires()
+    {
+        var world = await ExampleAsync();
+        var lonely = await PersonAsync(world, $"Unassigned {Guid.NewGuid():N}");
+        var project = await ProjectAsync(world, $"Busy {Guid.NewGuid():N}");
+        var busy = await PersonAsync(world, $"Assigned {Guid.NewGuid():N}", links: [new NewLink("WORKS_ON", project)]);
+        await using (var db = world.Factory.CreateDbContext())
+        {
+            await db.Database.ExecuteSqlRawAsync("UPDATE link_definition SET required = true WHERE source_type = 'Person' AND rel_type = 'WORKS_ON'");
+        }
+
+        var missing = await world.Cleanup.MissingRequiredAsync("Person");
+
+        var issue = Assert.Single(missing.Items, r => r.Id == lonely);
+        Assert.Equal("No Person WORKS_ON Project link", issue.Problem);
+        Assert.DoesNotContain(missing.Items, r => r.Id == busy);
     }
 
     [Fact]
@@ -452,5 +472,114 @@ public sealed class EverydayUsePageTests(PostgresFixture fixture) : UiTestBase(f
         Press(Dialogs, "Show on graph (3)");
         var trace = Assert.IsType<TraceResult>((await reference.Result)!.Data);
         Assert.Equal([place.RouteId, place.CragId, place.AreaId], trace.NodeIds);
+    }
+
+    [Fact]
+    public async Task The_trace_tree_is_driven_by_the_keyboard_and_traces_from_a_record_and_back()
+    {
+        var store = await UseClimbingStoreAsync();
+        var place = await ClimbingStore.AddPlaceAsync(store);
+        var dialogs = Services.GetRequiredService<IDialogService>();
+        RenderPage<ExplorePage>();
+        var start = new GraphNode(place.RouteId, "Route", place.Route, []);
+        await Dialogs.InvokeAsync(() => dialogs.ShowAsync<TraceDialog>("Trace", new DialogParameters<TraceDialog> { { d => d.Start, start } }));
+        Sees(Dialogs, "Show on graph (3)");
+
+        void Key(string key) => Dialogs.Find("#trace-tree").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = key });
+        void ActiveIs(string name) => Dialogs.WaitForAssertion(() => Assert.True(Dialogs.Find(".trace-row.active").TextContent.Contains(name), Dialogs.Find("#trace-tree").InnerHtml));
+
+        // Down to the crag, left closes it, right opens it again, and right on an open row steps into it.
+        Key("ArrowDown");
+        ActiveIs(place.Crag);
+        Key("ArrowLeft");
+        Sees(Dialogs, "Show on graph (2)");
+        Key("ArrowRight");
+        Sees(Dialogs, "Show on graph (3)");
+        Key("ArrowRight");
+        ActiveIs(place.Country);
+        // Left on a row that is not open goes back up to its parent, and up and down stop at the ends.
+        Key("ArrowLeft");
+        ActiveIs(place.Crag);
+        Key("ArrowUp");
+        Key("ArrowUp");
+        ActiveIs(place.Route);
+
+        // Enter traces from the crag, which makes it the root, and Backspace goes back to the route.
+        Key("ArrowDown");
+        Key("Enter");
+        Dialogs.WaitForAssertion(() => Assert.Contains(place.Crag, Dialogs.Find(".trace-head").TextContent));
+        Dialogs.WaitForAssertion(() => Assert.Empty(Dialogs.FindAll(".mud-progress-linear")));
+        Key("Backspace");
+        Dialogs.WaitForAssertion(() => Assert.Contains(place.Route, Dialogs.Find(".trace-head").TextContent));
+
+        // A click opens and closes a row, and a key that means nothing here changes nothing.
+        Dialogs.FindAll(".trace-row")[1].Click();
+        Sees(Dialogs, "Show on graph (2)");
+        Key("x");
+        Sees(Dialogs, "Show on graph (2)");
+    }
+
+    [Fact]
+    public async Task The_trace_dialog_follows_links_the_other_way_and_to_fewer_levels()
+    {
+        var store = await UseClimbingStoreAsync();
+        var place = await ClimbingStore.AddPlaceAsync(store);
+        var dialogs = Services.GetRequiredService<IDialogService>();
+        RenderPage<ExplorePage>();
+        var start = new GraphNode(place.CragId, "Crag", place.Crag, []);
+        await Dialogs.InvokeAsync(() => dialogs.ShowAsync<TraceDialog>("Trace", new DialogParameters<TraceDialog> { { d => d.Start, start } }));
+
+        // Both ways from the crag reaches the route that is at it and the area it is in.
+        await SetAsync(Dialogs, Dialogs.FindComponent<MudBlazor.MudSelect<TraceDirection>>().Instance.ValueChanged, TraceDirection.Both);
+        Sees(Dialogs, place.Route);
+        Sees(Dialogs, place.Country);
+
+        // Upstream finds only the route, since the area is what the crag points to.
+        await SetAsync(Dialogs, Dialogs.FindComponent<MudBlazor.MudSelect<TraceDirection>>().Instance.ValueChanged, TraceDirection.Upstream);
+        Sees(Dialogs, place.Route);
+        DoesNotSee(Dialogs, place.Country);
+
+        // Only the first level is opened, so the route is shown but not what it links to.
+        await SetAsync(Dialogs, Dialogs.FindComponent<MudBlazor.MudNumericField<int>>().Instance.ValueChanged, 1);
+        Sees(Dialogs, place.Route);
+    }
+
+    [Fact]
+    public async Task A_records_history_lists_its_edits_and_an_edit_can_be_reverted_after_confirming()
+    {
+        await UseClimbingStoreAsync();
+        var records = Services.GetRequiredService<RecordRepository>();
+        var name = Unique("Partner");
+        var key = Guid.NewGuid().ToString("N");
+        await records.CreateAsync("Partner", key, new RecordInput(name, new Dictionary<string, string?>()), new ChangeReason("Added"));
+        var id = $"partner:{key}";
+        await records.UpdateAsync(id, new RecordInput(name + " Jr", new Dictionary<string, string?>()), new ChangeReason("Renamed"));
+        var reverted = 0;
+        var cut = RenderPage<Linkbase.Core.Records.RecordHistory>(p => p
+            .Add(h => h.RecordId, id)
+            .Add(h => h.OnReverted, EventCallback.Factory.Create(this, () => reverted++)));
+
+        Sees(cut, "History");
+        Sees(cut, "Created.");
+        Sees(cut, $"{name} → {name} Jr");
+        Sees(cut, "Renamed");
+
+        // Backing out of the confirmation reverts nothing.
+        cut.FindAll("button").First(b => b.TextContent.Contains("Revert")).Click();
+        Press(Dialogs, "Cancel");
+        Assert.Equal(0, reverted);
+
+        cut.FindAll("button").First(b => b.TextContent.Contains("Revert")).Click();
+        Press(Dialogs, "Revert");
+        cut.WaitForAssertion(() => Assert.Equal(1, reverted));
+        Assert.Equal(name, (await records.GetAsync("Partner", key))!.Name);
+
+        // The revert is in the history, and the change it undid can't be reverted a second time.
+        cut.Render(p => p.Add(h => h.Version, 1));
+        Sees(cut, "Reverted change");
+        cut.FindAll("button").Where(b => b.TextContent.Contains("Revert")).ElementAt(1).Click();
+        Press(Dialogs, "Revert");
+        WaitUntil(() => Snackbar.ShownSnackbars.Any(s => s.Severity == Severity.Warning), "a refusal");
+        Assert.Equal(name, (await records.GetAsync("Partner", key))!.Name);
     }
 }

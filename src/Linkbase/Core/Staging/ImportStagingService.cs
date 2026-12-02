@@ -14,9 +14,12 @@ namespace Linkbase.Core.Staging;
 // or a model's own importer. An import stages what it would add and nothing else changes until someone commits it.
 // Staged items are kept in the database, so a review survives a reload. Committing is one transaction, tagging everything
 // with the batch, which is how undoing finds it. See docs/models.md.
-public sealed partial class ImportStagingService(IDbContextFactory<LinkbaseDbContext> contextFactory, RecordHooks? hooks = null)
+public sealed partial class ImportStagingService(IDbContextFactory<LinkbaseDbContext> contextFactory, RecordHooks? hooks = null, Security.AdminAccess? admin = null, Security.ICurrentUserAccessor? users = null)
 {
     private readonly RecordHooks _hooks = hooks ?? RecordHooks.None;
+
+    // Who may bring data in is the deployment's call (Auth:Admin). Every way of changing a batch passes through here.
+    private ValueTask RequireAdminAsync(CancellationToken cancellationToken) => admin?.RequireAsync(cancellationToken) ?? ValueTask.CompletedTask;
 
     // Sources whose batches this service commits and undoes. UKC and Mountain Project batches arrive already committed, from
     // climbing's importer. So do web imports from before text was read by the generic extractor, which can only be undone.
@@ -27,6 +30,7 @@ public sealed partial class ImportStagingService(IDbContextFactory<LinkbaseDbCon
     public async Task<long> StageAsync(
         StagingRequest request, IEnumerable<StagedRecord> records, IEnumerable<StagedLink> links, CancellationToken cancellationToken = default)
     {
+        await RequireAdminAsync(cancellationToken);
         if (!IsGeneric(request.Source))
         {
             throw new LinkbaseValidationException("That kind of import has its own way of staging.");
@@ -64,10 +68,11 @@ public sealed partial class ImportStagingService(IDbContextFactory<LinkbaseDbCon
 
         long batch;
         await using (var create = new NpgsqlCommand(
-            "INSERT INTO import_batch (user_id, source, status, raw_payload, created_at, updated_at) VALUES (@user, @source, 'staged', @summary, now(), now()) RETURNING id",
+            "INSERT INTO import_batch (user_id, source, status, raw_payload, created_by, created_at, updated_at) VALUES (@user, @source, 'staged', @summary, @createdBy, now(), now()) RETURNING id",
             connection, transaction))
         {
             create.Parameters.Add(new NpgsqlParameter("user", NpgsqlDbType.Bigint) { Value = AppUser.DefaultId });
+            create.Parameters.Add(new NpgsqlParameter("createdBy", NpgsqlDbType.Text) { Value = (object?)await users.IdAsync(cancellationToken) ?? DBNull.Value });
             create.Parameters.Add(new NpgsqlParameter("source", NpgsqlDbType.Text) { Value = SnakeCaseEnumConverter<DataSource>.ToStore(request.Source) });
             create.Parameters.Add(new NpgsqlParameter("summary", NpgsqlDbType.Jsonb) { Value = summary.ToJsonString() });
             batch = (long)(await create.ExecuteScalarAsync(cancellationToken))!;

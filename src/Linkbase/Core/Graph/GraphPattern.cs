@@ -8,7 +8,7 @@ using NpgsqlTypes;
 namespace Linkbase.Core.Graph;
 
 // A list is several text values, held as a JSON array.
-public enum GraphValueType { Text, Number, Date, Boolean, Choice, List }
+public enum GraphValueType { Text, Number, Date, Boolean, Choice, List, Image }
 
 public enum FilterOperator { Equals, Contains, StartsWith, EndsWith, GreaterThan, GreaterOrEqual, LessThan, LessOrEqual }
 

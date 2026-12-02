@@ -1,4 +1,6 @@
+@using Linkbase.Core.Time
 @page "/insights"
+@inject TimeProvider Time
 @inject InsightsRepository Insights
 
 <PageTitle>Insights</PageTitle>
@@ -241,7 +243,7 @@ else
     // Today, unless a test asks for another date.
     [Parameter] public DateOnly? OnDate { get; set; }
 
-    private DateOnly Today => OnDate ?? DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly Today => OnDate ?? Time.LocalDay();
 
     private List<OnThisDayRow>? _onThisDay;
     private List<TripAbroadRow>? _tripsAbroad;
@@ -269,7 +271,7 @@ else
         _loyalty = await Insights.CragLoyaltyAsync();
         _visits = await Insights.CragVisitsByCountryAsync();
         _repeats = await Insights.MostRepeatedCragsAsync();
-        _notVisited = await Insights.NotVisitedLatelyAsync(DateTime.Today.Year);
+        _notVisited = await Insights.NotVisitedLatelyAsync(Time.LocalDay().Year);
         _byMonth = await Insights.AscentsByMonthAndCountryAsync();
         _daysByMonth = await Insights.ClimbingDaysByMonthAsync();
         _seasons = await Insights.SeasonsByDisciplineAsync();

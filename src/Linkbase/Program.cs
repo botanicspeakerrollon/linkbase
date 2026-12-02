@@ -36,7 +36,8 @@ builder.Services.AddMudServices();
 // Security:Identity is read once and decides both the services and the middleware.
 var identity = Startup.Identity(builder.Configuration);
 var demoSignIn = identity == "demo";
-builder.Services.AddLinkbaseSecurity(identity);
+var oidcSignIn = identity == "oidc";
+builder.Services.AddLinkbaseSecurity(identity, builder.Configuration);
 builder.Services.AddLinkbaseCore(builder.Configuration);
 builder.Services.AddLinkbaseApi(builder.Configuration);
 var apiEnabled = Linkbase.Core.Api.ApiSettings.Enabled(builder.Configuration);
@@ -56,7 +57,7 @@ if (ModelCommands.IsCommand(args))
 if (Linkbase.Core.Api.ApiKeyCommands.IsCommand(args))
 {
     await using var scope = app.Services.CreateAsyncScope();
-    return await new Linkbase.Core.Api.ApiKeyCommands(app.Services.GetRequiredService<Linkbase.Core.Api.ApiKeyRepository>(), TimeProvider.System, Console.Out).RunAsync(args);
+    return await new Linkbase.Core.Api.ApiKeyCommands(app.Services.GetRequiredService<Linkbase.Core.Api.ApiKeyRepository>(), app.Services.GetRequiredService<TimeProvider>(), Console.Out).RunAsync(args);
 }
 
 foreach (var domain in RegisteredDomains.All)
@@ -98,7 +99,7 @@ if (app.Configuration.GetValue("HttpsRedirection", true))
 }
 
 // "principal" reads whoever the deployment's own authentication scheme signed in, so the middleware has to run when it has one.
-if (demoSignIn)
+if (demoSignIn || oidcSignIn)
 {
     app.UseAuthentication();
     app.UseAuthorization();
@@ -112,7 +113,7 @@ else if ((identity == "principal" || apiEnabled) && app.Services.GetService<Micr
     }
 }
 
-if (!demoSignIn && !app.Environment.IsDevelopment() && identity != "principal")
+if (!demoSignIn && !oidcSignIn && !app.Environment.IsDevelopment() && identity != "principal")
 {
     app.Logger.LogWarning("Security:Identity is 'configured', so nobody signs in: everyone who can reach this app is {User}. Keep it behind something that decides who may open it. See docs/operations.md.",
         builder.Configuration["Security:User"] ?? "the default user");
@@ -120,12 +121,20 @@ if (!demoSignIn && !app.Environment.IsDevelopment() && identity != "principal")
 
 app.UseAntiforgery();
 
-// With demo sign-in every endpoint needs a signed-in user unless it says otherwise: these, which the sign-in page and probes use.
+// With demo or OpenID Connect sign-in every endpoint needs a signed-in user unless it says otherwise: these, which the sign-in page and probes use.
 var staticAssets = app.MapStaticAssets();
-if (demoSignIn)
+if (demoSignIn || oidcSignIn)
 {
     staticAssets.AllowAnonymous();
+}
+
+if (demoSignIn)
+{
     Linkbase.Components.Layout.DemoSignIn.Map(app);
+}
+else if (oidcSignIn)
+{
+    Linkbase.Core.Security.Oidc.OidcSignIn.Map(app);
 }
 
 // For a platform's probes. Live runs no checks, so a slow database never gets a working pod restarted; ready checks every
@@ -134,6 +143,7 @@ app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => fa
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }).WithHttpLogging(HttpLoggingFields.None).AllowAnonymous();
 
 app.MapModelSwitcher();
+Linkbase.Core.Upload.FileDestinations.MapUploadDownloads(app);
 Linkbase.Core.Api.ApiEndpoints.MapLinkbaseApi(app);
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

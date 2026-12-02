@@ -46,6 +46,10 @@ public class Justification
     public ImportBatch? ImportBatch { get; set; }
     public long UserId { get; set; }
     public AppUser User { get; set; } = null!;
+
+    // Who signed in and made the change: the id the model's security grants name (CurrentUser.Id). Null for a change nobody was
+    // identified for, such as one made before sign-in was set up, a model load, or a deployment with no sign-in.
+    public string? Actor { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
 
@@ -113,4 +117,71 @@ public class HookPosition
     public required string HookKey { get; set; }
     public long LastEventId { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+}
+
+// A person's watch on a record: they are told in the app when it, or a link of it, changes. Per user (the id the model's
+// security grants name, CurrentUser.Id) and per model. node_id has no foreign key, like external_ref: a deleted record's watches
+// are removed by the watch hook once it has reported the deletion. See docs/history/watch-notifications-plan.md.
+public class Watch
+{
+    public long Id { get; set; }
+    public required string UserId { get; set; }
+    public required string NodeId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+// One thing that happened to something a person watches, written by the watch hook for every watcher and read back on the
+// person's own connection, so row security hides it for a record they can't see. Ids and field keys only, never values.
+public class WatchNotification
+{
+    public long Id { get; set; }
+    public required string UserId { get; set; }
+    public required string NodeId { get; set; }
+    public long ChangeEventId { get; set; }
+
+    // The entity's place in its event, so a repeated delivery of the event adds nothing.
+    public int Ordinal { get; set; }
+
+    // "node" when the watched record itself changed, "link" when a link at either end did.
+    public required string Kind { get; set; }
+    public ChangeOp Op { get; set; }
+
+    // The changed field keys, comma separated. Empty for a link or a create or delete.
+    public string Fields { get; set; } = "";
+    public string? Rel { get; set; }
+
+    // The other end of a link.
+    public string? OtherId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? ReadAt { get; set; }
+}
+
+// One file attached to a record: who attached it, where it went, and the label they chose. node_id is the record it belongs to
+// (no foreign key). destination is null when the file was only kept in the database (Upload:Store:Database); the content itself
+// is in upload_content, only when that setting is on. See docs/models.md.
+public class UploadLog
+{
+    public long Id { get; set; }
+    public required string FileName { get; set; }
+    public long SizeBytes { get; set; }
+    public string? ContentType { get; set; }
+    public string? Destination { get; set; }
+    public string? SentBy { get; set; }
+    public string? LabelLevel { get; set; }
+    public string? LabelAnyOf { get; set; }
+    public string? LabelAllOf { get; set; }
+    public bool Succeeded { get; set; }
+    public string? Detail { get; set; }
+    public string? NodeId { get; set; }
+    public bool StoredInDatabase { get; set; }
+    // What the destination gave back to fetch the file with. Opaque; only the destination reads it.
+    public string? Reference { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+// The bytes of a file kept in the database, one row per upload_log row with stored_in_database. Read only to serve a download.
+public class UploadContent
+{
+    public long UploadId { get; set; }
+    public required byte[] Content { get; set; }
 }

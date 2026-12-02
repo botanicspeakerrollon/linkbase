@@ -15,7 +15,9 @@ public static class ApiSettings
 
     // The scheme the API asks for a signed-in caller from. To use OpenID Connect or anything else that sends a bearer token,
     // register its scheme (for example JwtBearer) in the deployment and name it here. Nothing else in the API changes.
-    public static string Scheme(IConfiguration configuration) => configuration["Api:Scheme"] is { Length: > 0 } scheme ? scheme : KeyScheme;
+    // With Auth:Jwt:Audience set it is the combined scheme, which takes API keys and the identity provider's bearer tokens alike.
+    public static string Scheme(IConfiguration configuration) => configuration["Api:Scheme"] is { Length: > 0 } scheme ? scheme
+        : Security.Oidc.JwtSettings.Enabled(configuration) ? Security.Oidc.JwtSettings.CombinedScheme : KeyScheme;
 }
 
 // Reads "Authorization: Bearer lbk_..." and signs in the key's user. A token that isn't shaped like a key is left alone, so

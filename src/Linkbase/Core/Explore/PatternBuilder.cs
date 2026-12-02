@@ -503,7 +503,7 @@ public sealed class PatternBuilder(GraphSchema schema)
 
     public static IEnumerable<FilterOperator> OperatorsFor(GraphValueType type) => type switch
     {
-        GraphValueType.Text => [FilterOperator.Contains, FilterOperator.Equals, FilterOperator.StartsWith, FilterOperator.EndsWith],
+        GraphValueType.Text or GraphValueType.Image => [FilterOperator.Contains, FilterOperator.Equals, FilterOperator.StartsWith, FilterOperator.EndsWith],
         GraphValueType.Boolean or GraphValueType.Choice => [FilterOperator.Equals],
         GraphValueType.List => [FilterOperator.Contains, FilterOperator.Equals],
         _ => [FilterOperator.Equals, FilterOperator.GreaterThan, FilterOperator.GreaterOrEqual, FilterOperator.LessThan, FilterOperator.LessOrEqual],

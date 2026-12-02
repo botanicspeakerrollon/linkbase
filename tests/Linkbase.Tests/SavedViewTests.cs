@@ -1,4 +1,4 @@
-using Bunit;
+﻿using Bunit;
 using Linkbase.Core;
 using Linkbase.Core.Graph;
 using Linkbase.Core.Records;
@@ -90,7 +90,45 @@ public class SavedViewRepositoryTests(PostgresFixture fixture) : IClassFixture<P
 {
     private static string Unique(string name) => $"{name} {Guid.NewGuid():N}";
 
-    private async Task<SavedViewRepository> CreateAsync() => new(await ClimbingStore.CreateAsync(fixture));
+    private sealed class FixedUser(string? id) : Linkbase.Core.Security.ICurrentUserAccessor
+    {
+        public ValueTask<Linkbase.Core.Security.CurrentUser> GetAsync(CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult(new Linkbase.Core.Security.CurrentUser(id));
+    }
+
+    private async Task<SavedViewRepository> CreateAsync(string? user = "ann") => new(await ClimbingStore.CreateAsync(fixture), new FixedUser(user));
+
+    [Fact]
+    public async Task Each_person_has_their_own_views_and_cannot_pin_or_delete_anothers()
+    {
+        var store = await ClimbingStore.CreateAsync(fixture);
+        var ann = new SavedViewRepository(store, new FixedUser("ann"));
+        var bob = new SavedViewRepository(store, new FixedUser("bob"));
+        await ann.SaveAsync("Mine", SavedViewKind.Explore, null, "ann-state", pin: true);
+        await bob.SaveAsync("Mine", SavedViewKind.Explore, null, "bob-state", pin: false);
+
+        Assert.Equal("ann-state", Assert.Single(await ann.ListAsync()).State);
+        Assert.Equal("bob-state", Assert.Single(await bob.ListAsync()).State);
+        Assert.Single(await ann.PinnedAsync());
+        Assert.Empty(await bob.PinnedAsync());
+
+        var annsId = (await ann.ListAsync()).Single().Id;
+        await bob.SetPinnedAsync(annsId, false);
+        await bob.DeleteAsync(annsId);
+        Assert.True(Assert.Single(await ann.ListAsync()).Pinned);
+    }
+
+    [Fact]
+    public async Task With_nobody_identified_views_are_one_shared_list_apart_from_everyones_own()
+    {
+        var store = await ClimbingStore.CreateAsync(fixture);
+        var nobody = new SavedViewRepository(store, new FixedUser(null));
+        var ann = new SavedViewRepository(store, new FixedUser("ann"));
+        await nobody.SaveAsync("Shared", SavedViewKind.Explore, null, "s", pin: false);
+
+        Assert.Single(await nobody.ListAsync());
+        Assert.Empty(await ann.ListAsync());
+    }
 
     [Fact]
     public async Task Saving_under_an_existing_name_replaces_the_view_and_keeps_it_pinned()

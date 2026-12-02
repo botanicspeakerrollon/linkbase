@@ -5,7 +5,7 @@ namespace Linkbase.Data;
 
 // Choice is one of a fixed list of values, kept in FieldDefinition.Options and stored as text. List is several text
 // values, stored as a JSON array.
-public enum FieldType { Text, Number, Date, Boolean, Choice, List }
+public enum FieldType { Text, Number, Date, Boolean, Choice, List, Image }
 
 // A type of node, such as Stop or Line.
 public class NodeType

@@ -58,6 +58,30 @@ public sealed class HistoryTests(PostgresFixture fixture) : IDisposable, IClassF
         return await db.Changes.AsNoTracking().OrderBy(c => c.Id).ToListAsync();
     }
 
+    private sealed class FixedUser(string? id) : Linkbase.Core.Security.ICurrentUserAccessor
+    {
+        public ValueTask<Linkbase.Core.Security.CurrentUser> GetAsync(CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult(new Linkbase.Core.Security.CurrentUser(id, []));
+    }
+
+    [Fact]
+    public async Task A_change_records_who_made_it_and_one_nobody_is_identified_for_records_no_one()
+    {
+        var (factory, _) = await LoadAsync();
+        var ann = new RecordRepository(factory, RecordHooks.None, Linkbase.Core.Security.FieldPolicy.Unrestricted, new FixedUser("ann"));
+        var nobody = new RecordRepository(factory, RecordHooks.None, Linkbase.Core.Security.FieldPolicy.Unrestricted, new FixedUser(null));
+
+        await ann.CreateAsync("Person", "z1", Person("Zoe Adams"), new ChangeReason("Joined"));
+        await nobody.CreateAsync("Person", "z2", Person("Zed Adams"), new ChangeReason("Joined too"));
+
+        await using var db = factory.CreateDbContext();
+        Assert.Equal("ann", (await db.Justifications.SingleAsync(j => j.Note == "Joined")).Actor);
+        Assert.Null((await db.Justifications.SingleAsync(j => j.Note == "Joined too")).Actor);
+
+        var entries = await new HistoryRepository(factory, Linkbase.Core.Security.FieldPolicy.Unrestricted).ForRecordAsync("person:z1");
+        Assert.Equal("ann", entries.Single().Actor);
+    }
+
     [Fact]
     public async Task A_change_needs_a_reason_by_default_and_the_reason_is_kept()
     {

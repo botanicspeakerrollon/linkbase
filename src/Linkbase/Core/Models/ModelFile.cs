@@ -361,6 +361,11 @@ public sealed partial class ModelFile
             }
 
             var options = field.Options ?? [];
+            if (field.Type == FieldType.Image && field.Multiple)
+            {
+                problems.Add($"{owner}'s field '{field.Key}' is an image, which has one address, not several.");
+            }
+
             if (field.Type == FieldType.Choice)
             {
                 if (options.Count == 0 || options.Count > FieldValues.MaxOptions)

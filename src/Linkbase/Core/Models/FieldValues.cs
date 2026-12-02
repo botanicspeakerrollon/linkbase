@@ -19,6 +19,22 @@ public static class FieldValues
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
+    // The longest an image address may be.
+    public const int MaxImageUrl = 2000;
+
+    // An image field holds an address the browser loads: a full http or https one, or a path on this app's own site, such as
+    // /img/logo.svg. Nothing else (no javascript:, data: or file: addresses) is kept, so a value can't be made to run anything.
+    public static bool IsImageUrl(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text) || text.Length > MaxImageUrl || text.Any(char.IsWhiteSpace) || text.Any(char.IsControl))
+        {
+            return false;
+        }
+
+        return text.StartsWith('/') && !text.StartsWith("//", StringComparison.Ordinal) && !text.Contains('\\')
+            || Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && !string.IsNullOrEmpty(uri.Host);
+    }
+
     // Options in a readable list for messages, such as "lead, second or top rope".
     public static string Listed(IReadOnlyList<string> options) => options.Count switch
     {

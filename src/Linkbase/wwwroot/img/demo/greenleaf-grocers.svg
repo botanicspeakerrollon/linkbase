@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" role="img" aria-label="Greenleaf Grocers">
+  <rect width="240" height="180" fill="#1e293b"/>
+  <path d="M40 150V90h160v60 M30 90l20-30h140l20 30z M70 150v-36h30v36" fill="#15803d" stroke="#e2e8f0" stroke-width="2"/>
+  <text x="120" y="172" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#e2e8f0">Greenleaf Grocers</text>
+</svg>

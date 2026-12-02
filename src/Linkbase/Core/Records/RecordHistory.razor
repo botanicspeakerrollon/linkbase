@@ -1,4 +1,6 @@
+@using Linkbase.Core.Time
 @using System.Globalization
+@inject TimeProvider Time
 @inject HistoryRepository History
 @inject ChangeReverter Reverter
 @inject IDialogService Dialogs
@@ -14,8 +16,12 @@
             <MudListItem T="string">
                 <div>
                     <div class="d-flex align-center" style="gap: 8px">
-                        <MudText Typo="Typo.caption" Style="color: var(--mud-palette-text-secondary)">@entry.When.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</MudText>
+                        <MudText Typo="Typo.caption" Style="color: var(--mud-palette-text-secondary)">@Time.Format(entry.When, "yyyy-MM-dd HH:mm")</MudText>
                         <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@KindName(entry.Kind)</MudChip>
+                        @if (!string.IsNullOrEmpty(entry.Actor))
+                        {
+                            <MudText Typo="Typo.caption" Class="history-actor" Style="color: var(--mud-palette-text-secondary)">by @entry.Actor</MudText>
+                        }
                         @if (!string.IsNullOrWhiteSpace(entry.Note))
                         {
                             <span class="history-note">@entry.Note</span>

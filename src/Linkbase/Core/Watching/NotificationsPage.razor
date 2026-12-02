@@ -1,0 +1,160 @@
+@using Linkbase.Core.Time
+@page "/notifications"
+@implements IDisposable
+@inject TimeProvider Time
+@inject WatchRepository Watches
+@inject WatchBadge Badge
+@inject ISnackbar Snackbar
+
+<PageTitle>Notifications</PageTitle>
+<PageHotkeys Keys="Hotkeys" OnKey="OnHotkeyAsync" />
+
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-1">Notifications</MudText>
+<MudText Typo="Typo.body2" Class="mb-3" Style="color: var(--mud-palette-text-secondary)">
+    What has changed in the records you watch, newest first. Watch a record from its own page. You only see changes to records you are allowed to see.
+</MudText>
+
+@if (!_canWatch)
+{
+    <MudAlert Severity="Severity.Info" Dense="true">Sign in to watch records and be told when they change.</MudAlert>
+}
+else
+{
+    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2">
+        <MudSwitch T="bool" Value="_unreadOnly" ValueChanged="UnreadOnlyChangedAsync" Color="Color.Primary" Label="Unread only (u)" />
+        <MudSpacer />
+        <MudButton OnClick="MarkAllReadAsync" Variant="Variant.Outlined" Disabled="@(_notices.All(n => n.Read))">Mark all read (m)</MudButton>
+    </MudStack>
+
+    @if (_notices.Count == 0)
+    {
+        <MudAlert Severity="Severity.Normal" Dense="true" Class="notifications-empty">@(_unreadOnly ? "Nothing unread." : "Nothing yet. When a record you watch changes, it shows here.")</MudAlert>
+    }
+    else
+    {
+        <MudSimpleTable Dense="true" Hover="true" Class="notifications-table">
+            <tbody>
+                @foreach (var notice in _notices)
+                {
+                    <tr class="@(notice.Read ? "notification-read" : "notification-unread")" data-notification="@notice.Id">
+                        <td>
+                            @if (notice.Deleted)
+                            {
+                                <span>@notice.NodeId</span>
+                            }
+                            else
+                            {
+                                <MudLink Href="@GraphStyle.RecordLink(notice.Type!, notice.Key!)">@notice.Name</MudLink>
+                            }
+                        </td>
+                        <td>@Describe(notice)</td>
+                        <td>@Time.Format(notice.CreatedAt, "d MMM yyyy HH:mm")</td>
+                        <td>
+                            @if (!notice.Read)
+                            {
+                                <MudButton OnClick="@(() => MarkReadAsync(notice.Id))" Size="Size.Small" Variant="Variant.Text">Mark read</MudButton>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+
+    <MudText Typo="Typo.h6" HtmlTag="h2" Class="mt-6 mb-2">Watching</MudText>
+    @if (_watching.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Class="watching-empty" Style="color: var(--mud-palette-text-secondary)">You aren't watching anything in this model.</MudText>
+    }
+    else
+    {
+        <MudSimpleTable Dense="true" Hover="true" Class="watching-table">
+            <tbody>
+                @foreach (var watched in _watching)
+                {
+                    <tr data-watched="@watched.NodeId">
+                        <td><MudLink Href="@GraphStyle.RecordLink(watched.Type, watched.Key)">@watched.Name</MudLink></td>
+                        <td>@watched.Type</td>
+                        <td><MudButton OnClick="@(() => UnwatchAsync(watched.NodeId))" Size="Size.Small" Variant="Variant.Text" Color="Color.Error">Unwatch</MudButton></td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+}
+
+@code {
+    private static readonly string[] Hotkeys = ["m", "u"];
+
+    private IReadOnlyList<WatchNotice> _notices = [];
+    private IReadOnlyList<WatchedRecord> _watching = [];
+    private bool _unreadOnly;
+    private bool _canWatch = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canWatch = await Watches.CanWatchAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _notices = await Watches.NoticesAsync(_unreadOnly);
+        _watching = await Watches.WatchesAsync();
+        await Badge.RefreshAsync();
+    }
+
+    private async Task UnreadOnlyChangedAsync(bool value)
+    {
+        _unreadOnly = value;
+        await LoadAsync();
+    }
+
+    private async Task MarkReadAsync(long id)
+    {
+        await Watches.MarkReadAsync(id);
+        await LoadAsync();
+    }
+
+    private async Task MarkAllReadAsync()
+    {
+        await Watches.MarkAllReadAsync();
+        await LoadAsync();
+    }
+
+    private async Task UnwatchAsync(string nodeId)
+    {
+        await Watches.UnwatchAsync(nodeId);
+        Snackbar.Add("You've stopped watching it.", Severity.Normal);
+        await LoadAsync();
+    }
+
+    private async Task OnHotkeyAsync(string key)
+    {
+        if (key == "m")
+        {
+            await MarkAllReadAsync();
+        }
+        else if (key == "u")
+        {
+            await UnreadOnlyChangedAsync(!_unreadOnly);
+        }
+
+        StateHasChanged();
+    }
+
+    // What happened, without values: fields are named, and a link says which and to what.
+    private static string Describe(WatchNotice notice) => (notice.Kind, notice.Op) switch
+    {
+        ("node", ChangeOp.Create) => "Created",
+        ("node", ChangeOp.Delete) => "Deleted",
+        ("node", _) => notice.Fields.Count > 0 ? $"Changed {string.Join(", ", notice.Fields)}" : "Changed",
+        (_, ChangeOp.Create) => $"Link added: {notice.Rel} {notice.OtherName ?? "a record you can't see"}",
+        (_, ChangeOp.Delete) => $"Link removed: {notice.Rel} {notice.OtherName ?? "a record you can't see"}",
+        _ => $"Link changed: {notice.Rel} {notice.OtherName ?? "a record you can't see"}",
+    };
+
+    public void Dispose()
+    {
+    }
+}

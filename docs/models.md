@@ -145,7 +145,7 @@ JSON, with comments allowed. Paths are relative to the model file.
 | `types[].name` | Letters and digits, starting with a capital, such as `Stop` |
 | `types[].color`, `icon` | Optional. A colour such as `#0f766e`, and a [Material icon](https://fonts.google.com/icons)'s name in PascalCase, such as `Train` |
 | `types[].source` | The CSV file, the column identifying a row (`key`), and the column to show as its name (`name`, the key if left out). Leave it out for a type that starts empty, such as one a domain module fills |
-| `fields[]` | `key` in lower case, digits and underscores. `type` is `text` (the default), `number`, `date`, `boolean`, `choice` or `list`. A choice lists its values in `options` (up to 50), and a value that isn't one of them, spelled exactly, stops the load. A list is several text values in one cell, split by `|`, such as `Figma|User research`. `column` is the CSV column, the key if left out |
+| `fields[]` | `key` in lower case, digits and underscores. `type` is `text` (the default), `number`, `date`, `boolean`, `choice`, `list` or `image`. An image is an address the app draws as a picture on the record's page and in Explore's panel: an `http` or `https` one, or a path on this site such as `/img/logo.svg` (put your own pictures in `wwwroot/img/`); anything else is refused, and a field has one image, not several. The picture is loaded by the viewer's browser from the address, which sends no referrer, so use addresses you are happy for every viewer to reach. A choice lists its values in `options` (up to 50), and a value that isn't one of them, spelled exactly, stops the load. A list is several text values in one cell, split by `|`, such as `Figma|User research`. `column` is the CSV column, the key if left out |
 | `fields[].description` | Optional, up to 300 characters. Shown beside the field on its form and on the record page, so people know what to put in it |
 | `fields[].group` | Optional, up to 40 characters. Fields of a type with the same group are shown together under its heading, such as `Name` over a first and last name. Shown as a heading with its fields indented beneath, on the record page, the form and Explore's side panel. Display only: each stays a separate field in the CSV, filters and history. Not for a relationship's fields |
 | `fields[].multiple` | Optional. The field holds several values of its type, such as a list of dates. In a CSV they're split by `\|`, on a form they're one per line (or a multi-select for a choice), and each is checked on its own. A filter matches when any value does. `"type": "list"` is the same as a text field with `multiple`. Not for booleans |
@@ -245,8 +245,10 @@ visible only if its own label and both its records pass.
   reads the values of the user's `groups` claim (what an identity provider or Active Directory puts in the token), renaming
   those the `map` lists and ignoring the rest; without a `map` the claim's values are used as they are. And
   `{ "type": "custom", "provider": "hr" }` asks an `ICustomGrantProvider` named `hr` that the deployment registered. A
-  claims source needs the app's `Security:Identity` set to `principal` and a sign-in scheme (see
-  [security design](history/security-design.md#users-and-sign-in)); a source can't mix settings, so `claims` can't have a `url` and
+  claims source needs the app's `Security:Identity` set to `oidc` (sign-in through your identity provider, see
+  [operations](operations.md#sign-in-openid-connect)) or to `principal` with a sign-in scheme of your own (see
+  [security design](history/security-design.md#users-and-sign-in)). The signed-in page `/account` shows the claims the sign-in
+  sent and what this source makes of them. A nested claim is named by its path (`Auth:ClaimPaths`); a source can't mix settings, so `claims` can't have a `url` and
   `api` can't have a `claim`.
 - A directory that is down, slow or returns something unexpected grants **nothing** for that part, so people see less,
   never more. An answer is never used after `cacheSeconds`, so a revoked grant stops working within that time. Failures are

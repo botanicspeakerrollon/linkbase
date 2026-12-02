@@ -48,8 +48,10 @@ public class GraphEdgeRow
 public class SavedView : ITimestamped
 {
     public long Id { get; set; }
-    public long UserId { get; set; }
-    public AppUser User { get; set; } = null!;
+
+    // Whose view this is: the same id the model's security grants name (CurrentUser.Id). Empty when nobody is identified, which is
+    // how a deployment with no sign-in keeps its one shared list.
+    public required string UserId { get; set; }
     public required string Name { get; set; }
     public SavedViewKind Kind { get; set; }
 
@@ -96,6 +98,9 @@ public class ImportBatch : ITimestamped
     public string? SourceUrl { get; set; }
     public ImportStatus Status { get; set; }
     public string? RawPayload { get; set; }
+
+    // Who ran the import (CurrentUser.Id), or null when nobody was identified. The batch still belongs to the one data owner (UserId).
+    public string? CreatedBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }

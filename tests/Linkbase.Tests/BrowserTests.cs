@@ -40,7 +40,8 @@ internal static class RunningApp
         {
             if (!Urls.TryGetValue(instance, out var url))
             {
-                url = $"http://127.0.0.1:{FreePort()}";
+                // A test that must tell another server the address in advance (a sign-in provider) names it with --urls.
+                url = moreArgs.FirstOrDefault(a => a.StartsWith("--urls=", StringComparison.Ordinal))?[7..] ?? $"http://127.0.0.1:{FreePort()}";
                 var bound = url;
                 var thread = new Thread(() => RunEntryPoint(
                     [
@@ -56,12 +57,18 @@ internal static class RunningApp
                 };
                 thread.Start();
 
-                using var client = new HttpClient();
+                // A redirect (to a sign-in provider, say) means the app is answering. Following it without cookies would only fail.
+                using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
                 for (var attempt = 0; ; attempt++)
                 {
                     try
                     {
-                        (await client.GetAsync(url)).EnsureSuccessStatusCode();
+                        var probe = await client.GetAsync(url);
+                        if ((int)probe.StatusCode is < 300 or >= 400)
+                        {
+                            probe.EnsureSuccessStatusCode();
+                        }
+
                         break;
                     }
                     catch (HttpRequestException) when (attempt < 150)

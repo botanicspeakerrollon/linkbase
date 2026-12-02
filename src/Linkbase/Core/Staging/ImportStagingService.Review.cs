@@ -169,6 +169,7 @@ public sealed partial class ImportStagingService
     // Items left out are not imported. Only a staged batch can change.
     public async Task SetIncludedAsync(long batchId, IReadOnlyCollection<long> itemIds, bool included, CancellationToken cancellationToken = default)
     {
+        await RequireAdminAsync(cancellationToken);
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         await EnsureStagedAsync(db, batchId, cancellationToken);
         await db.StagedItems.Where(i => i.ImportBatchId == batchId && itemIds.Contains(i.Id))
@@ -178,6 +179,7 @@ public sealed partial class ImportStagingService
     // Every item of a kind, or of both when kind is null.
     public async Task SetAllIncludedAsync(long batchId, StagedKind? kind, bool included, CancellationToken cancellationToken = default)
     {
+        await RequireAdminAsync(cancellationToken);
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         await EnsureStagedAsync(db, batchId, cancellationToken);
         await db.StagedItems.Where(i => i.ImportBatchId == batchId && (kind == null || i.Kind == kind))
@@ -195,6 +197,7 @@ public sealed partial class ImportStagingService
     // Drops a staged import without adding anything.
     public async Task DiscardAsync(long batchId, CancellationToken cancellationToken = default)
     {
+        await RequireAdminAsync(cancellationToken);
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         await EnsureStagedAsync(db, batchId, cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);

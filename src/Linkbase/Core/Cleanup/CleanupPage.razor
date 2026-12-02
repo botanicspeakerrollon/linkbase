@@ -1,4 +1,6 @@
+@using Linkbase.Core.Time
 @page "/cleanup"
+@inject TimeProvider Time
 @inject CleanupRepository Cleanup
 @inject IRecordRepository Records
 @inject IDialogService Dialogs
@@ -51,7 +53,7 @@
                                     <td><MudLink Href="@GraphStyle.RecordLink(group.Type, record.Key)">@record.Name</MudLink></td>
                                     <td>@record.Key</td>
                                     <td>@record.Links.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)</td>
-                                    <td>@record.UpdatedAt.ToLocalTime().ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</td>
+                                    <td>@Time.Format(record.UpdatedAt, "d MMM yyyy")</td>
                                 </tr>
                             }
                         </tbody>

@@ -1,5 +1,7 @@
 # Change hooks plan
 
+A built-in hook that tells people when records they watch change is described in [watch-notifications-plan](watch-notifications-plan.md) (INT-5).
+
 Steps 1 (the events) and 2 in part (a basic dispatcher with the `console` hook) are built; the HTTP hook, back-off, `hooks` commands, metrics and the rest are not. This plans INT-1 and INT-2 in [requirements](../requirements.md#311-integration-int): telling other systems,
 such as a message bus, a webhook or an integration platform, that records or links changed. The read API (INT-3, built: see [api-plan](api-plan.md)) is a
 separate plan, but this one leans on it: events say *what* changed, and a consumer that wants the values reads them through

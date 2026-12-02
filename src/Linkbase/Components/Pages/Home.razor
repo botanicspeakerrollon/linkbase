@@ -1,4 +1,6 @@
+@using Linkbase.Core.Time
 @page "/"
+@inject TimeProvider Time
 @inject Linkbase.Core.Explore.GraphStyles Styles
 @inject DatabaseStatusService DatabaseStatus
 @inject CurrentModel CurrentModel
@@ -216,7 +218,7 @@ else if (_counts is not null)
             _growthAsked = true;
             try
             {
-                _growth = await Overview.GrowthAsync(12, DateTimeOffset.UtcNow);
+                _growth = await Overview.GrowthAsync(12, Time.GetUtcNow());
                 StateHasChanged();
             }
             catch (Exception ex) when (ex is Npgsql.NpgsqlException or InvalidOperationException)
@@ -226,7 +228,7 @@ else if (_counts is not null)
         }
     }
 
-    private static string When(DateTimeOffset at) => at.ToLocalTime().ToString("d MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+    private string When(DateTimeOffset at) => Time.Format(at, "d MMM yyyy HH:mm");
 
     private string GrowthSummary() =>
         string.Join(", ", _growth!.Select(m => $"{m.Month:MMM yyyy} {m.Count}"));

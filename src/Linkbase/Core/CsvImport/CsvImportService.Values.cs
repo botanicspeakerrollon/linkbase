@@ -61,6 +61,7 @@ public sealed partial class CsvImportService
             ? JsonValue.Create(date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
             : null,
         FieldType.Boolean => bool.TryParse(text, out var flag) ? JsonValue.Create(flag) : null,
+        FieldType.Image => FieldValues.IsImageUrl(text.Trim()) ? JsonValue.Create(text.Trim()) : null,
         _ => JsonValue.Create(text),
     };
 
@@ -71,6 +72,7 @@ public sealed partial class CsvImportService
         FieldType.Boolean => "true or false",
         FieldType.Choice => "a choice",
         FieldType.List => "a list, split by |",
+        FieldType.Image => "an image address (http or https, or a path starting with /)",
         _ => "text",
     };
 }

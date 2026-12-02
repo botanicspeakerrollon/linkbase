@@ -14,7 +14,7 @@ namespace Linkbase.Core.Models;
 // when they wouldn't fit. Each is one transaction that also writes the audit trail (a Definition entry), so it can be read
 // back in History. A type or field that a domain module owns can't be touched, and one it reads or writes (Watched) can only
 // be added to. See docs/models.md.
-public sealed partial class ModelEditor(IDbContextFactory<LinkbaseDbContext> contextFactory, RecordHooks? hooks = null)
+public sealed partial class ModelEditor(IDbContextFactory<LinkbaseDbContext> contextFactory, RecordHooks? hooks = null, Security.ICurrentUserAccessor? users = null)
 {
     private readonly RecordHooks _hooks = hooks ?? RecordHooks.None;
 
@@ -70,7 +70,7 @@ public sealed partial class ModelEditor(IDbContextFactory<LinkbaseDbContext> con
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var changes = new List<PendingChange>();
         var result = await work(db, changes);
-        await ChangeRecorder.WriteAsync(db, settings, JustificationKind.Manual, kept, changes, cancellationToken: cancellationToken);
+        await ChangeRecorder.WriteAsync(db, settings, JustificationKind.Manual, kept, changes, actor: await users.IdAsync(cancellationToken), cancellationToken: cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         return result;

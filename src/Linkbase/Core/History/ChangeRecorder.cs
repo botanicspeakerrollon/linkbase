@@ -111,14 +111,14 @@ public static class ChangeRecorder
     // checking them, so a model without history still raises events (ChangeRecorderCoverageTests checks that).
     public static Task<long?> WriteAsync(
         LinkbaseDbContext db, HistorySettings settings, JustificationKind kind, ChangeReason? reason, IReadOnlyList<PendingChange> changes,
-        long? importBatchId = null, long? causeChangeSetId = null, CancellationToken cancellationToken = default) =>
+        long? importBatchId = null, long? causeChangeSetId = null, string? actor = null, CancellationToken cancellationToken = default) =>
         WriteAsync(Connection(db), Transaction(db), settings.Record,
-            kind, reason?.Note, reason?.SourceId, changes, importBatchId, causeChangeSetId, reason?.SourceKind, reason?.SourceComment, cancellationToken);
+            kind, reason?.Note, reason?.SourceId, changes, importBatchId, causeChangeSetId, reason?.SourceKind, reason?.SourceComment, actor, cancellationToken);
 
     public static async Task<long?> WriteAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, bool recordHistory, JustificationKind kind, string? note, string? sourceId,
         IReadOnlyList<PendingChange> changes, long? importBatchId = null, long? causeChangeSetId = null,
-        string? sourceKind = null, string? sourceComment = null, CancellationToken cancellationToken = default)
+        string? sourceKind = null, string? sourceComment = null, string? actor = null, CancellationToken cancellationToken = default)
     {
         if (changes.Count == 0)
         {
@@ -126,7 +126,7 @@ public static class ChangeRecorder
         }
 
         long? changeSetId = recordHistory
-            ? await WriteHistoryAsync(connection, transaction, kind, note, sourceId, changes, importBatchId, causeChangeSetId, sourceKind, sourceComment, cancellationToken)
+            ? await WriteHistoryAsync(connection, transaction, kind, note, sourceId, changes, importBatchId, causeChangeSetId, sourceKind, sourceComment, actor, cancellationToken)
             : null;
         await WriteEventAsync(connection, transaction, kind, changeSetId, importBatchId, causeChangeSetId, changes, cancellationToken);
         return changeSetId;
@@ -147,14 +147,14 @@ public static class ChangeRecorder
     private static async Task<long> WriteHistoryAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, JustificationKind kind, string? note, string? sourceId,
         IReadOnlyList<PendingChange> changes, long? importBatchId, long? causeChangeSetId, string? sourceKind, string? sourceComment,
-        CancellationToken cancellationToken)
+        string? actor, CancellationToken cancellationToken)
     {
         long changeSetId;
         await using (var command = new NpgsqlCommand(
             """
             WITH j AS (
-                INSERT INTO justification (kind, note, source_id, source_kind, source_comment, import_batch_id, user_id)
-                VALUES (@kind, nullif(@note, ''), @sourceId, @sourceKind, @sourceComment, @batch, @user) RETURNING id
+                INSERT INTO justification (kind, note, source_id, source_kind, source_comment, import_batch_id, user_id, actor)
+                VALUES (@kind, nullif(@note, ''), @sourceId, @sourceKind, @sourceComment, @batch, @user, @actor) RETURNING id
             )
             INSERT INTO change_set (justification_id, cause_change_set_id) SELECT id, @cause FROM j RETURNING id
             """, connection, transaction))
@@ -166,6 +166,7 @@ public static class ChangeRecorder
             command.Parameters.Add(new NpgsqlParameter("sourceComment", NpgsqlDbType.Text) { Value = (object?)sourceComment ?? DBNull.Value });
             command.Parameters.Add(new NpgsqlParameter("batch", NpgsqlDbType.Bigint) { Value = (object?)importBatchId ?? DBNull.Value });
             command.Parameters.Add(new NpgsqlParameter("user", NpgsqlDbType.Bigint) { Value = AppUser.DefaultId });
+            command.Parameters.Add(new NpgsqlParameter("actor", NpgsqlDbType.Text) { Value = (object?)actor ?? DBNull.Value });
             command.Parameters.Add(new NpgsqlParameter("cause", NpgsqlDbType.Bigint) { Value = (object?)causeChangeSetId ?? DBNull.Value });
             changeSetId = (long)(await command.ExecuteScalarAsync(cancellationToken))!;
         }
