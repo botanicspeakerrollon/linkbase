@@ -98,9 +98,10 @@
 
         <GuideSection Id="around" Title="Getting around" Icon="@Icons.Material.Filled.Navigation">
             <ul class="guide-list">
-                <li><strong>The rail</strong> on the left has Home, Explore, a list for each type of record, Import, Timeline, Cleanup, this guide and Notifications. Hover over it to read the names. When there is more than one model, the name at the top switches between them.</li>
+                <li><strong>The rail</strong> on the left has Home, Explore, a list for each type of record, Import, Timeline, Cleanup, Model, this guide, Notifications and New model, along with any pages the model adds. Hover over it to read the names. When there is more than one model, the name at the top switches between them.</li>
                 <li><strong>Quick-find</strong> is <kbd>Ctrl</kbd> <kbd>K</kbd>, from any page, even while typing in a box. Type part of a name to jump to that record, or the name of a page, or <em>Add</em> and a type to start a new record. <kbd>↑</kbd> <kbd>↓</kbd> choose and <kbd>Enter</kbd> goes.</li>
                 <li><strong>Every page has an address you can share.</strong> Explore and the record lists keep their state in the address bar, so copying it, or pressing <em>Copy link</em>, opens the same view for anyone who can use this model. Back leaves the page rather than undoing each click.</li>
+                <li><strong>Signing in</strong>: where your installation asks you to, the rail also has <em>Account</em>, which shows what your sign-in told the app and what you may see in each model, and <em>Sign out</em>. You may then be shown only some records or fields, and importing may be limited to administrators.</li>
             </ul>
         </GuideSection>
 
@@ -278,9 +279,19 @@
                 has, depends on the model: the Home page shows the types, and a model with pages of its own has its own guide.
             </p>
             <p>
-                To start a new model from your own spreadsheets, use <em>New model</em> in the rail. If you need something more than that, such
-                as levels, limits or notes on fields, ask whoever looks after the app to set up the model.
+                To start a new model from your own spreadsheets, use <em>New model</em> in the rail.
             </p>
+            <MudText Typo="Typo.h6" HtmlTag="h3" Class="guide-sub">Changing a model</MudText>
+            <p>
+                <em>Model</em> in the rail shows the types, fields and relationships of the current model, and lets you change them.
+                Every change is checked against the data already there.
+            </p>
+            <ul class="guide-list">
+                <li><strong>Types</strong> (<kbd>t</kbd>): add, edit or delete a type, arrange a type in levels, and add, edit, rename, delete or change the kind of its fields.</li>
+                <li><strong>Relationships</strong> (<kbd>r</kbd>): add, edit, rename or delete a relationship, say whether it is required or how many links it allows, and give its links values of their own.</li>
+                <li><strong>Security</strong> (<kbd>s</kbd>), on a model that has it, shows how records are labelled and who may see them. It can't be changed on this page.</li>
+                <li>Parts a model's own pages rely on say so, and can't be changed or can only be added to.</li>
+            </ul>
         </GuideSection>
 
         <GuideSection Id="keyboard" Title="Keyboard shortcuts" Icon="@Icons.Material.Filled.Keyboard">

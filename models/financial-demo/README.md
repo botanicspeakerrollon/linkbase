@@ -4,7 +4,8 @@ Eight made-up files for the **New model** page (`/new-model`): a small complianc
 trades in listed companies, and the alerts a compliance team raises, such as buying ahead of an announcement. All the people,
 companies and figures are invented.
 
-Use it on a blank model. Open the tab, **Choose CSV files**, and select all eight at once.
+It makes a new model of its own. Open **New model** in the rail, name it, press **Choose CSV files** and select all eight at
+once.
 
 ## What the guesses should be
 

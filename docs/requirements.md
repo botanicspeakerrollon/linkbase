@@ -512,3 +512,4 @@ Maps each requirement group to where it is described for a reader and where its 
 Update this table whenever a requirement's status or wording changes; don't silently edit history above this line without a
 note here.
 | 2026-12-04 | Docs brought into line with the app: §1.2, §2.1, §2.2, ASM-1, CON-3, §3.11, INT-1, INT-6, SEC-2, SEC-13, UI-6 and Appendix A reworded. The `?` dialog now lists the Model page's `s` key. |
+| 2026-12-04 | The in-app guide now covers the model editor and sign-in; the climbing guide's Area colour matches the model's. |

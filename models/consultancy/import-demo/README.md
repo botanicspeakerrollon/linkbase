@@ -1,7 +1,7 @@
 # CSV import demo: the example consultancy
 
-Five made-up files to show **Import CSV** on the example consultancy model. Switch to it in the rail, open Import CSV, and
-import them in this order. Each one shows something different.
+Five made-up files to show CSV import on the example consultancy model. Switch to it in the rail, open **Import** and its
+**CSV file** tab, and import them in this order. Each one shows something different.
 
 1. **`suppliers.csv`**: records of a new type.
    - Leave the type as "A new type". The name, Supplier, comes from the file name.

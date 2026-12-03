@@ -2,7 +2,7 @@
 
 Adds 13 Swiss landmarks to the full timetable (3.6M records and 45M links), and links each one to the real stops you reach
 it from. It shows that importing into a large model is as quick as into a small one. Switch to Swiss public transport in the
-rail and open Import CSV.
+rail, and open **Import** and its **CSV file** tab.
 
 1. **`landmarks.csv`**: a new Landmark type.
    - Leave the type as "A new type". The name, Landmark, comes from the file name.
