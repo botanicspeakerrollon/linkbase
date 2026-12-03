@@ -111,7 +111,6 @@ resources carry. Changing the name makes the next deploy create a new Container 
 - `./deploy/azure/deploy.ps1 -ResetAllModels` does that for all four databases. Use it when the migrations were squashed (a
   database made before then fails setup with "already exists") or when you want the demo back to its example data.
 - To reset the whole demo, delete the databases (or the Postgres server and run the script again).
-- `main.bicep` and `deploy.ps1` compile cleanly with `az bicep build` but haven't been run against a real subscription yet: expect to fix a detail or two the first time.
 - **Region.** Blazor Server sends every keystroke and click to the server and waits for the reply, so the app feels slow to
   anyone far from it (about 280 ms a round trip between New Zealand and the UK). Pick the region nearest the people using
   it with `-Location`. A region can't be changed in place: delete the group (`az group delete --name rg-linkbase --yes`,

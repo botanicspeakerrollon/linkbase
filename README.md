@@ -4,6 +4,10 @@ Load any connected data, such as people and projects, suppliers, a rail network 
 graph and edit it, with no query language and no graph database. One ASP.NET Core app (Blazor Interactive Server) and
 Postgres, with a database per model.
 
+A model can be started from CSV files or a model file and edited in the app. Every change is kept in an audit trail. Records
+can be watched and have files attached, other programs can read them over an HTTP API, and sign-in and row and field security
+are there for deployments that turn them on.
+
 It started as a climbing logbook, which is still its one model with code of its own. See
 [models](docs/models.md) for the rest.
 
@@ -54,7 +58,7 @@ To use an OpenAI-compatible server instead (including a local one), set the `Llm
 | Task | Command |
 | --- | --- |
 | Start the database | `docker compose up -d --wait` |
-| Apply migrations | `dotnet ef database update --project src/Linkbase` |
+| Apply migrations to every model's database | `dotnet run --project src/Linkbase -- model migrate` |
 | Run the app | `dotnet run --project src/Linkbase` (or `dotnet watch --project src/Linkbase`) |
 | Run all tests (needs Docker and Chromium) | `dotnet test -c Release` |
 | Run tests that don't need a browser | `dotnet test -c Release --filter "Category!=Browser"` |
@@ -116,11 +120,12 @@ corrections at `data/corrections.json`. All are git-ignored. `docs/history/impor
 `<model>` is the model's key under `Models`, such as `climbing`, or `default` when none are configured. Trips follow from the
 ascents, and each file is one import batch that can be undone.
 
-## Importing from web pages
+## Reading text and web pages
 
-The Import page adds crags and routes from an article or list. Paste the text, or give it an address to fetch. Pasting is
-the more reliable option, and the right one for sites that block fetching or forbid scraping. the system extracts the facts,
-and you check, edit and match them before anything reaches your logbook. An import can be undone later.
+**Import** → **Read text** finds records and links of the current model's types in an article or list. Paste the text, or
+give it an address to fetch. Pasting is the more reliable option, and the right one for sites that block fetching or forbid
+scraping. The model provider extracts the facts, and you review them before anything is written. An import can be undone
+later.
 
 Only facts and a brief summary are stored, never the page's own text. Extraction needs a model provider: `Anthropic:ApiKey`, or the `Llm:*` settings for an OpenAI-compatible server (see Configuration).
 
@@ -154,8 +159,8 @@ docker compose --profile app up -d --build
 
 CI builds the image on every push, scans it with Trivy and keeps an SBOM. `.gitlab-ci.yml` does the same on a
 self-hosted GitLab without Docker-in-Docker: tests against a `services: postgres` container, the image built with
-Buildah and pushed to the project's registry, then scanned. See [the deployment plan](docs/history/deployment-plan.md) for
-Kubernetes and OpenShift.
+Buildah and pushed to the project's registry, then scanned. See [deploy](deploy/README.md) for
+Kubernetes, OpenShift, Argo CD and Azure.
 
 ## Graph explorer
 
@@ -181,7 +186,7 @@ fcose needs layout-base and cose-base at the versions its own package names.
 | `Llm:MaxTokensField`, `Llm:Strict` | With `openai`: `max_tokens` for servers that reject `max_completion_tokens`, and `true` to ask the server to enforce the tool's schema | environment variable |
 | `Api:Enabled` | Set to `false` to turn off the read-only HTTP API (`/api/v1/...`). Keys are made with `api-key create`; see [operations](docs/operations.md#http-api) | `appsettings.json` or environment variable |
 | `Api:Scheme` | The authentication scheme the API requires, so another (such as OpenID Connect bearer tokens) can replace API keys | `appsettings.json` or environment variable |
-| `Security:Identity` | `oidc` signs people in through your identity provider; needs `Auth:Oidc:Authority` and `Auth:Oidc:ClientId` (and `Auth:Oidc:ClientSecret` for a confidential client). See [operations](docs/operations.md#sign-in-openid-connect) | `appsettings.json` or environment variable |
+| `Security:Identity` | Where the current user comes from: `configured` (the default), `oidc`, `principal` or `demo`. `oidc` signs people in through your identity provider; needs `Auth:Oidc:Authority` and `Auth:Oidc:ClientId` (and `Auth:Oidc:ClientSecret` for a confidential client). See [operations](docs/operations.md#sign-in-openid-connect) | `appsettings.json` or environment variable |
 | `Auth:Admin:Claim`, `Auth:Admin:Values` | Who may label records and import, by a claim they hold. Unset, everyone may | `appsettings.json` or environment variable |
 | `Auth:Jwt:Audience` | Also accept the provider's bearer tokens on `/api`, beside API keys | `appsettings.json` or environment variable |
 | `Auth:ClaimPaths` | Nested claims to read by path, such as `realm_access.roles` | `appsettings.json` or environment variable |
@@ -189,6 +194,10 @@ fcose needs layout-base and cose-base at the versions its own package names.
 | `Ask:Fixture` | Canned answer to every question in Explore's Ask box, as a JSON pattern, instead of calling the API | environment variable |
 | `Extraction:KeepWording` | Set to `true` to let Read text keep values up to 2,000 characters and copy the text's own wording. Off by default, and set for everyone, not per user | `appsettings.json` or environment variable |
 | `Extraction:AllowPrivateAddresses` | Set to `true` to let Read text fetch pages on a private network. Off by default, so a web address can't reach the network the app runs in | `appsettings.json` or environment variable |
+| `Hooks:<name>:*` | Change hooks told of each committed change; see [operations](docs/operations.md#change-hooks) | `appsettings.json` or environment variable |
+| `Watch:Enabled` | Set to `false` to turn off watching and notifications | `appsettings.json` or environment variable |
+| `Docs:Pages` | Repo documents to show inside the app, such as `requirements`. Off with none | `appsettings.json` or environment variable |
+| `Models:<key>:*` | The models and their databases; see [models](docs/models.md#configuring-models) | `appsettings.json` or environment variable |
 | `Time:Zone` | The zone times are shown in and days start in, as an IANA name such as `Europe/London`. Defaults to UTC. Stored times stay UTC, so changing it only changes what people see. An unknown name stops startup | `appsettings.json` or environment variable (`Time__Zone`) |
 | `Extraction:Fixture` | Canned extraction from a file, instead of calling the API | `linkbase-fixture-extraction` launch config or environment variable |
 | `Upload:Url` and `Upload:*` | Attach a file to a record, kept in the database (`Upload:Store:Database`), sent to an address, or both, with an optional security label; see [operations](docs/operations.md#configuration). Or register your own destination with `services.AddFileDestination<T>()` | `appsettings.json` or environment variable |
