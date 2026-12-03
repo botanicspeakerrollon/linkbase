@@ -1,7 +1,7 @@
 # Linkbase Reference
 
 What is in Linkbase, feature by feature. This is not a tutorial (the in-app guide, under Guide in the rail, is that) and it is
-not a design discussion (the plans in [docs/](README.md) are that). It says what each part does, what it takes, what it
+not a design discussion (the plans in [history/](history/) are that). It says what each part does, what it takes, what it
 won't do, and where its edges are. If this page and the app disagree, the app is right and this page is a bug.
 
 ## How to read it
@@ -41,8 +41,8 @@ Everything is a **record** (a row in `node`) or a **link** (a row in `node_link`
 
 - A record has a **type**, a **key** that is unique within its type, a **name**, and **fields**. Its id is the type in lower case,
   a colon and the key, such as `stop:8503000`, so ids survive a reload.
-- A **field** has a type: `text`, `number`, `date`, `boolean`, `choice` (one of up to 50 listed values), `list` or `image` (an address drawn as a picture on the record page and in Explore)
-  (several texts). A field may be `required`, may hold `multiple` values, and may carry a description and a group.
+- A **field** has a type: `text`, `number`, `date`, `boolean`, `choice` (one of up to 50 listed values), `list`
+  (several texts) or `image` (an address drawn as a picture on the record page and in Explore). A field may be `required`, may hold `multiple` values, and may carry a description and a group.
 - A link joins two records and has a **relationship** name such as `WORKS_ON`. The model says which types a relationship may join,
   which way it points, whether every record of the source type needs one (`required`), and how many one record may have (`max`).
 - A link may carry **values of its own** (a person's `role` on a project). Two records may then be linked the same way twice, if
@@ -247,7 +247,7 @@ Untick items, then Commit or Discard. Commit is one transaction and skips anythi
 and lists, a record edited since, one something now links to, one a staying record needs through a required link, and a
 value changed again since. The import stays committed; undo can be repeated.
 
-**Not yet.** Read text still skips what exists, for both records and links. A link's own columns (both ends, and Start from
+**Not yet.** [Read text](#9-importing-read-text) updates records, but never a link that is already here. A link's own columns (both ends, and Start from
 CSVs) still need a real key column on both sides; a link to a record identified by name, rather than a key, isn't resolved yet.
 
 **See also.** [models](models.md#importing-a-csv-file), `Core/CsvImport`, `Core/Staging`.
@@ -309,12 +309,13 @@ relationship's values only come through here or a model file, same as a type's f
 the right way for sites that forbid scraping). The model's types, fields, relationships and link values become the extraction
 tool's schema, so the answer from the LLM can only name what the model has. Then `ModelExtractionValidator` drops any name or value not in the
 source text, or over 200 characters, and a domain's `CheckExtracted` drops what it can tell is wrong. A type that requires links
-is kept only when the text gives them. Records already here, matched by key or exact name,
-are left alone but can be linked to, when *Update records that are already here* is unticked (it is ticked to begin with, so a model without history must untick it). Otherwise a record with
-exactly the same name gets the values the text gives where they differ, and the review lists each change ("title: Design lead →
-Principal Designer"). A record that only has a similar name, and links, are never updated. A type a domain module watches (climbing's Area, Crag, Route
-and Ascent) is updated like any other, and the module sets the fields it keeps, such as a route's grade rank. It needs the model's history on, and undoing the import puts the
-values back. A field called *notes* is a brief summary in the model's own words, so it isn't checked against the text (it is capped at 200 characters, or 2,000 with `Extraction:KeepWording`, which also lets any value copy the text's wording), and it is added to, not replaced: the text's note follows what is written, and is skipped if already there (climbing's Area, Crag and Route have one). The rest is staged for review, committed and undone exactly as a CSV import.
+is kept only when the text gives them.
+
+*Update records that are already here* is ticked to begin with; it needs the model's history on, so untick it for a model
+without. Ticked, a record with exactly the same name gets the values the text gives where they differ, and the review lists
+each change ("title: Design lead → Principal Designer"). Unticked, records already here, matched by key or exact name, are
+left alone but can still be linked to. A record that only has a similar name, and links, are never updated. A type a domain module watches (climbing's Area, Crag, Route
+and Ascent) is updated like any other, and the module sets the fields it keeps, such as a route's grade rank. Undoing the import puts the values back. A field called *notes* is a brief summary in the model's own words, so it isn't checked against the text (it is capped at 200 characters, or 2,000 with `Extraction:KeepWording`, which also lets any value copy the text's wording), and it is added to, not replaced: the text's note follows what is written, and is skipped if already there (climbing's Area, Crag and Route have one). The rest is staged for review, committed and undone exactly as a CSV import.
 
 Only the extracted facts and the source address are kept, in the batch, never the page's text.
 
@@ -332,15 +333,6 @@ recent imports (a staged one links to its review); records added per month. A mo
 **Timeline** (`/timeline`). The records of a type laid out by one of its single-valued date fields, newest first (300 at a time),
 with a bar per month (up to 600 months). Selecting a month narrows the list.
 
-**Watching** (`/notifications`, keys `m` `u`; `w` on a record, `g n` anywhere). A signed-in person can watch a record from its page and is
-told, on the Notifications page and by a count in the rail, when it changes, when a link to it is added or removed, or when it is
-deleted. A notification says what happened (the changed fields by name, never their values) and links to the record. Watches
-are the person's own, kept per model, and a person is only told about records they can see. Mark one or all read, or show only
-unread; the page also lists what you watch, with an Unwatch button. The newest 200 are shown. Whoever you are, you are also
-told of your own edits.
-
-**Attach a file** (a record's page, in its Attachments section; the button or key `u` appears when a destination is registered or `Upload:Store:Database` is on). Choose a file (up to `Upload:MaxMegabytes`), a security label (only values you hold) and, when both are set up, where it goes: the destination, or *Nowhere, only keep it here*. Ctrl+Enter attaches, Esc cancels. Labels are checked against the model and your own grants. The record lists its **Attachments**; each name downloads the file, from the database, or fetched from its destination when you click (a destination that can't give a file back is shown as *Can't be fetched*). You only see files whose label you could see. Destinations are code (`IFileDestination`); the built-in one posts to `Upload:Url`.
-
 **Cleanup** (`/cleanup`, keys `d` `u` `m`, `r` to look again). Three finders: names that match apart from case and spacing; records
 with no links; records missing a required value or link. 50 groups and 200 items are shown. Types a module owns are left out.
 **Merge** keeps the chosen record's values, fills its gaps from the others, moves their links and external ids to it, then deletes
@@ -348,6 +340,33 @@ them, in one transaction with a history entry saying what went where. It is refu
 a rule (a `max`, a hierarchy).
 
 **Not yet.** Fuzzy duplicates (spelling variants) are not found. Merge cannot be reverted.
+
+## 10a. Watching records
+
+**Built.**
+
+**Synopsis.** `w` on a record page to watch it; Notifications in the rail (`/notifications`, `g n` anywhere, keys `m` `u`).
+
+**Description.** A signed-in person can watch a record from its page and is
+told, on the Notifications page and by a count in the rail, when it changes, when a link to it is added or removed, or when it is
+deleted. A notification says what happened (the changed fields by name, never their values) and links to the record. Watches
+are the person's own, kept per model, and a person is only told about records they can see. Mark one or all read, or show only
+unread; the page also lists what you watch, with an Unwatch button. The newest 200 are shown. Whoever you are, you are also told of your own edits.
+
+**Limits.** `Watch:Enabled: false` turns watching off.
+
+**See also.** `Core/Watching`, [watch-notifications-plan](history/watch-notifications-plan.md).
+
+## 10b. Attaching files
+
+**Built.** Off until a deployment gives files somewhere to go.
+
+**Synopsis.** A record page's Attachments section: **Attach a file**, or `u`. Both appear when a destination is registered or
+`Upload:Store:Database` is on.
+
+**Description.** Choose a file (up to `Upload:MaxMegabytes`), a security label (only values you hold) and, when both are set up, where it goes: the destination, or *Nowhere, only keep it here*. Ctrl+Enter attaches, Esc cancels. Labels are checked against the model and your own grants. The record lists its **Attachments**; each name downloads the file, from the database, or fetched from its destination when you click (a destination that can't give a file back is shown as *Can't be fetched*). You only see files whose label you could see. Destinations are code (`IFileDestination`); the built-in one posts to `Upload:Url`.
+
+**See also.** [operations](operations.md#configuration), `Core/Upload`.
 
 ## 11. History and revert
 
@@ -393,7 +412,7 @@ replaces it. Pinned views show on Home. Saving an Explore view can also tick *Ke
 each node's canvas position to the state, so reopening it places nodes back exactly where they were instead of laying them out
 fresh. Views are your own: other people don't see, replace or delete them, and pins on Home are yours. (With no sign-in, everyone shares one list.) Whatever the state names is checked against the model before use, so a stale or tampered address can only fail to open.
 
-**Not yet.** Sharing a view as read-only waits for sign-in.
+**Not yet.** A saved view can't be shared with other people, read-only or otherwise; a copied link does carry the page's state.
 
 ## 13. Ask (plain-English questions)
 
@@ -420,7 +439,7 @@ people using the app; its keyboard table is generated from the same list as the 
 
 ## 16a. HTTP API
 
-**Built.** A read-only JSON API for other programs, under `/api/v1/{model}/`. Every call sends `Authorization: Bearer <key>` and
+**Partial:** it only reads. A JSON API for other programs, under `/api/v1/{model}/`. Every call sends `Authorization: Bearer <key>` and
 reads as the key's user, so row and field security apply as on the pages. Errors are `{ "error": "..." }`.
 
 | Call | Answers |
@@ -464,6 +483,7 @@ themselves and are not checked against hierarchy rules. Phone-width Logbook and 
 | --- | --- |
 | `model list` | Lists the configured models |
 | `model migrate` | Applies migrations to every configured model's database, including the real one |
+| `model setup` | Creates, migrates and fills the models that name a `Seed` file |
 | `model load <file> [model]` | Loads a model file, replacing everything generic in that model in one transaction |
 | `model security on\|off [model]` | Turns row security on or off, as the database owner. `on` needs a `security` section |
 | `climbing import <model> ukc\|mp\|all [--fresh] [--same-database]` | Loads the export files, one batch each, and rebuilds trips |
@@ -483,6 +503,7 @@ the shape is:
 ```
 model
 ├── name, folder, history { record, requireReason, sourceKinds }
+├── security  (off if left out; see models)
 ├── types[]  name, color, icon, owner, nameTemplate, source { file, key, name }, hierarchy { by, via, levels[] }
 │   └── fields[]  key, type, column, required, options, multiple, description, group, owner
 └── relationships[]  from, type, to, required, max, source { file, fromColumn, toColumn }
@@ -495,7 +516,7 @@ a repeated key keeps its first row, and a link whose ends are not both loaded is
 including anything added in the app, so don't reload a model people now edit.
 
 Models are listed under `Models` in configuration: `Name`, `ConnectionString` (naming an entry under `ConnectionStrings`),
-`Domains`, `Order`, `Home:Hide`. The choice of model is kept in a cookie for a year; `/model/<key>` switches directly.
+`Domains`, `Order`, `Seed`, `Home:Hide`. The choice of model is kept in a cookie for a year; `/model/<key>` switches directly.
 
 ---
 
@@ -509,9 +530,15 @@ Models are listed under `Models` in configuration: `Name`, `ConnectionString` (n
 - **Backups** are `scripts/backup-db.ps1`; restoring, rebuilding and rehearsing are in [operations](operations.md).
 - **Tests.** Unit, database (Testcontainers on real Postgres), bUnit page tests and Playwright browser tests, run in CI on every
   push; coverage uses an in-memory collector.
-- **Security.** Row security and field masking are built and off by default (see [models](models.md#security)), but no production sign-in
-  scheme ships: a deployment adds its own, and until then run it only where everyone who can reach it is trusted.
-  Reading text and Ask send text to the configured model provider; records and values are never sent by Ask, and Read text sends only the text you give it.
+- **Sign-in.** Off by default: the app runs as one configured user. `Security:Identity` can be `oidc` (sign-in through an
+  OpenID Connect provider), `principal` (an authentication scheme the deployment adds) or `demo` (click to sign in, for made-up
+  data only). See [operations](operations.md#sign-in-openid-connect). Without sign-in, run it only where everyone who can
+  reach it is trusted.
+- **Security.** Row security and field masking are built and off by default (see [models](models.md#security)).
+- **Change hooks.** Each committed change can be passed to hooks named under `Hooks` in configuration. Only console hooks and
+  watching exist; see [operations](operations.md#change-hooks).
+- **What leaves the app.** Reading text and Ask send text to the configured model provider: Ask never sends records or
+  values, and Read text sends only the text you give it.
 
 ---
 
@@ -521,12 +548,13 @@ The `?` dialog is the source of truth; this is its content.
 
 | Where | Keys |
 | --- | --- |
-| Anywhere | `Ctrl K` Quick-find · `/` search or first field · `g h` Home · `g e` Explore · `g 1…9` rail item · `?` help |
+| Anywhere | `Ctrl K` Quick-find · `/` search or first field · `g h` Home · `g e` Explore · `g 1…9` rail item · `g n` Notifications · `?` help |
 | Search box, empty | `← →` move between steps · `Backspace` take off the last condition · `Enter` search · `Esc` close suggestions, then leave |
-| Explore | `t` graph, table, cards · `x` export nodes · `s` totals · `v` views · `a` Ask · `f` fit · `c` clear · `n` `p` next or previous node · `e` expand · `w` path · `r` trace · `d` changes nearby · `Delete` remove node · `Esc` close menu or selection |
+| Explore | `t` graph, table, cards · `x` export nodes · `s` totals · `v` views · `a` Ask · `f` fit · `c` clear · `n` `p` next or previous node · `e` expand · `w` path · `r` trace · `d` changes nearby · `o` open record (`Ctrl O` in a new tab) · `Delete` remove node · `Esc` close menu or selection |
 | Cleanup | `d` `u` `m` pick a finder · `r` look again |
-| A record | `w` watch or unwatch it |
-| Notifications | `m` mark all read · `u` unread only · `g n` go there |
+| A record | `w` watch or unwatch it · `u` attach a file |
+| Model | `t` types · `r` relationships · `s` security, where the model has it |
+| Notifications | `m` mark all read · `u` unread only |
 
 # Appendix B. Status at a glance
 
@@ -538,19 +566,25 @@ The `?` dialog is the source of truth; this is its content.
 | Explore: path, nearby changes, as of, link history | Built | Deleted records not shown as of |
 | Lists and record pages, forms, hierarchies, link values | Built | No bulk edit |
 | Model editor | Partial | No bulk edit; a type can't be renamed |
-| Saved views, pinned layouts, permalinks | Built | No read-only share |
+| Saved views, pinned layouts, permalinks | Partial | A view can't be shared with others |
 | Quick-find | Partial | Only "add" as an action |
 | Import: CSV records and links | Built | |
-| Import: update existing records | Partial | CSV only, not Read text |
+| Import: update existing records and links | Partial | Read text updates records, not links |
 | New model from CSV files | Partial | No hierarchies or link values from the files; use the model editor after |
 | Import: Read text | Partial | Not `multiple` numbers, dates, choices |
 | Review, commit, undo | Built | Undo's "edited since" uses `updated_at` |
 | Audit trail, reasons | Built | |
 | Revert | Partial | One record's manual edits only |
 | Home, Timeline, Cleanup, Merge | Built | No fuzzy duplicates; phone untested |
+| Watching and notifications | Built | |
+| Attaching files | Built | Off until a destination or database storage is set up |
+| Guide | Built | |
+| HTTP API | Partial | Read only; no listing or paging |
+| Change hooks | Partial | Console and watching only |
+| Command line | Built | |
 | Climbing: Logbook, Insights, trips, importers | Built | Phone logging |
 | Security parts, the visibility rule, grant sources (model file or API), label columns, labels from CSV, bulk label edits, row policies, field labels and masking, per-record property labels | Built | [security-design](history/security-design.md), [models](models.md#security) |
-| Sign-in | Not built | [security-design](history/security-design.md) |
+| Sign-in: OpenID Connect | Built | Off by default |
 | Off-site backups, per-customer hosting | Not built | [operations](operations.md#still-to-do) |
 | Phone layouts | Not built | |
 
@@ -572,15 +606,20 @@ The `?` dialog is the source of truth; this is its content.
 | Reason or source note | 500 characters |
 | Field description | 300 characters; group name 40 |
 | Name | about 2,000 characters |
+| Ranking | Top or bottom 25 at most |
+| Trace | 4 levels; 50 links per record; 500 records shown on the graph |
+| Notifications shown | 200 |
+| Attached file | `Upload:MaxMegabytes`, 10 MB by default, 200 at most |
+| API search | 20 matches |
 
 # Appendix D. Glossary
 
 **Audit trail.** The log of every change and why. **Batch.** One import, staged or committed. **Derived.** Worked out by a
 module, not typed in. **Domain module.** Code that adds pages, hooks and importers to some models. **Edge.** A link.
-**Hook.** A module's code that runs when records of chosen types are saved. **Key.** A record's identifier within its type.
+**Hook.** A module's code that runs when records of chosen types are saved; a *change hook* is instead told of changes after they are committed. **Key.** A record's identifier within its type.
 **Model.** One self-contained database of types, records and links. **Node.** A record. **Pattern.** The chain of typed, filtered
 steps that Explore searches for. **Relationship.** A named, directed kind of link between two types.
-**Staged.** Waiting in review, not yet written. **View.** A saved page state, pinnable to Home; an Explore view can also pin its
+**Staged.** Waiting in review, not yet written. **Watch.** Asking to be told when a record changes. **View.** A saved page state, pinnable to Home; an Explore view can also pin its
 canvas's node positions.
 
 # Appendix E. Where each feature lives in the code
@@ -597,6 +636,12 @@ canvas's node positions.
 | Saved views | `Core/Views` |
 | Home, Timeline, Cleanup | `Components/Pages/Home.razor`, `Core/Home`, `Core/Timeline`, `Core/Cleanup` |
 | Quick-find, hotkeys, guide | `Components/Layout`, `Components/Guide`, `Components/Pages/UserGuide.razor` |
-| Model files, catalog, switcher | `Core/Models` |
+| Model files, catalog, switcher, model editor | `Core/Models` |
+| Security, sign-in | `Core/Security` |
+| Watching, change hooks | `Core/Watching`, `Core/Hooks` |
+| Attaching files | `Core/Upload` |
+| HTTP API | `Core/Api` |
+| Language-model providers | `Core/Llm` |
+| Climbing | `Domains/Climbing` |
 | Climbing | `Domains/Climbing` |
 | Schema and migration | `Data`, [schema](schema.md) |
