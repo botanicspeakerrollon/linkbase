@@ -7,7 +7,7 @@ src/Linkbase/Components/Layout/AppTheme.cs::AppTheme,AppTheme,class,Linkbase.Com
 src/Linkbase/Components/Layout/DemoSignIn.cs::DemoSignIn,DemoSignIn,class,Linkbase.Components.Layout,ui,124,src/Linkbase/Components/Layout/DemoSignIn.cs
 src/Linkbase/Components/Layout/DemoSignIn.cs::Person,Person,record,Linkbase.Components.Layout,ui,1,src/Linkbase/Components/Layout/DemoSignIn.cs
 src/Linkbase/Components/Layout/DemoSignIn.cs::ModelPeople,ModelPeople,record,Linkbase.Components.Layout,ui,1,src/Linkbase/Components/Layout/DemoSignIn.cs
-src/Linkbase/Components/Layout/HotkeysDialog.razor::HotkeysDialog,HotkeysDialog,component,,ui,92,src/Linkbase/Components/Layout/HotkeysDialog.razor
+src/Linkbase/Components/Layout/HotkeysDialog.razor::HotkeysDialog,HotkeysDialog,component,,ui,93,src/Linkbase/Components/Layout/HotkeysDialog.razor
 src/Linkbase/Components/Layout/MainLayout.razor::MainLayout,MainLayout,component,,ui,187,src/Linkbase/Components/Layout/MainLayout.razor
 src/Linkbase/Components/Layout/PageHotkeys.razor::PageHotkeys,PageHotkeys,component,,ui,43,src/Linkbase/Components/Layout/PageHotkeys.razor
 src/Linkbase/Components/Layout/QuickFindDialog.razor::QuickFindDialog,QuickFindDialog,component,,ui,137,src/Linkbase/Components/Layout/QuickFindDialog.razor
@@ -19,7 +19,7 @@ src/Linkbase/Components/Pages/DocPage.razor::DocPage,DocPage,component,,ui,31,sr
 src/Linkbase/Components/Pages/Error.razor::Error,Error,component,,ui,29,src/Linkbase/Components/Pages/Error.razor
 src/Linkbase/Components/Pages/Home.razor::Home,Home,component,,ui,220,src/Linkbase/Components/Pages/Home.razor
 src/Linkbase/Components/Pages/NotFound.razor::NotFound,NotFound,component,,ui,4,src/Linkbase/Components/Pages/NotFound.razor
-src/Linkbase/Components/Pages/UserGuide.razor::UserGuide,UserGuide,component,,ui,298,src/Linkbase/Components/Pages/UserGuide.razor
+src/Linkbase/Components/Pages/UserGuide.razor::UserGuide,UserGuide,component,,ui,309,src/Linkbase/Components/Pages/UserGuide.razor
 src/Linkbase/Components/Routes.razor::Routes,Routes,component,,ui,11,src/Linkbase/Components/Routes.razor
 src/Linkbase/Components/_Imports.razor::_Imports,_Imports,component,,ui,17,src/Linkbase/Components/_Imports.razor
 src/Linkbase/Core/Api/ApiEndpoints.cs::ApiEndpoints,ApiEndpoints,class,Linkbase.Core.Api,core,80,src/Linkbase/Core/Api/ApiEndpoints.cs

@@ -19,6 +19,8 @@ docs/architecture.md,src/Linkbase/Core/Hooks/ConsoleChangeHook.cs::ConsoleChange
 docs/architecture.md,src/Linkbase/Core/Hooks/IChangeHook.cs::ChangeHookKind
 docs/architecture.md,src/Linkbase/Core/Hooks/IChangeHook.cs::IChangeHook
 docs/architecture.md,src/Linkbase/Core/IDomainModule.cs::IDomainModule
+docs/architecture.md,src/Linkbase/Core/Llm/ILlmToolClient.cs::ILlmToolClient
+docs/architecture.md,src/Linkbase/Core/Llm/LlmProvider.cs::LlmProvider
 docs/architecture.md,src/Linkbase/Core/Models/CurrentModel.cs::CurrentModel
 docs/architecture.md,src/Linkbase/Core/Models/CurrentModel.cs::ModelDbContextFactory
 docs/architecture.md,src/Linkbase/Core/Models/ModelCatalog.cs::ModelCatalog
@@ -33,14 +35,10 @@ docs/architecture.md,src/Linkbase/Core/Security/PropertyLabelSql.cs::PropertyLab
 docs/architecture.md,src/Linkbase/Core/Security/RowSecurity.cs::ViewerConnectionInterceptor
 docs/architecture.md,src/Linkbase/Core/Security/Viewer.cs::Viewer
 docs/architecture.md,src/Linkbase/Core/Security/VisibilityRule.cs::VisibilityRule
+docs/architecture.md,src/Linkbase/Core/Upload/IFileDestination.cs::IFileDestination
 docs/architecture.md,src/Linkbase/Data/LinkbaseDbContext.cs::LinkbaseDbContext
 docs/architecture.md,src/Linkbase/Domains/RegisteredDomains.cs::RegisteredDomains
 docs/architecture.md,tests/Linkbase.Tests/ChangeRecorderCoverageTests.cs::ChangeRecorderCoverageTests
-docs/changed-files-vs-remote.md,src/Linkbase/Data/Migrations/20261202082619_AddWatches.cs::AddWatches
-docs/changed-files-vs-remote.md,src/Linkbase/Data/Migrations/20261202090944_AddUploadLog.cs::AddUploadLog
-docs/changed-files-vs-remote.md,src/Linkbase/Data/Migrations/20261202091943_SavedViewsPerUser.cs::SavedViewsPerUser
-docs/changed-files-vs-remote.md,src/Linkbase/Data/Migrations/20261202092408_AuditActor.cs::AuditActor
-docs/changed-files-vs-remote.md,src/Linkbase/Data/Migrations/20261202130315_AttachedFilesInDatabase.cs::AttachedFilesInDatabase
 docs/history/api-plan.md,src/Linkbase/Core/Security/CurrentUser.cs::ICurrentUserAccessor
 docs/history/api-plan.md,src/Linkbase/Data/Entities.cs::ApiKey
 docs/history/audit-history-plan.md,src/Linkbase/Core/History/ChangeRecorder.cs::ChangeRecorder
@@ -138,10 +136,10 @@ docs/requirements.md,src/Linkbase/Core/Llm/LlmProvider.cs::LlmProvider
 docs/requirements.md,src/Linkbase/Core/Llm/LlmProvider.cs::LlmProviders
 docs/requirements.md,src/Linkbase/Core/Records/RecordHooks.cs::IRecordHook
 docs/requirements.md,src/Linkbase/Core/Upload/IFileDestination.cs::IFileDestination
-docs/requirements.md,src/Linkbase/Data/Entities.cs::AppUser
 docs/requirements.md,tests/Linkbase.Tests/ApiTests.cs::ApiKeyRepositoryTests
 docs/requirements.md,tests/Linkbase.Tests/ApiTests.cs::ApiKeyTokenTests
 docs/requirements.md,tests/Linkbase.Tests/ApiTests.cs::ApiTests
+docs/requirements.md,tests/Linkbase.Tests/BrowserTests.cs::BrowserTests
 docs/requirements.md,tests/Linkbase.Tests/ChangeEventTests.cs::ChangeEventTests
 docs/requirements.md,tests/Linkbase.Tests/ChangeRecorderCoverageTests.cs::ChangeRecorderCoverageTests
 docs/requirements.md,tests/Linkbase.Tests/ClimbingHookTests.cs::ClimbingHookTests
@@ -168,6 +166,4 @@ docs/requirements.md,tests/Linkbase.Tests/SecurityLabelsTests.cs::SecurityLabels
 docs/requirements.md,tests/Linkbase.Tests/SecurityRuleTests.cs::SecurityRuleTests
 docs/requirements.md,tests/Linkbase.Tests/TripBuilderTests.cs::TripBuilderTests
 docs/schema.md,src/Linkbase/Core/Upload/IFileDestination.cs::IFileDestination
-docs/schema.md,src/Linkbase/Data/Migrations/20261115053007_InitialCreate.cs::InitialCreate
-docs/schema.md,src/Linkbase/Data/Migrations/20261202130315_AttachedFilesInDatabase.cs::AttachedFilesInDatabase
 docs/schema.md,src/Linkbase/Domains/Climbing/Data/ClimbingInsightsSql.cs::ClimbingInsightsSql

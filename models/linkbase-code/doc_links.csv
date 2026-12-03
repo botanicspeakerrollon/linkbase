@@ -1,6 +1,5 @@
 doc,target
 README.md,CLAUDE.md
-README.md,docs/history/deployment-plan.md
 README.md,docs/models.md
 README.md,docs/operations.md
 README.md,docs/postgres.md
@@ -18,8 +17,7 @@ docs/architecture.md,docs/history/change-hooks-plan.md
 docs/architecture.md,docs/history/security-design.md
 docs/architecture.md,docs/models.md
 docs/architecture.md,docs/operations.md
-docs/changed-files-vs-remote.md,docs/operations.md
-docs/changed-files-vs-remote.md,docs/requirements.md
+docs/architecture.md,docs/schema.md
 docs/history/api-plan.md,docs/history/change-hooks-plan.md
 docs/history/api-plan.md,docs/requirements.md
 docs/history/audit-history-plan.md,docs/history/change-hooks-plan.md
@@ -56,7 +54,6 @@ docs/history/watch-notifications-plan.md,docs/history/change-hooks-plan.md
 docs/history/watch-notifications-plan.md,docs/requirements.md
 docs/models.md,docs/architecture.md
 docs/models.md,docs/history/audit-history-plan.md
-docs/models.md,docs/history/change-hooks-plan.md
 docs/models.md,docs/history/climbing-to-generic-plan.md
 docs/models.md,docs/history/relationship-attributes.md
 docs/models.md,docs/history/security-design.md
@@ -69,10 +66,11 @@ docs/operations.md,docs/reference.md
 docs/postgres.md,docs/models.md
 docs/postgres.md,docs/operations.md
 docs/postgres.md,docs/performance.md
-docs/reference.md,docs/README.md
+docs/postgres.md,docs/schema.md
 docs/reference.md,docs/history/api-plan.md
 docs/reference.md,docs/history/audit-history-plan.md
 docs/reference.md,docs/history/security-design.md
+docs/reference.md,docs/history/watch-notifications-plan.md
 docs/reference.md,docs/models.md
 docs/reference.md,docs/operations.md
 docs/reference.md,docs/schema.md

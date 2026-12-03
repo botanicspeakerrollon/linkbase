@@ -3,7 +3,7 @@ path,name,language,layer,lines,folder
 .github/workflows/ci.yml,ci.yml,yaml,app,97,.github/workflows
 .gitlab-ci.yml,.gitlab-ci.yml,yaml,tooling,100,.
 deploy/README.md,README.md,markdown,tooling,48,deploy
-deploy/azure/README.md,README.md,markdown,tooling,95,deploy/azure
+deploy/azure/README.md,README.md,markdown,tooling,94,deploy/azure
 deploy/azure/deploy.ps1,deploy.ps1,powershell,tooling,211,deploy/azure
 deploy/azure/teardown.ps1,teardown.ps1,powershell,tooling,59,deploy/azure
 docker-compose.demo.yml,docker-compose.demo.yml,yaml,tooling,47,.
@@ -22,7 +22,7 @@ src/Linkbase/Components/Guide/GuideSection.razor,GuideSection.razor,razor,ui,16,
 src/Linkbase/Components/Guide/ShortcutTable.razor,ShortcutTable.razor,razor,ui,20,src/Linkbase/Components/Guide
 src/Linkbase/Components/Layout/AppTheme.cs,AppTheme.cs,csharp,ui,61,src/Linkbase/Components/Layout
 src/Linkbase/Components/Layout/DemoSignIn.cs,DemoSignIn.cs,csharp,ui,136,src/Linkbase/Components/Layout
-src/Linkbase/Components/Layout/HotkeysDialog.razor,HotkeysDialog.razor,razor,ui,92,src/Linkbase/Components/Layout
+src/Linkbase/Components/Layout/HotkeysDialog.razor,HotkeysDialog.razor,razor,ui,93,src/Linkbase/Components/Layout
 src/Linkbase/Components/Layout/MainLayout.razor,MainLayout.razor,razor,ui,187,src/Linkbase/Components/Layout
 src/Linkbase/Components/Layout/MainLayout.razor.css,MainLayout.razor.css,css,ui,19,src/Linkbase/Components/Layout
 src/Linkbase/Components/Layout/PageHotkeys.razor,PageHotkeys.razor,razor,ui,43,src/Linkbase/Components/Layout
@@ -35,7 +35,7 @@ src/Linkbase/Components/Pages/DocPage.razor,DocPage.razor,razor,ui,31,src/Linkba
 src/Linkbase/Components/Pages/Error.razor,Error.razor,razor,ui,29,src/Linkbase/Components/Pages
 src/Linkbase/Components/Pages/Home.razor,Home.razor,razor,ui,220,src/Linkbase/Components/Pages
 src/Linkbase/Components/Pages/NotFound.razor,NotFound.razor,razor,ui,4,src/Linkbase/Components/Pages
-src/Linkbase/Components/Pages/UserGuide.razor,UserGuide.razor,razor,ui,298,src/Linkbase/Components/Pages
+src/Linkbase/Components/Pages/UserGuide.razor,UserGuide.razor,razor,ui,309,src/Linkbase/Components/Pages
 src/Linkbase/Components/Routes.razor,Routes.razor,razor,ui,11,src/Linkbase/Components
 src/Linkbase/Components/_Imports.razor,_Imports.razor,razor,ui,17,src/Linkbase/Components
 src/Linkbase/Core/Api/ApiEndpoints.cs,ApiEndpoints.cs,csharp,core,84,src/Linkbase/Core/Api
