@@ -1,7 +1,7 @@
 # Database schema
 
-The tables, views and indexes in every model's database, as created by the `InitialCreate` baseline migration
-(`src/Linkbase/Data/Migrations`). Names are snake_case. Enums are stored as snake_case text. No foreign key cascades:
+The tables, views and indexes in every model's database, as left by all the migrations in
+`src/Linkbase/Data/Migrations` ([listed below](#migration-history)). Names are snake_case. Enums are stored as snake_case text. No foreign key cascades:
 deleting something that is still referenced fails. All ids are `bigint` identity columns except `node.id`, which is text.
 
 Extension: `pg_trgm` (for the trigram search indexes).
@@ -9,7 +9,9 @@ Extension: `pg_trgm` (for the trigram search indexes).
 ## Tables
 
 ### `app_user`
-The single user every row belongs to until sign-in exists. The migration inserts one row, `Me`.
+The one owner of the stored data. The migration inserts one row, `Me`, and `node`, `import_batch` and `justification`
+point at it. It is not a list of people: someone signed in is known by a text id from their identity provider, which
+`saved_view`, `watch`, `api_key`, `justification.actor` and `import_batch.created_by` hold.
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -58,9 +60,11 @@ A property a node type has. Values live in `node.props`.
 | `description` | text | nullable; shown to people beside the field |
 | `group_name` | text | nullable; fields with the same group are shown together under it |
 | `multiple` | boolean | default false; the field holds several values of its type, as a JSON array |
+| `label_level` | smallint | default 0; the field's own label, which can only restrict |
+| `label_any` | text[] | default `{*}` |
+| `label_all` | text[] | default empty |
 
 Unique: (`node_type_name`, `key`).
-
 
 ### `link_definition`
 A relationship the model allows: source type, relationship, target type.
@@ -73,10 +77,25 @@ A relationship the model allows: source type, relationship, target type.
 | `target_type` | text | FK to `node_type.name` |
 | `required` | boolean | default false |
 | `max_links` | integer | nullable; the most links of this kind one source record may have |
-| `links` | bigint
- | default 0; count of `node_link` rows for this relationship, kept by the code that adds or removes links |
+| `links` | bigint | default 0; count of `node_link` rows for this relationship, kept by the code that adds or removes links |
 
 Unique: (`source_type`, `rel_type`, `target_type`).
+
+### `link_attribute`
+A value the links of one relationship carry. Values live in `node_link.props`.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | bigint | PK, identity |
+| `link_definition_id` | bigint | FK to `link_definition.id` |
+| `key` | text | |
+| `type` | text | field type, an enum |
+| `options` | text[] | nullable; the allowed values for a choice |
+| `required` | boolean | default false |
+| `multiple` | boolean | default false |
+| `description` | text | nullable |
+
+Unique: (`link_definition_id`, `key`).
 
 ### `node`
 Every record in the model.
@@ -112,6 +131,17 @@ A directed relationship between two nodes.
 | `label_any` | text[] | default `{*}`; the any-of set, `*` meaning unrestricted |
 | `label_all` | text[] | default empty; the all-of set |
 
+### `node_property_label`
+A label on one record's one property, on top of the record's and the field's. A value shows only if all three pass.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `node_id` | text | PK with `key`. No foreign key, so code that deletes a node removes these too |
+| `key` | text | the property |
+| `label_level` | smallint | default 0 |
+| `label_any` | text[] | default `{*}` |
+| `label_all` | text[] | default empty |
+
 ### `external_ref`
 Where a node came from in another system. It points at a node by `node_id` but has no foreign key, so code that
 deletes a node must delete its refs in the same transaction.
@@ -141,6 +171,7 @@ One import run. Undo removes the rows that carry its id.
 | `source_url` | text | nullable |
 | `status` | text | an enum |
 | `raw_payload` | jsonb | nullable; never the page's own text |
+| `created_by` | text | nullable; who ran the import, when someone was identified |
 | `created_at` | timestamptz | default `now()` |
 | `updated_at` | timestamptz | default `now()` |
 
@@ -170,7 +201,7 @@ exactly where they were instead of laying them out fresh.
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | bigint | PK, identity |
-| `user_id` | bigint | FK to `app_user.id` |
+| `user_id` | text | whose view it is: the signed-in id, or `''` for the shared list when nobody signs in. No foreign key |
 | `name` | text | |
 | `kind` | text | `explore` or `list` |
 | `scope` | text | nullable; the type a list view is of |
@@ -189,6 +220,17 @@ ASP.NET Core data protection keys.
 | `id` | integer | PK, identity |
 | `friendly_name` | text | nullable |
 | `xml` | text | nullable |
+
+### `user_model`
+A model made in the app with New model, rather than listed in configuration. The table is in every model's database, but
+only the default model's is read.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `key` | text | PK |
+| `name` | text | |
+| `database` | text | the database the app created for it |
+| `created_at` | timestamptz | |
 
 ### `model_setting`
 The model's history settings, from its model file. At most one row (`id = 1`); none means both are on.
@@ -214,6 +256,7 @@ The why of a change set. `note` is a brief paraphrase, never text copied from a 
 | `source_comment` | text | nullable. A brief paraphrased remark about the source |
 | `import_batch_id` | bigint | nullable, FK to `import_batch.id` |
 | `user_id` | bigint | FK to `app_user.id` |
+| `actor` | text | nullable. Who was signed in and made the change |
 | `created_at` | timestamptz | default `now()` |
 
 ### `change_set`
@@ -244,7 +287,7 @@ and the history of what was there stays.
 | `related_id` | text | nullable. A link's target |
 | `old_value`, `new_value` | text | nullable |
 
-Indexes: (`entity_kind`, `entity_id`, `id`), (`related_id`, `id`), `change_set_id`. Created by `AddAuditHistory`.
+Indexes: (`entity_kind`, `entity_id`, `id`), (`related_id`, `id`), `change_set_id`.
 
 ### `change_event`
 The outbox of [change hooks](history/change-hooks-plan.md): one row per committed change, written in the change's own
@@ -348,8 +391,10 @@ SHA-256 of its secret is kept.
 ## Relationships
 
 ```
-app_user ──< node, import_batch, saved_view
-node_type ──< node, field_definition, link_definition (as source and as target)
+app_user ──< node, import_batch, justification
+node_type ──< node, field_definition, hierarchy_level, link_definition (as source and as target)
+link_definition ──< link_attribute
+upload_log ──< upload_content
 node ──< node_link (as source and as target)
 import_batch ──< node, node_link, external_ref, staged_item, justification
 justification ──< change_set ──< change
@@ -358,6 +403,9 @@ import_batch ──< change_event
 ```
 
 ## Indexes (besides primary keys)
+
+The main tables' indexes. The history, hook, watch, upload and API key tables' are given with each table above, or are
+plain indexes on their lookup columns; `LinkbaseDbContextModelSnapshot.cs` lists them all.
 
 | Table | Index | Columns | Notes |
 | --- | --- | --- | --- |
@@ -376,6 +424,9 @@ import_batch ──< change_event
 | `field_definition` | `ix_field_definition_node_type_name_key` | `node_type_name`, `key` | unique |
 | `link_definition` | `ix_link_definition_source_type_rel_type_target_type` | `source_type`, `rel_type`, `target_type` | unique |
 | `link_definition` | `ix_link_definition_target_type` | `target_type` | |
+| `link_attribute` | `ix_link_attribute_link_definition_id_key` | `link_definition_id`, `key` | unique |
+| `hierarchy_level` | `ix_hierarchy_level_node_type_name_kind` | `node_type_name`, `kind` | unique |
+| `saved_view` | `ix_saved_view_user_id_name` | `user_id`, `name` | unique |
 | `import_batch` | `ix_import_batch_user_id` | `user_id` | |
 | `staged_item` | `ix_staged_item_import_batch_id_kind_id` | `import_batch_id`, `kind`, `id` | |
 
@@ -399,5 +450,16 @@ Climbing's Insights shapes (`climbing_ascent_facts`, `climbing_trip` and the oth
 
 ## Migration history
 
-`__EFMigrationsHistory` has `20261115053007_InitialCreate`, the one baseline, then `20261115234803_AddChangeEvent`
-(the `change_event` table), `20261116000422_AddApiKey` (the `api_key` table), `20261116005233_AddHookPosition` (the `hook_position` table), `20261202082619_AddWatches` (the `watch` and `watch_notification` tables), `20261202090944_AddUploadLog` (the `upload_log` table), `AttachedFilesInDatabase` (the `upload_content` table, a nullable `destination`, and no `record_id`) and any later migrations in `src/Linkbase/Data/Migrations`.
+`__EFMigrationsHistory` lists these, in order:
+
+| Migration | What it did |
+| --- | --- |
+| `20261115053007_InitialCreate` | the one baseline: every table not named below |
+| `20261115234803_AddChangeEvent` | `change_event` |
+| `20261116000422_AddApiKey` | `api_key` |
+| `20261116005233_AddHookPosition` | `hook_position` |
+| `20261202082619_AddWatches` | `watch`, `watch_notification` |
+| `20261202090944_AddUploadLog` | `upload_log` |
+| `20261202091943_SavedViewsPerUser` | `saved_view.user_id` became text, one list per person |
+| `20261202092408_AuditActor` | `justification.actor`, `import_batch.created_by` |
+| `20261202130315_AttachedFilesInDatabase` | `upload_content`; `upload_log.destination` nullable, `record_id` dropped |
