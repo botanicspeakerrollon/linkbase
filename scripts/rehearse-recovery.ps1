@@ -13,7 +13,7 @@ if (-not $Backup) { $Backup = & (Join-Path $PSScriptRoot 'backup-db.ps1') }
 
 # The climbing records are node types in the generic store. The other tables are counted as they are.
 $climbing = 'Area', 'Crag', 'Route', 'Ascent', 'Partner', 'Trip', 'external_ref'
-$other = 'graph_scene', 'import_batch'
+$other = 'saved_view', 'import_batch'
 
 function Get-Counts([string]$Container, [string]$Database = '$POSTGRES_DB') {
     $sql = (($climbing + $other) | ForEach-Object {

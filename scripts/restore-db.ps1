@@ -29,4 +29,4 @@ if (-not $Container) {
 Invoke-Native docker @('cp', '-q', $dump, "${db}:/tmp/linkbase.dump")
 Invoke-Native docker @('exec', $db, 'sh', '-c', 'pg_restore -U $POSTGRES_USER -d $POSTGRES_DB --clean --if-exists --no-owner --single-transaction /tmp/linkbase.dump')
 Invoke-Native docker @('exec', $db, 'rm', '/tmp/linkbase.dump')
-Write-Host 'Restored. If the app is newer than the backup, run: dotnet ef database update --project src/Linkbase'
+Write-Host 'Restored. If the app is newer than the backup, run: dotnet run --project src/Linkbase -- model migrate'

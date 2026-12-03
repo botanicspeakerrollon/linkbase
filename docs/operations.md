@@ -6,11 +6,12 @@ How to back up, restore and rebuild the database. Everything runs from the repo 
 
 | Kept in | Holds | Backed up by |
 | --- | --- | --- |
-| Postgres (`linkbase_linkbase-data` Docker volume) | Everything the app shows, including ascents added or edited in the app, saved views and staged imports | `backup-db.ps1` |
+| Postgres (`linkbase_linkbase-data` Docker volume) | The default database: everything added or edited in the app, its history, saved views, watches, staged imports, files attached and kept in the database, API keys | `backup-db.ps1` |
 | One Postgres database for each model made with **New model** (`model_<name>`, listed in the `user_model` table of the default database) | The records of that model | Nothing yet. `backup-db.ps1` covers the default database only, so dump these by hand with `pg_dump` |
 | `data/samples/import.csv`, `ticks.csv`, `data/corrections.json` (git-ignored) | The source for a rebuild, and the only copy of the corrections | `backup-db.ps1` copies them |
 | `.env`, `appsettings.Development.local.json` and user secrets (git-ignored) | Database password, API keys | Nothing. `init-dev.ps1` makes a new database password, and the Anthropic key has to be added again |
-| Git | The code | A remote, once one is set up. There isn't one yet |
+| Git | The code | The `origin` remote, for what has been pushed to it |
+| `linkbase-samples` container | The example models' databases | Nothing. `model setup` and `model load` can make them again |
 
 Everything is on one PC until a backup is copied off it.
 
@@ -39,8 +40,11 @@ It asks you to type `RESTORE`, backs up the current database first, and restores
 changes nothing. If the app is newer than the backup, apply the newer migrations afterwards:
 
 ```powershell
-dotnet ef database update --project src/Linkbase
+dotnet run --project src/Linkbase -- model migrate
 ```
+
+`model migrate` migrates every configured model, the default database first, so in development the `linkbase-samples`
+container needs to be running for it to finish.
 
 To restore on a new PC: install the prerequisites, run `dotnet tool restore` and `./scripts/init-dev.ps1`, run
 `docker compose up -d --wait`, then restore. Copy the source files back to `data/samples/` and `data/corrections.json`.
@@ -48,25 +52,30 @@ To restore on a new PC: install the prerequisites, run `dotnet tool restore` and
 ## Rebuilding from the export files
 
 Use this if there's no backup, or to start again from the source files. Stop the app. **The first command deletes the
-database.** Take a backup first if there's anything in it you want.
+database server's volume, including every database made with New model.** Take a backup first if there's anything in it
+you want.
 
 ```powershell
 docker compose down -v
 docker compose up -d --wait
-dotnet ef database update --project src/Linkbase
-dotnet run --project src/Linkbase -- climbing import default all
+dotnet run --project src/Linkbase -- model migrate
+dotnet run --project src/Linkbase -- climbing import climbing all --fresh --same-database
 ```
 
-The import also needs `data/corrections.json`, and stops if it's missing. `docker compose down` without `-v` only stops
-Postgres and keeps the data.
+`climbing` is the model's key in `appsettings.Development.json`. `--fresh` loads the model file, which defines the types
+the import writes into and empties the store; `--same-database` confirms that you mean to empty the climbing model's own
+database. The import also needs `data/corrections.json`, and stops if it's missing. `docker compose down` without `-v`
+only stops Postgres and keeps the data.
 
 A rebuild brings back everything in the export files, and nothing else:
 
 | Comes back | Lost |
 | --- | --- |
 | Ascents, routes, crags, areas, partners and refs from the two CSVs | Anything added or edited in the app, including committed text imports |
-| Trips, rebuilt from the ascents and `data/corrections.json` | Saved views |
+| Trips, rebuilt from the ascents and `data/corrections.json` | Saved views and watches |
 | | Staged, failed and undone text imports |
+| | History, attached files, API keys and changes made in the model editor |
+| | Models made with New model |
 
 Row ids can change, so a saved view from before a rebuild won't line up with the new rows. Prefer a restore when you have
 a backup.
@@ -80,14 +89,17 @@ a backup.
 This takes a fresh backup, or uses one you name with `-Backup`, then works in a throwaway container that it always removes.
 It only reads from the real database.
 
-1. It restores the backup. Every table's row count and every ascent must match the real database.
-2. It rebuilds from the export files. The climbing tables and every ascent must match, and it lists what a rebuild loses.
+1. It restores the backup. The counts of climbing records, external refs, saved views and import batches, and every
+   ascent, must match the real database.
+2. It rebuilds from the export files. The climbing records and every ascent must match, and it lists the counts of saved
+   views and import batches, which a rebuild loses.
 
 It exits non-zero if anything differs. Once ascents have been added or edited in the app, step 2 will report differences,
 which is correct: they show what a rebuild would lose, and that only a backup keeps them.
 
-Last run on 4 November 2026, against a logbook of a few thousand ascents: the restore took about 1 second and the rebuild about 35 seconds, and
-both matched exactly.
+Last run on 4 November 2026, against a logbook of a few thousand ascents: the restore took about 1 second and the rebuild
+about 35 seconds, and both matched exactly. The schema has changed since, and the script was corrected on 4 December 2026
+(it counted a removed table); it hasn't been run since that change.
 
 The restore into the real database hasn't been run for real, on purpose. The rehearsal runs the same script against the
 throwaway container, which skips the prompt and the safety backup.
@@ -131,7 +143,11 @@ A `:` in a setting's name becomes `__` in a variable, so `ConnectionStrings:Link
 | `Docs__Path` | The folder holding those documents | `docs` beside the app (the image has the requirements there), else the repo's `docs` |
 | `Api__Enabled` | `false` turns the [HTTP API](#http-api) off: no routes and no key checking | `true` |
 | `Api__Scheme` | The authentication scheme the API requires. Register another (such as JwtBearer for OpenID Connect) in the deployment and name it here to replace API keys | `ApiKey` |
-| `Security__Identity` | Where the current user comes from: `configured` (the user in `Security__User`), `principal` (whoever ASP.NET Core authentication has signed in; the deployment adds the scheme) or `demo` (a click-to-sign-in page with no password, for made-up data only: see below) | `configured` |
+| `Security__Identity` | Where the current user comes from: `configured` (the user in `Security__User`), `oidc` (sign-in through an OpenID Connect provider: see [Sign-in](#sign-in-openid-connect)), `principal` (whoever ASP.NET Core authentication has signed in; the deployment adds the scheme) or `demo` (a click-to-sign-in page with no password, for made-up data only: see below) | `configured` |
+| `Auth__Oidc__*`, `Auth__ClaimPaths`, `Auth__Admin__*`, `Auth__Jwt__*` | The sign-in settings, listed under [Sign-in](#sign-in-openid-connect) | None |
+| `Time__Zone` | The app's one time zone, an IANA name such as `Europe/Zurich`. An unknown name stops start-up | `UTC` |
+| `Hooks__<name>__Kind`, `__Models__0`, `__BatchSize` | [Change hooks](#change-hooks) | None |
+| `Watch__Enabled` | `false` turns off the built-in hook that writes watch notifications | `true` |
 | `Security__User` | With `configured` identity, who the app treats as signed in. Must be a user in the model file's `security.users`, or hold grants from a directory | None, so a model with row security on shows nothing |
 | `Security__UserClaim` | With `principal` identity, the claim holding the user's id, such as `preferred_username` or `employee_id` | The first of `preferred_username`, name, `name`, name identifier and `sub` |
 
@@ -151,9 +167,9 @@ access to them; encrypting them with a certificate given to every pod is possibl
 open `/signin`, pick a person, and compare what each sees. It has **no password**, so anyone who reaches the host can be
 anyone. When hosting it, put the host behind its own sign-in (Entra "require authentication") or an IP allowlist, and load
 only made-up data. [deploy/azure](../deploy/azure/README.md) does this on Azure with an IP allowlist. The consultancy model sets `Models__consultancy__RowSecurity=true`
-(`"RowSecurity": true` in its entry under `Models`), so `model setup` turns row security on after loading it. Real sign-in
-needs `principal` and an authentication package, which this repo doesn't ship. With `principal`, the app runs
-authentication middleware if the deployment has registered a scheme. In the default `configured` mode nobody signs in, and
+(`"RowSecurity": true` in its entry under `Models`), so `model setup` turns row security on after loading it. For real
+people use `oidc` ([Sign-in](#sign-in-openid-connect)), or `principal` with a scheme the deployment registers itself, in
+which case the app runs authentication middleware for it. In the default `configured` mode nobody signs in, and
 outside Development the app logs a warning saying so: keep it behind something that decides who may open it.
 
 Responses carry `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and a
@@ -207,7 +223,7 @@ Google Workspace, or anything that publishes `/.well-known/openid-configuration`
 | `Auth:Oidc:SessionMinutes` | How long a sign-in lasts (480). A fixed length, not extended by use |
 | `Auth:Oidc:RequireHttpsMetadata` | `false` only for a provider on plain http in development |
 | `Auth:ClaimPaths` | Nested claims to read by path, such as `realm_access.roles`; each becomes a claim named by the path |
-| `Auth:Admin:Claim`, `Auth:Admin:Values` | Who may label records and import: people holding one of the values in that claim. Unset, everyone may |
+| `Auth:Admin:Claim`, `Auth:Admin:Values` | Who may label records and import: people holding one of the values in that claim. Unset, everyone may. It doesn't limit editing records or the model |
 | `Auth:Jwt:Audience` (`Auth:Jwt:Authority`) | Also accept the provider's bearer tokens on `/api`, beside API keys. Authority defaults to `Auth:Oidc:Authority` |
 
 Register the redirect address `https://<your host>/signin-oidc` (and `https://<your host>/signout-callback-oidc` where the
@@ -334,12 +350,13 @@ The sample container was renamed in place to `linkbase-samples`, with its role r
 
 ## Migration history
 
-Migrations were squashed into one `InitialCreate` on 2026-11-10, 2026-11-13 and 2026-11-15. A database made before the latest
-squash has the old migration names in `"__EFMigrationsHistory"`, so `dotnet ef database update` or `model migrate` fails with
+Migrations were squashed into one `InitialCreate` on 2026-11-10, 2026-11-13 and 2026-11-15, and later changes are separate
+migrations on top of it. A database made before the latest squash has the old migration names in
+`"__EFMigrationsHistory"`, so `model migrate` fails with
 "already exists", such as `function "graph_search_text" already exists`. The 2026-11-15 squash changed no schema (only column
 order within three tables differs from a database built by the old migrations), so a database that had every earlier migration
-applied, up to `UserModels`, only needs its history pointed at the baseline, with the id of the single file in
-`src/Linkbase/Data/Migrations/`:
+applied, up to `UserModels`, only needs its history pointed at the baseline. **Don't run this on a database whose history
+already lists `20261115053007_InitialCreate`**: it would forget the later migrations, and they would fail when run again.
 
 ```sql
 BEGIN;
@@ -348,6 +365,7 @@ INSERT INTO "__EFMigrationsHistory" VALUES ('20261115053007_InitialCreate', '10.
 COMMIT;
 ```
 
-Run it once in every model's database (back up the real one first). The same applies to a backup taken after `UserModels` was
-applied: restore it, then run the SQL above. A database older than that is behind the schema and can't be moved this way:
+Run it once in every such database (back up the real one first), then run `model migrate` to apply the later migrations.
+The same applies to a backup taken after `UserModels` was applied but before the squash: restore it, run the SQL above,
+then migrate. A database older than that is behind the schema and can't be moved this way:
 restore it, run `dotnet ef database update` with the previous commit's migrations first, then reset the history.
