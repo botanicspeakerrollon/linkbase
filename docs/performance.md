@@ -41,6 +41,10 @@ This runs the repository's real queries three times each. Without the variable, 
 
 ## Results
 
+The figures on this page were measured on an earlier schema, before the migrations were squashed on 15 November 2026, and
+have not been re-measured. In particular, opening the page used to sample the data to learn its schema. Types a model defines
+are now read from the definition tables, and only types with no definition are sampled.
+
 On 4 November 2026, on this PC with Postgres's default settings, one user at a time, on the `all` tier: 3.6M nodes and 45.6M
 links. Medians of three runs. "Before" is before the search column below.
 
@@ -62,8 +66,8 @@ links. Medians of three runs. "Before" is before the search column below.
 On the smaller `rail` tier, before the search column, free text took 1.7 s. Before sampling the schema query, opening the page
 took 20.6 s.
 
-Reading 5,000 rows of each type for the schema means that on a bigger type, a property or link that only appears on later
-rows isn't offered.
+A type with no definition has its schema read from 5,000 of its rows, so on a bigger type, a property or link that only
+appears on later rows isn't offered.
 
 ## JIT is off
 
@@ -101,11 +105,8 @@ for one query with `SET LOCAL jit = on` inside a transaction if that changes.
 `graph_nodes` has a `search_text` column holding a node's name and property values. Free text and suggestions search that,
 and near misses on names use pg_trgm's `%` operator, because unlike `similarity()` it can use an index.
 
-- **Small tables, like climbing:** the view computes it live, so it's never stale, and it's quick enough without an index.
-- **Large tables, like the sample:** it's a stored generated column with a trigram index, and the name has its own. On the
-  `all` tier they took under 40 seconds to add.
-
-The generic store should do what the sample does.
+It comes from `node.search_text`, a stored generated column with a trigram index, and the name has its own. This is the same
+for every model.
 
 ### Things to watch
 
@@ -181,7 +182,7 @@ ran 15 seconds after a warm-up, with JIT off.
   5,000 rows of each type), the first 100 of a type, keystroke suggestions and free text. Expanding, drawing, the right-click
   menu and name-contains stayed under 100 ms at the 95th percentile.
 - **Opening the page is the one to fix first for many users.** It costs about 1 s alone and 2 s at 25 users, and every new
-  visitor pays it. The generic store reads the schema from the definition tables, which removes the sampling (see above).
+  visitor pays it. Defined types are no longer sampled (see Results above).
 - **The sample container fails under parallel queries.** At 25 users 4 of 605 requests failed with `could not resize shared
   memory segment ... No space left on device`: parallel query workers share the container's 64 MB `/dev/shm`. Recreate it with
   `--shm-size=1g`, or set `max_parallel_workers_per_gather = 0`, before reading much into a run at that level. A real server
@@ -233,7 +234,7 @@ the five, and opening the page is the worst per visit.
   capacity lowers throughput, because every query is a parallel plan fighting for the same cores. With the default pool of 100
   the same test reached 11.7 per second at 100 users, so a smaller pool helps a little (less contention) but only moves the
   collapse. The fix is to do less work per visit, not to queue it differently.
-- **Nothing is cached.** Every visitor's page open reruns the schema sampling, every keystroke reruns suggestions and every
+- **Nothing is cached.** Every visitor's page open reruns the schema queries, every keystroke reruns suggestions and every
   circuit asks for the same counts. For a model that changes only on import, the schema, the node counts and the per-type
   counts could be cached per model and invalidated by a write, which would take opening the page (the costliest step) from
   about 1 s of database CPU per visit to none. This is the single largest gain available and it is code, not hardware.
@@ -268,12 +269,10 @@ The table above times the queries only, so a slow load that is mostly "draw and 
 - **Fine at this size:** expanding, drawing and searching. Expanding and drawing follow indexes, so they barely changed with
   16 times more links than the `rail` tier. The canvas is never the limit, because it only ever draws what's asked for, 100 at
   a time.
-- **For the generic store:** read the schema from the definition tables, which removes the sampling, and keep `extra_node`'s plain
-  shape. Climbing's Insights queries (the `WITH` clause in `ClimbingInsightsSql`) are written for a logbook's size and have not been measured on a model this big.
+- **Not re-measured:** the generic store as it is now (see Results). Climbing's Insights queries (the `WITH` clause in `ClimbingInsightsSql`) are written for a logbook's size and have not been measured on a model this big.
 - **Not tested:** a real server with real circuits, and writes, including how much the indexes slow them. Several users at once is
   measured below, for reads only. The busiest stop
-  measured is the busiest one named Zürich HB, so a stop with more links may exist. The link columns are indexed here by the
-  loader, which a real climbing logbook's are not.
+  measured is the busiest one named Zürich HB, so a stop with more links may exist.
 
 ## The everyday-use queries
 
