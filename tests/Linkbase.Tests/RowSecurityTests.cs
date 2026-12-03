@@ -53,6 +53,46 @@ public sealed class RowSecurityTests(PostgresFixture fixture) : IClassFixture<Po
         return setup;
     }
 
+    // Two models set up at once share the server's roles. The second is made to overlap the first, which hasn't committed.
+    [Fact]
+    public async Task Setting_up_the_role_in_two_databases_at_once_works()
+    {
+        var role = $"role_{Guid.NewGuid():N}";
+        await using var first = new NpgsqlConnection(await fixture.CreateModelDatabaseAsync("SELECT 1"));
+        await using var second = new NpgsqlConnection(await fixture.CreateModelDatabaseAsync("SELECT 1"));
+        await first.OpenAsync();
+        await second.OpenAsync();
+
+        async Task RunAsync(NpgsqlConnection connection, string sql)
+        {
+            await using var command = new NpgsqlCommand(sql, connection);
+            await command.ExecuteNonQueryAsync();
+        }
+
+        async Task OverlapAsync()
+        {
+            await using var transaction = await first.BeginTransactionAsync();
+            await RunAsync(first, RowSecurity.RoleScript(role));
+            var other = RunAsync(second, RowSecurity.RoleScript(role));
+            await Task.Delay(500);
+            await transaction.CommitAsync();
+            await other;
+        }
+
+        try
+        {
+            await OverlapAsync();
+
+            // And when the role is there already but neither has been given it.
+            await RunAsync(first, $"revoke {role} from current_user");
+            await OverlapAsync();
+        }
+        finally
+        {
+            await RunAsync(first, $"drop role if exists {role}");
+        }
+    }
+
     private static async Task<string[]> ProjectsAsync(IDbContextFactory<LinkbaseDbContext> factory)
     {
         await using var db = factory.CreateDbContext();

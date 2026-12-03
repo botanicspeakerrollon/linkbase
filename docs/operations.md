@@ -116,8 +116,6 @@ A `:` in a setting's name becomes `__` in a variable, so `ConnectionStrings:Link
 | `Upload__SendLabel` | `false` hides the label choice and sends no label | `true` |
 | `Upload__KeepLog` | `false` stops recording who attached what, where and with which label in `upload_log` for a file that only goes to a destination (a file kept in the database always has its line) | `true` |
 | `Upload__Store__Database` | `true` keeps attached files in the database (`upload_content`), served from there. With a destination too, a person may choose both or only the database; with neither a destination nor this, files can't be attached | `false` |
-| `Upload__Record__Type` | The type of record a sender may opt to make from a file (a new record, labelled with the file's label). Unset means a file never becomes a record | None |
-| `Upload__Record__DetailField` | A text field of that type that gets the file name and size | None |
 | `Upload__MaxMegabytes` | Largest file that can be sent, 1 to 200 | `10` |
 | `Models__<key>__Home__Hide__0` | A home-page panel this model leaves out (`records`, `changes`, `imports`, `growth`) | None |
 | `ASPNETCORE_ENVIRONMENT` | `Development` for plain-text logs and detailed errors | `Production` |

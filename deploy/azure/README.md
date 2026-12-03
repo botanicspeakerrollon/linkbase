@@ -61,7 +61,8 @@ Also set a monthly spend limit for the key in the Anthropic Console, since anyon
 ## Who can reach it
 
 The demo's sign-in page has no password: anyone who reaches the address can be anyone, and can use Read text, which spends
-your key. So the script, by default, only lets **your current public address** in (an ingress IP restriction on the Container
+your key. They can also attach files to records, which are kept in the demo's database (up to 100 MB a file; set
+`Upload__Store__Database` to `false` to switch that off). So the script, by default, only lets **your current public address** in (an ingress IP restriction on the Container
 App). Pass `-AllowedCidr 203.0.113.0/24,198.51.100.7/32` to let colleagues' addresses in too, and run the script again when your
 address changes. `-AllowAnyone` opens it to the internet and warns you.
 

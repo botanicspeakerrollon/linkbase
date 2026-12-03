@@ -81,6 +81,8 @@ dotnet run --project src/Linkbase --launch-profile http -- model load models/arc
 `models/linkbase-code/` maps Linkbase itself: folders, source files, C# types (and Razor components) and docs, with who is
 defined where, who implements what, which test class tests which type, which files use a type and what the docs mention.
 `generate.py` makes the CSV files from `git ls-files`, so run it from inside the repo and reload to bring the model up to date.
+Folders, source files and types each have `lines`, their lines of code: blank and comment-only lines are left out (a doc's
+`lines` is its whole length). The script also prints the total by language.
 Links are found by name, not by compiling, so a type is only linked when its name is unique and at least four letters long.
 It is a map to explore, not proof of what depends on what. History is off for it, since it is rebuilt from git. Load it like
 any other model (see [Adding a model](#adding-a-model)), with `model load models/linkbase-code/model.json linkbase-code`.

@@ -71,15 +71,25 @@ public static class RowSecurity
         alter table node_property_label enable row level security;
         """;
 
+    // Makes the role and gives it to whoever is connected. A role belongs to the whole server, so setting up two databases at
+    // once can find it missing in both, and the one that creates it second fails unless that is ignored. The check stays,
+    // because a user who may not create roles must still be able to use one that is there.
+    public static string RoleScript(string role) => $$"""
+        do $role$ begin
+          if not exists (select from pg_roles where rolname = '{{role}}') then
+            begin
+              create role {{role}} nologin;
+            exception when duplicate_object or unique_violation then null;
+            end;
+          end if;
+        end $role$;
+        grant {{role}} to current_user;
+        """;
+
     private static readonly string EnableScript = $$"""
         create schema if not exists linkbase_sec;
 
-        do $role$ begin
-          if not exists (select from pg_roles where rolname = '{{AppRole}}') then
-            create role {{AppRole}} nologin;
-          end if;
-        end $role$;
-        grant {{AppRole}} to current_user;
+        {{RoleScript(AppRole)}}
 
         create or replace function linkbase_sec.viewer_level() returns int language sql stable parallel safe as
           $f$ select coalesce(nullif(current_setting('linkbase.level', true), '')::int, -1) $f$;

@@ -374,6 +374,7 @@ security on; a model that doesn't is unaffected (SEC-6).
 | DEM-3 | S | The demo's sign-in shall be passwordless and say so, shall guard everything except the page itself, health probes and static files, and shall never be used with real data. | Met |
 | DEM-4 | S | The demo shall be deployable to Azure from one script (Container Apps, Postgres, Key Vault), shall keep the model provider's key out of the repo, the image and the deployment history, and by default shall admit only the deployer's public address; its traces and logs shall go to Application Insights, and one example model's database shall be resettable so a changed model file can be reloaded (`-ResetModel`). | Met — not exercised by CI |
 | DEM-5 | C | A hosted demo shall show this specification, so a visitor can read what the app is required to do without a source checkout. | Met — `Docs:Pages` in `appsettings.Demo.json`; off elsewhere |
+| DEM-6 | C | The demo shall let a visitor attach files to records and download them again, with no extra setup. | Met — `Upload:Store:Database` in `appsettings.Demo.json` |
 
 ### 4.9 Delivery and deployment (DEP)
 
@@ -500,6 +501,8 @@ Maps each requirement group to where it is described for a reader and where its 
 | 2026-12-02 | HIS-9 added (Met): each change records who made it (`justification.actor`) and each import batch who ran it (`import_batch.created_by`), shown as "by …" in a record's History; blank when nobody was identified and for older rows (run `model migrate`). ASM-1 and SEC-8 reworded. |
 | 2026-12-02 | Saved views are per user: `saved_view.user_id` is now the signed-in user's id (text), so each person has their own list and pins, and views from before go to the shared list used when nobody is identified (run `model migrate`). FUN-12 and SEC-8 reworded; the out-of-scope bullet dropped. |
 | 2026-12-02 | Sign-in built for real: SEC-1 now Met, SEC-4 and SEC-8 reworded, SEC-14 to SEC-18 added (OpenID Connect sign-in from a URL and client id, an administrator claim, bearer tokens for the API, the `/account` page, and the revocation window). `/account` added to §5.1; §1.5 and the identity provider interface reworded. Per-user saved views were not built and stay under ASM-1. |
+| 2026-12-03 | INT-6 fix: `GET /uploads/{id}` failed for anyone signed in through `principal`, `oidc` or `demo` identity; it now serves the file to those who may see it. |
+| 2026-12-03 | DEM-6 added (Met): the demo keeps attached files in its database. |
 
 Update this table whenever a requirement's status or wording changes; don't silently edit history above this line without a
 note here.

@@ -1,18 +1,25 @@
 path,name,lines,state
-CLAUDE.md,Linkbase,90,current
-README.md,Linkbase,181,current
-docs/README.md,Docs,17,current
-docs/architecture.md,Where things live,68,current
-docs/audit-history-plan.md,Audit history plan,105,current
-docs/deployment-plan.md,Deployment plan,61,current
-docs/extensibility-plan.md,Product plan,101,current
-docs/history/climbing-switch.md,Switching the real logbook to the generic store,96,history
+CLAUDE.md,Linkbase,99,current
+README.md,Linkbase,223,current
+docs/README.md,Docs,20,current
+docs/architecture.md,Where things live,99,current
+docs/changed-files-vs-remote.md,Changes since the remote,235,current
+docs/history/api-plan.md,Read API plan,53,history
+docs/history/audit-history-plan.md,Audit history plan,123,history
+docs/history/change-hooks-plan.md,Change hooks plan,192,history
+docs/history/climbing-switch.md,Switching a real logbook to the generic store,96,history
 docs/history/climbing-to-generic-plan.md,Moving climbing into the generic store,192,history
+docs/history/deployment-plan.md,Deployment plan,61,history
+docs/history/extensibility-plan.md,What's next,66,history
 docs/history/import-mapping.md,Import mapping,165,history
-docs/history/relationship-attributes.md,Relationship attributes,37,history
-docs/models.md,Models,385,current
-docs/operations.md,Operations,196,current
-docs/performance.md,Performance and the large sample,129,current
-docs/postgres.md,Looking inside Postgres,276,current
-docs/schema.md,Database schema,292,current
-docs/security-roadmap.md,Security roadmap,41,current
+docs/history/relationship-attributes.md,Relationship attributes,48,history
+docs/history/security-design.md,Security design: labels and row-level security,446,history
+docs/history/security-roadmap.md,Security roadmap,44,history
+docs/history/watch-notifications-plan.md,Watching records plan,88,history
+docs/models.md,Models,686,current
+docs/operations.md,Operations,354,current
+docs/performance.md,Performance and the large sample,331,current
+docs/postgres.md,Looking inside Postgres,275,current
+docs/reference.md,Linkbase Reference,603,current
+docs/requirements.md,Linkbase — Requirements Specification,509,current
+docs/schema.md,Database schema,404,current

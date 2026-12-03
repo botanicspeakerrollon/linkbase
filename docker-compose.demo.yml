@@ -6,6 +6,7 @@
 # It's a project of its own (linkbase-demo), so it never touches the database `docker-compose.yml` runs. The database isn't
 # published outside Docker's network, which is why its password can be a fixed value. Don't reuse this file for real data.
 # Models and their seed files are in src/Linkbase/appsettings.Demo.json. Reading text with AI is off, as there's no key.
+# Files attached to records are kept in the demo's database (Upload:Store:Database), so `down -v` deletes them too.
 name: linkbase-demo
 
 x-app: &app

@@ -48,7 +48,7 @@
     {
         <MudPaper Class="pa-4 mt-2" Elevation="1" @onkeydown="OnKey" id="attach-panel">
             <MudText Typo="Typo.body2" Class="mb-2" Style="color: var(--mud-palette-text-secondary)">
-                @Where()
+                @Where()@(" ")
                 @if (_options.CanLabel)
                 {
                     <text>The label says who may see it. You can only choose values you hold yourself.</text>

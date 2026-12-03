@@ -8,7 +8,9 @@
     {
       "name": "Folder", "color": "#a16207", "icon": "Folder",
       "source": { "file": "folders.csv", "key": "path", "name": "name" },
-      "fields": []
+      "fields": [
+        { "key": "lines", "type": "number", "description": "Lines of code in the source files under this folder, however deep." }
+      ]
     },
     {
       "name": "SourceFile", "color": "#0f766e", "icon": "Description",
@@ -16,7 +18,7 @@
       "fields": [
         { "key": "language", "type": "choice", "options": [ "csharp", "razor", "javascript", "css", "markdown", "powershell", "python", "json", "project", "yaml" ], "required": true },
         { "key": "layer", "type": "choice", "options": [ "core", "domain", "data", "ui", "tests", "docs", "tooling", "app" ], "required": true, "description": "Which part of the architecture the file belongs to, from where it is." },
-        { "key": "lines", "type": "number" }
+        { "key": "lines", "type": "number", "description": "Lines of code: blank and comment-only lines are not counted." }
       ]
     },
     {
@@ -25,6 +27,7 @@
       "fields": [
         { "key": "kind", "type": "choice", "options": [ "class", "record", "interface", "struct", "enum", "component" ], "required": true, "description": "A component is a Razor page or control." },
         { "key": "namespace" },
+        { "key": "lines", "type": "number", "description": "Lines of code in the declaration, nested types included. For a component, in its Razor file." },
         { "key": "layer", "type": "choice", "options": [ "core", "domain", "data", "ui", "tests", "docs", "tooling", "app" ], "required": true }
       ]
     },

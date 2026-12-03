@@ -269,7 +269,7 @@ public sealed class ModelEditorPageTests(PostgresFixture fixture) : UiTestBase(f
 
         ClickFresh(cut, () => cut.Find("[aria-label='Delete Supplier']"));
         Press(Dialogs, "Delete");
-        cut.WaitForAssertion(() => DoesNotSee(cut, "Supplier"));
+        DoesNotSee(cut, "Supplier");
     }
 
     [Fact]
@@ -312,7 +312,7 @@ public sealed class ModelEditorPageTests(PostgresFixture fixture) : UiTestBase(f
 
         ClickFresh(cut, () => cut.Find("[aria-label^='Delete Person COACHES']"));
         Press(Dialogs, "Delete");
-        cut.WaitForAssertion(() => DoesNotSee(cut, "COACHES"));
+        DoesNotSee(cut, "COACHES");
     }
 
     [Fact]
@@ -330,7 +330,10 @@ public sealed class ModelEditorPageTests(PostgresFixture fixture) : UiTestBase(f
         ClickFresh(cut, () => cut.FindAll("button").First(b => b.TextContent.Trim() == "Remove"));
         Sees(Dialogs, "Records keep their level");
         Press(Dialogs, "Remove");
-        cut.WaitForAssertion(() => Assert.Null(editor.OutlineAsync().Result.Types.Single(t => t.Name == "Unit").Hierarchy));
+        // The page reloads once the change is saved. Wait for that, then read the database outside the renderer: blocking
+        // on a query inside WaitForAssertion deadlocks, because the query's continuation needs the thread that's blocked.
+        DoesNotSee(cut, "A tree by");
+        Assert.Null((await editor.OutlineAsync()).Types.Single(t => t.Name == "Unit").Hierarchy);
 
         await cut.InvokeAsync(() => cut.Instance.GetType().GetMethod("OnHotkeyAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(cut.Instance, ["r"]) as Task ?? Task.CompletedTask);
         Sees(cut, "Person WORKS_ON Project");
