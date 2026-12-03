@@ -1,14 +1,14 @@
 # Looking inside Postgres
 
-How to get into the databases, find your way around the tables, and query them by hand. Everything here was run against
-the real databases while writing it.
+How to get into the databases, find your way around the tables, and query them by hand. The climbing queries were run on
+4 December 2026 against the climbing demo, which has the same model as the real logbook.
 
 ## Which database is where
 
 | Container | Port | Databases | What's in it |
 | --- | --- | --- | --- |
 | `linkbase-db-1` | 127.0.0.1:5432 | `linkbase` | Your real climbing logbook. Backed up by `scripts/backup-db.ps1` |
-| `linkbase-samples` | 127.0.0.1:55433 | `consultancy`, `swiss_rail`, `climbing_demo` | The sample models. Not backed up: they're rebuilt from their model files |
+| `linkbase-samples` | 127.0.0.1:55433 | `consultancy`, `swiss_rail`, `climbing_demo`, `linkbase_code`, `archimate` | The sample models. Not backed up: they're rebuilt from their model files |
 
 Both only listen on this PC. Each model in the app's switcher is one of these databases (see [models](models.md)).
 
@@ -46,7 +46,7 @@ Any Postgres client works, such as DBeaver, pgAdmin or the PostgreSQL extension 
 - **Real database:** host `127.0.0.1`, port `5432`, database and user `linkbase`. The password is `POSTGRES_PASSWORD` in
   `.env` (see the secrets table in [operations](operations.md#secrets)). Let the tool store it rather than pasting it
   anywhere else, and tick "read-only connection" if the tool has one. `docker exec` doesn't need it.
-- **Samples:** host `127.0.0.1`, port `55433`, user `linkbase`, no password, database `consultancy` or `swiss_rail`.
+- **Samples:** host `127.0.0.1`, port `55433`, user `linkbase`, no password, and any of the databases listed above.
 
 ## Finding your way around in psql
 
@@ -74,8 +74,9 @@ Every database has the same tables, because there's one schema. A model only fil
 | --- | --- |
 | `node_type` | The model's types, such as `Stop` or `Person`, with a colour and icon |
 | `hierarchy_level` | The levels of a type whose records form a tree, such as `country`, `region` and `area`, and which each may be in |
-| `field_definition` | Each type's fields, and whether each is `text`, `number`, `date` or `boolean` |
+| `field_definition` | Each type's fields, and each one's type: `text`, `number`, `date`, `boolean`, `choice`, `list` or `image` |
 | `link_definition` | The relationships allowed, such as `Service CALLS_AT Stop`, with how many links there are in `links` |
+| `link_attribute` | The values a relationship's links carry |
 | `node` | The records. `id` is the type in lower case, a colon and the key, such as `stop:8503000`. Field values are JSON in `props` |
 | `node_link` | The links, from `source_id` to `target_id`, with `rel_type` and any values in `props` |
 | `external_ref` | Ids in other systems such as UKC, for a node (`node_id`, `node_type`). It has no foreign key, so what deletes the node deletes its refs |
@@ -87,10 +88,15 @@ Every database has the same tables, because there's one schema. A model only fil
 | `graph_nodes`, `graph_edges` | Views of the generic store as one graph. Explore reads these |
 | `saved_view` | Named states of Explore and record lists, some pinned to Home; an Explore view can also pin its canvas positions |
 | `import_batch` | Each import, so it can be undone. A CSV import's file name and counts are in `raw_payload` |
-| `app_user` | The one user for now |
+| `app_user` | The one owner of the stored data, not a list of the people who sign in |
+| `justification`, `change_set`, `change` | The history: why, what was saved together, and each thing that changed |
+| `watch`, `watch_notification` | Who watches which record, and what they've been told |
+| `upload_log`, `upload_content` | Attached files, and the bytes of those kept in the database |
+| `api_key` | Keys for the HTTP API, in the default database |
 | `__EFMigrationsHistory` | Which migrations have been applied. Its name needs double quotes |
 
-Names are all lower case with underscores, so `node_type`, never `NodeType`.
+[The schema](schema.md) has every table and column. Names are all lower case with underscores, so `node_type`, never
+`NodeType`.
 
 ## Queries to start from
 
@@ -110,14 +116,21 @@ SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY 1 DESC LIMIT 5;
 
 ### Your climbing
 
+Climbing is a model like any other, so ascents, routes, crags, partners and trips are all rows in `node`, joined through
+`node_link` (`OF`, `AT`, `IN`, `WITH`, `ON_TRIP`). To try these on made-up data, use `climbing_demo` in the samples
+container.
+
 The latest ascents:
 
 ```sql
-SELECT a.date, r.name AS route, r.grade, c.name AS crag, a.style
-FROM ascent a
-JOIN route r ON r.id = a.route_id
-JOIN crag c ON c.id = r.crag_id
-ORDER BY a.date DESC
+SELECT a.props->>'date' AS date, r.name AS route, r.props->>'grade' AS grade, c.name AS crag, a.props->>'style' AS style
+FROM node a
+JOIN node_link o ON o.source_id = a.id AND o.rel_type = 'OF'
+JOIN node r ON r.id = o.target_id
+JOIN node_link at ON at.source_id = r.id AND at.rel_type = 'AT'
+JOIN node c ON c.id = at.target_id
+WHERE a.type = 'Ascent'
+ORDER BY a.props->>'date' DESC
 LIMIT 10;
 ```
 
@@ -125,27 +138,30 @@ Who you climb with most:
 
 ```sql
 SELECT p.name, count(*) AS ascents
-FROM partner p
-JOIN ascent_partner ap ON ap.partner_id = p.id
-GROUP BY p.name
-ORDER BY ascents DESC
-LIMIT 10;
+FROM node p JOIN node_link w ON w.target_id = p.id AND w.rel_type = 'WITH'
+WHERE p.type = 'Partner'
+GROUP BY p.id ORDER BY ascents DESC LIMIT 10;
 ```
 
 Ascents per year, and your most visited crags:
 
 ```sql
-SELECT extract(year FROM date)::int AS year, count(*) FROM ascent GROUP BY 1 ORDER BY 1 DESC;
+SELECT left(props->>'date', 4) AS year, count(*) FROM node WHERE type = 'Ascent' GROUP BY 1 ORDER BY 1 DESC;
 
 SELECT c.name, count(*) AS ascents
-FROM crag c JOIN route r ON r.crag_id = c.id JOIN ascent a ON a.route_id = r.id
-GROUP BY c.name ORDER BY ascents DESC LIMIT 10;
+FROM node c
+JOIN node_link at ON at.target_id = c.id AND at.rel_type = 'AT'
+JOIN node_link o ON o.target_id = at.source_id AND o.rel_type = 'OF'
+WHERE c.type = 'Crag'
+GROUP BY c.id ORDER BY ascents DESC LIMIT 10;
 ```
 
 Trips abroad, newest first. Sort by `sort_date`, because `start_date` is empty when the dates aren't known:
 
 ```sql
-SELECT name, start_date, end_date FROM trip WHERE abroad ORDER BY sort_date DESC LIMIT 10;
+SELECT name, props->>'start_date' AS start_date, props->>'end_date' AS end_date
+FROM node WHERE type = 'Trip' AND props->>'abroad' = 'true'
+ORDER BY props->>'sort_date' DESC LIMIT 10;
 ```
 
 ### A model's records (the example consultancy)
@@ -262,7 +278,8 @@ Prefer the app, which keeps everything consistent. A hand edit skips these rules
   the graph model wrong.
 - `updated_at` isn't stamped by Postgres. Set it yourself, or the climbing import's undo may treat an edited row as unedited.
 - Foreign keys never cascade, so deleting something still referenced fails. That's on purpose.
-- `trip` is rebuilt from ascents, so hand edits there don't last.
+- Climbing's `Trip` records are rebuilt from ascents, so hand edits to them don't last.
+- Nothing is written to the history, and no watcher is told.
 
 If you must, do it in a transaction and look before committing:
 
