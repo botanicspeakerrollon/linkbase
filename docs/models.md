@@ -12,8 +12,9 @@ There are two kinds:
 
 ## Trying it
 
-Locally, five models are configured in `appsettings.Development.json`: your climbing logbook, the example consultancy, Swiss
-public transport, the demo climbing logbook and an ArchiMate example. The last four live in the `linkbase-samples` container
+Locally, six models are configured in `appsettings.Development.json`: your climbing logbook, the example consultancy, Swiss
+public transport, the demo climbing logbook, a model of this code base and an ArchiMate example. The last five live in the
+`linkbase-samples` container
 (see [performance](performance.md)). Hover over the rail and use the switcher by the model's name.
 
 ## Setting up the example models
@@ -366,8 +367,8 @@ that list the module under `Domains`:
   value the module can tell is wrong, returning a warning for each. Reading text may also update a record already here, and
   then `BeforeSave` and `AfterChangeAsync` run for it as for any edit.
 
-Hooks run inside the app and can change what is saved. They are not the change hooks of INT-2, which tell other systems after
-commit and are planned ([change-hooks-plan](history/change-hooks-plan.md)).
+Hooks run inside the app and can change what is saved. They are not [change hooks](operations.md#change-hooks), which are
+told of changes after commit (INT-2; only console hooks and watching exist so far).
 
 Climbing's hook (`ClimbingRecordHook`) is the working example: it sets a route's `grade_rank` before it's saved, names each
 ascent after its route, and rebuilds the `Trip` records, with `GenericTripService`, when an ascent's date or place changes.
@@ -456,9 +457,11 @@ The choice is kept in a cookie for a year, and switching reloads the page. `/mod
 | --- | --- |
 | `model list` | Lists the configured models |
 | `model migrate` | Applies migrations to every configured and app-made model's database, **including your real one** |
+| `model setup` | Creates, migrates and fills the models that name a `Seed` file ([above](#setting-up-the-example-models)) |
 | `model load <file> [model]` | Loads a model file into a model, the first one if none is named |
 | `model security on\|off [model]` | Turns Postgres row security on or off for a model that has a `security` section (see [security-design](history/security-design.md)) |
 | `climbing import <model> ukc\|mp\|all [--fresh] [--same-database]` | Loads the UKC and Mountain Project exports into `<model>`, one undoable batch per file, and rebuilds the trips. `--fresh` first reloads the model file, which empties the model's records, and needs `--same-database` for the climbing model's own database |
+| `api-key create <user> <name> [days]`, `api-key list`, `api-key revoke <key id>` | Keys for the [HTTP API](operations.md#http-api) |
 
 Run them with `dotnet run --project src/Linkbase --launch-profile http -- <command>`. The launch profile matters: without it,
 `appsettings.Development.json` and its models aren't read.
@@ -523,7 +526,10 @@ with the records that stay. A value already back at its old value is skipped, so
 
 Undoing an import removes what it added, except a record edited since (its `updated_at` differs from `created_at`), one
 something has been linked to since, and one that a record which stays needs through a link its type requires. They're
-listed, the import stays committed, and it can be undone again once they're dealt with.
+listed, the import stays committed, and it can be undone again once they're dealt with. A type or relationship the import
+added goes too, once nothing is left of it.
+
+Files can be up to 100 MB, with commas or semicolons. The batch records the file's name and what it added, never its contents.
 
 ## Starting a model from CSV files
 
@@ -596,11 +602,6 @@ The text is sent to the configured AI model (Anthropic unless `Llm:Provider` say
 
 Reading text fills text fields and text lists, but leaves out fields that hold several numbers, dates or choices (`multiple`), because it
 can't check each value against the text yet.
-
-Each import is one transaction, and **Recent imports** can undo it. Undoing removes the records and links it added,
-including changes made to them since, and a type or relationship it added once nothing is left of it. It's refused while
-something added since links to one of its records, or if it would leave a record without a link its type requires. Files
-can be up to 100 MB, with commas or semicolons. The batch records the file's name and what it added, never its contents.
 
 ### Adding a language-model provider
 
@@ -676,7 +677,7 @@ Anything else that writes to `node_link` must keep it up to date too.
 model's data in the app, the app is where it lives, so don't load into that model again.
 
 ## Limits
-- Every model's database has climbing's tables too, empty, because there's one schema for all of them.
+- Every model's database has the same tables, whether it uses them or not.
 - Values are stored as JSON, so the rule about keeping sensitive fields in typed columns doesn't hold for generic models yet.
   See [security](history/security-roadmap.md).
 - Climbing's rule that an ascent's name is its route's applies to any type called `Ascent`.
