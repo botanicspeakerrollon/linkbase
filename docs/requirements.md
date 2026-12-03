@@ -503,6 +503,7 @@ Maps each requirement group to where it is described for a reader and where its 
 | 2026-12-02 | Sign-in built for real: SEC-1 now Met, SEC-4 and SEC-8 reworded, SEC-14 to SEC-18 added (OpenID Connect sign-in from a URL and client id, an administrator claim, bearer tokens for the API, the `/account` page, and the revocation window). `/account` added to §5.1; §1.5 and the identity provider interface reworded. Per-user saved views were not built and stay under ASM-1. |
 | 2026-12-03 | INT-6 fix: `GET /uploads/{id}` failed for anyone signed in through `principal`, `oidc` or `demo` identity; it now serves the file to those who may see it. |
 | 2026-12-03 | DEM-6 added (Met): the demo keeps attached files in its database. |
+| 2026-12-04 | Fix: the model editor linked to a history page that doesn't exist; it now points to Home's recent changes. |
 
 Update this table whenever a requirement's status or wording changes; don't silently edit history above this line without a
 note here.
