@@ -26,8 +26,14 @@ src/Linkbase/
     CsvImport/          CSV upload and column mapping, and what New model starts from
     Extraction/         Reading text with AI: the model call, the validator, matching to existing records
     Staging/            Stage, review, commit and undo for any import (ImportStagingService)
+    Security/           Who is asking, row and field security, labels, sign-in (Oidc/) and the Account page
+    Upload/             Attaching files to records, and the IFileDestination they can be sent to
+    Llm/                The language-model providers behind Read text and Ask (Anthropic, or any OpenAI-compatible server)
+    Time/               The one place the app's time zone is decided (AppTime)
+    Docs/               Shows chosen repo documents inside the app (`Docs:Pages`)
+    Telemetry.cs        OpenTelemetry export, off unless OTEL_EXPORTER_OTLP_ENDPOINT is set
     IDomainModule.cs    What a domain plugs in
-  Data/                 The one LinkbaseDbContext, entities, enums, the single InitialCreate migration
+  Data/                 The one LinkbaseDbContext, entities, enums, and the migrations ([schema](schema.md) lists them)
   Domains/Climbing/     Everything climbing-specific
     ClimbingDomain.cs   The IDomainModule: nav items, label styles, services, command-line commands
     Data/               ClimbingRecordHook, GradeRanking, trips (TripBuilder, GenericTripService), LogbookRepository,
@@ -35,7 +41,7 @@ src/Linkbase/
     Import/             UKC and Mountain Project parsers, corrections, GenericAscentImportService and its commands
     Features/           Pages: Logbook, Insights, and the climbing guide
   wwwroot/js/           graph.js (draws the graph and reports clicks), hotkeys.js, download.js
-models/                 Model files (JSON plus CSV) for the climbing, demo, consultancy and Swiss rail models
+models/                 Model files (JSON plus CSV): climbing, climbing-demo, consultancy, swiss-rail, linkbase-code, archimate and financial-demo
 tests/Linkbase.Tests/   One project: unit, Postgres (Testcontainers), bUnit page and Playwright browser tests
 ```
 
@@ -66,6 +72,8 @@ The one exception is a scoped `LinkbaseDbContext` registered in `Startup.cs` for
 | Let another program read the data | The read API (`Core/Api`). To change how callers sign in, register an authentication scheme and name it in `Api:Scheme` ([operations](operations.md#http-api)) |
 | A domain | A folder under `Domains/`, an `IDomainModule`, and an entry in `RegisteredDomains`; models opt in with `Domains` in their configuration |
 | Pages for a domain | `Domains/<Domain>/Features/<Feature>/`, listed in the module's `NavItems` |
+| Somewhere to send attached files | An `IFileDestination`, registered with `services.AddFileDestination<T>()` ([operations](operations.md#configuration)) |
+| Another language-model provider | An `ILlmToolClient` and an entry in `LlmProvider` ([models](models.md#adding-a-language-model-provider)) |
 | A new importer | Work out records and links, then stage them with `ImportStagingService` so review, commit and undo come free |
 | A new table or column | Change the entities and add a migration; add a view to the migration's SQL if the graph needs it |
 
@@ -75,7 +83,8 @@ Built, and off unless a model turns it on (`model security on`). The design is i
 what a model file says is in [models](models.md#security). Where each piece is:
 
 - **Who is asking.** `ICurrentUserAccessor` (`Core/Security/CurrentUser.cs`) gives the user, from `Security:Identity`:
-  `configured`, `principal` (whoever ASP.NET Core authentication signed in) or `demo`. `DirectoryViewerResolver` turns that
+  `configured`, `oidc` (sign-in through an
+  OpenID Connect provider), `principal` (whoever ASP.NET Core authentication signed in) or `demo`. `DirectoryViewerResolver` turns that
   user into a `Viewer` using the grant sources the model names (its `users` table, a directory API, claims or a custom
   provider). With no identity a viewer holds nothing and sees nothing of a model that uses levels. Over HTTP,
   `/api/v1/...` (`Core/Api`) takes the user from the scheme `Api:Scheme` names (API keys by default) through
@@ -89,10 +98,11 @@ what a model file says is in [models](models.md#security). Where each piece is:
 - **Labels.** `LabelRepository` changes them, in bulk or one at a time, as one history change set. `LoaderLabels` reads them
   from the model file and CSVs.
 - **One rule.** `VisibilityRule` states it in C#; the policies and the field policy are tested against it.
-- **Writes.** Row policies apply to them too, so a viewer can't change what they can't see. Nobody is checked yet for
-  *who may change labels* (SEC-8). Writes still go through `RecordRepository.Writes`, `ImportStagingService` and the loader,
+- **Writes.** Row policies apply to them too, so a viewer can't change what they can't see. Who may do administrators' work is set by `Auth:Admin`
+  ([operations](operations.md#sign-in-openid-connect)). Writes still go through `RecordRepository.Writes`, `ImportStagingService` and the loader,
   each in one transaction.
-- **Not built.** A production sign-in scheme. A deployment adds its own and uses `principal`. Until then run the app only where
-  you trust everyone who can reach it.
+- **Sign-in.** Built for OpenID Connect and off by default ([operations](operations.md#sign-in-openid-connect)). A deployment
+  can instead add its own scheme and use `principal`. Without either, run the app only where you trust everyone who can
+  reach it.
 - **Model choice.** `ModelCatalog` decides which models exist and `/model/{key}` switches; per-customer instances are
   configured by listing only their models.
