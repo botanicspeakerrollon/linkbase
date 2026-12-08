@@ -491,3 +491,6 @@ data/corrections.json
 backups/
 
 .claude/worktrees/
+
+# The package file kept in the repo, despite *.nupkg above
+!nuget-packages/*.nupkg
