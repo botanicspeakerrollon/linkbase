@@ -1,7 +1,6 @@
 @using Linkbase.Core.Ask
 @implements IDisposable
 @inject QuestionService Questions
-@inject IConfiguration Configuration
 
 @if (Available)
 {
@@ -60,9 +59,9 @@
     private bool _asking;
     private CancellationTokenSource? _cancel;
 
-    // The question goes to the model provider, so an administrator can turn it off with the same setting as reading text.
-    public bool Available => Schema is not null
-        && !string.Equals(Configuration["Extraction:Enabled"], "false", StringComparison.OrdinalIgnoreCase);
+    // There is nothing to ask about until the schema has loaded. Whether asking is allowed at all is for the page, which
+    // doesn't create this box when it is turned off.
+    public bool Available => Schema is not null;
 
     // An example made from the model's own types, so it reads right for any model.
     private string Placeholder => Example(Schema) is { } example ? $"Ask in plain English, such as: {example}" : "Ask in plain English about your data";

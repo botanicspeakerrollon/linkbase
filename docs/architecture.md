@@ -35,7 +35,7 @@ The diagram is a hand-maintained SVG. Update it, and this table, when an interfa
 ```
 src/Linkbase/
   Program.cs            The pipeline, health probes and command-line commands
-  Startup.cs            The services (AddLinkbaseSecurity, AddLinkbaseCore), the security headers and the /model/{key} switch
+  Startup.cs            The services (AddLinkbaseSecurity, AddLinkbaseCore, AddLinkbaseLlm, AddLinkbaseApi), the security headers and the /model/{key} switch
   Components/           App shell and layout (MainLayout, theme, Quick-find, hotkeys help) and the guide's frame (Guide/)
   Core/                 Generic. Knows no domain
     Api/                The read-only HTTP API (`/api/v1/{model}/search` and `/records/{type}/{key}`): ApiEndpoints, API keys (ApiKeys, ApiKeyAuthentication) and the `api-key` commands

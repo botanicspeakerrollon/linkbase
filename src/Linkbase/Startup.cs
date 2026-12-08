@@ -84,8 +84,8 @@ public static class Startup
         return services;
     }
 
-    // Everything the app is made of apart from sign-in: the models and their databases, the repositories and services, text
-    // reading, and each domain's own services.
+    // Everything the app is made of apart from sign-in and the language model features: the models and their databases, the
+    // repositories and services, and each domain's own services.
     public static IServiceCollection AddLinkbaseCore(this IServiceCollection services, IConfiguration configuration)
     {
         // One log line per request, on stdout like every other log: what was asked for and how it went, never bodies,
@@ -173,6 +173,22 @@ public static class Startup
         // when Upload:Url is set; a client adds its own with services.AddFileDestination<T>().
         Core.Upload.FileDestinations.AddFileUpload(services, configuration);
 
+        foreach (var domain in RegisteredDomains.All)
+        {
+            domain.AddServices(services, configuration);
+        }
+
+        return services;
+    }
+
+    // The features that use a language model: reading text into records (Import's Read text) and Explore's Ask box. Kept apart
+    // from the core services, which work without a model provider. Extraction:Enabled hides both in the pages.
+    public static IServiceCollection AddLinkbaseLlm(this IServiceCollection services, IConfiguration configuration)
+    {
+        // Llm:Provider picks who reads text and answers questions: "anthropic" (the default) or "openai", which is any server that
+        // speaks the OpenAI chat completions format. See the Configuration section of README.md, and LlmProviders for how to add one.
+        Core.Llm.LlmProviders.AddLlm(services, configuration);
+
         // The fetcher connects only to public addresses, so a page address can't be used to reach the network the app runs in.
         // Extraction:AllowPrivateAddresses lifts that, for a deployment whose pages are on its own network.
         var allowPrivateFetch = configuration.GetValue("Extraction:AllowPrivateAddresses", false);
@@ -181,23 +197,16 @@ public static class Startup
                 ? new SocketsHttpHandler { MaxAutomaticRedirections = 5 }
                 : new SocketsHttpHandler { MaxAutomaticRedirections = 5, ConnectCallback = Core.Extraction.PublicAddress.ConnectAsync });
         services.AddScoped<Core.Extraction.ModelExtractionService>();
-        // Llm:Provider picks who reads text and answers questions: "anthropic" (the default) or "openai", which is any server that
-        // speaks the OpenAI chat completions format. See the Configuration section of README.md, and LlmProviders for how to add one.
-        Core.Llm.LlmProviders.AddLlm(services, configuration);
         services.AddScoped<Core.Extraction.IModelExtractor>(sp =>
             configuration["Extraction:Fixture"] is { Length: > 0 } fixture
                 ? new Core.Extraction.FixtureModelExtractor(RepoPaths.Resolve(fixture))
                 : new Core.Extraction.LlmModelExtractor(sp.GetRequiredService<Core.Llm.ILlmToolClient>()));
+
         services.AddScoped<Core.Ask.QuestionService>();
         services.AddScoped<Core.Ask.IQuestionCompiler>(sp =>
             configuration["Ask:Fixture"] is { Length: > 0 } fixture
                 ? new Core.Ask.FixtureQuestionCompiler(RepoPaths.Resolve(fixture))
                 : new Core.Ask.LlmQuestionCompiler(sp.GetRequiredService<Core.Llm.ILlmToolClient>()));
-        foreach (var domain in RegisteredDomains.All)
-        {
-            domain.AddServices(services, configuration);
-        }
-
         return services;
     }
 

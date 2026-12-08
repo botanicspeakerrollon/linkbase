@@ -412,11 +412,10 @@ public class AskBoxTests : BunitContext
         [new GraphConnection("Route", "AT", "Crag")],
         [new GraphPropertyInfo("Route", "grade", GraphValueType.Text), new GraphPropertyInfo("Crag", "name", GraphValueType.Text)]);
 
-    private IRenderedComponent<AskBox> Render(Func<string, GraphPattern> answer, GraphPattern? received = null, Action<GraphPattern>? onAnswer = null, bool enabled = true)
+    private IRenderedComponent<AskBox> Render(Func<string, GraphPattern> answer, GraphPattern? received = null, Action<GraphPattern>? onAnswer = null)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
-        Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Extraction:Enabled"] = enabled ? "true" : "false" }).Build());
         Services.AddSingleton<IQuestionCompiler>(new FakeQuestionCompiler(answer));
         Services.AddSingleton(TimeProvider.System);
         Services.AddSingleton<QuestionService>();
@@ -465,13 +464,5 @@ public class AskBoxTests : BunitContext
         var cut = Render(_ => throw new InvalidOperationException());
 
         Assert.True(cut.Find("input").HasAttribute("data-hotkey-search"));
-    }
-
-    [Fact]
-    public void It_is_hidden_when_sending_text_to_anthropic_is_turned_off()
-    {
-        var cut = Render(_ => throw new InvalidOperationException(), enabled: false);
-
-        Assert.Empty(cut.FindAll("input"));
     }
 }
