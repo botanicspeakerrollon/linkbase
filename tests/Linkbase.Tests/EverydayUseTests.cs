@@ -513,7 +513,7 @@ public sealed class EverydayUsePageTests(PostgresFixture fixture) : UiTestBase(f
         Dialogs.WaitForAssertion(() => Assert.Contains(place.Route, Dialogs.Find(".trace-head").TextContent));
 
         // A click opens and closes a row, and a key that means nothing here changes nothing.
-        Dialogs.FindAll(".trace-row")[1].Click();
+        ClickFresh(Dialogs, () => Dialogs.FindAll(".trace-row")[1]);
         Sees(Dialogs, "Show on graph (2)");
         Key("x");
         Sees(Dialogs, "Show on graph (2)");
