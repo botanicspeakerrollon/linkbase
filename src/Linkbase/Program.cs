@@ -39,6 +39,7 @@ var demoSignIn = identity == "demo";
 var oidcSignIn = identity == "oidc";
 builder.Services.AddLinkbaseSecurity(identity, builder.Configuration);
 builder.Services.AddLinkbaseCore(builder.Configuration);
+builder.Services.AddLinkbaseLlm(builder.Configuration);
 builder.Services.AddLinkbaseApi(builder.Configuration);
 var apiEnabled = Linkbase.Core.Api.ApiSettings.Enabled(builder.Configuration);
 
