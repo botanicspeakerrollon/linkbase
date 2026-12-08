@@ -18,8 +18,12 @@ public sealed partial class ModelEditorPage : ComponentBase
     private int _tab;
     private readonly Dictionary<string, long> _counts = [];
 
+    // Changing the model is administrators' work (Auth:Admin). Anyone else sees it without the buttons.
+    private bool _canEdit;
+
     protected override async Task OnInitializedAsync()
     {
+        _canEdit = await Admin.IsAdminAsync();
         _history = await Records.HistorySettingsAsync();
         _security = await Labels.SettingsAsync() is { Enabled: true } enabled ? enabled : null;
         await LoadAsync();

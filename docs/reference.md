@@ -217,7 +217,7 @@ the model editor, not here.
 
 **Built.** Partial for updates.
 
-**Synopsis.** Import → CSV file.
+**Synopsis.** Import → CSV file, for [administrators](operations.md#administrators).
 
 **Description.** A file is **records of one type** or **links between records already here**. The app reads a preview (first
 rows), guesses the type from the file name, keys and columns that look like the type's fields, guesses the key column (`id`,
@@ -264,7 +264,8 @@ CSVs) still need a real key column on both sides; a link to a record identified 
 
 **Built.** Partial: link values and hierarchies need the model editor afterwards.
 
-**Synopsis.** New model, in the rail (`/new-model`), or the model switcher's *New model from CSV files*.
+**Synopsis.** New model, in the rail (`/new-model`), or the model switcher's *New model from CSV files*. For
+[administrators](operations.md#administrators) only: anyone else doesn't see it, and making a model is refused for them.
 
 **Description.** Name the model, then choose all of a customer's files. The model gets a database of its own (`model_<name>`), made and migrated on the spot and recorded in the `user_model` table of the default model's database, so no existing model is read or written. Each becomes a type named from the file (`clients.csv` → `Client`, `people.csv` →
 `Person`) with a key, a name and a typed field per other column. A column naming another file's type is a link (`HAS_CLIENT`),
@@ -278,7 +279,8 @@ already in the model are added to. If the import fails, the new database is drop
 
 **Built.** Partial: no bulk edit, and a type can't be renamed.
 
-**Synopsis.** Model, in the rail (`/model`), keys `t` and `r` for its tabs.
+**Synopsis.** Model, in the rail (`/model`), keys `t` and `r` for its tabs. Anyone may read it; only
+[administrators](operations.md#administrators) may change it, and anyone else sees it without its buttons.
 
 **Description.** Changes the generic store's types, fields, relationships and link values from the app, so a model needs no
 developer once it is started. Every change is checked against the records and links already there — a choice option still
@@ -313,7 +315,7 @@ rewriting. Bulk-editing many records' values at once, beyond what a CSV update d
 
 **Built.** Partial: it fills text fields and text lists, not `multiple` numbers, dates or choices.
 
-**Synopsis.** Import → Read text. Hidden when `Extraction:Enabled` is `false`; needs a model provider: `Anthropic:ApiKey`, or `Llm:*` with `Llm:Provider` set to `openai`.
+**Synopsis.** Import → Read text, for [administrators](operations.md#administrators). Hidden when `Extraction:Enabled` is `false`; needs a model provider: `Anthropic:ApiKey`, or `Llm:*` with `Llm:Provider` set to `openai`.
 
 **Description.** Paste text, or give an address to fetch (up to 5 MB, refused by sites that block it; pasting is more reliable and
 the right way for sites that forbid scraping). The model's types, fields, relationships and link values become the extraction
@@ -564,6 +566,9 @@ Models are listed under `Models` in configuration: `Name`, `ConnectionString` (n
   reach it is trusted.
 - **Security.** Row security and field masking are built and off by default (see [models](models.md#security)). What a new
   record or link is labelled by default is [configuration](models.md#default-labels).
+- **Administrators.** `Auth:Admin` names them by a claim. Only they may label records, import, change the model, make a new
+  model and use the Refresh page; with it unset, as in the demo, everyone is one. See
+  [operations](operations.md#administrators).
 - **Change hooks.** Each committed change can be passed to hooks named under `Hooks` in configuration. Only console hooks and
   watching exist; see [operations](operations.md#change-hooks).
 - **What leaves the app.** Reading text and Ask send text to the configured model provider: Ask never sends records or

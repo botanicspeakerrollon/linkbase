@@ -74,6 +74,17 @@ public sealed class NewModelPageTests(PostgresFixture fixture) : UiTestBase(fixt
     private static (string, string) Projects => ("projects.csv", "id,title,client_id\np1,Portal,c1\np2,Site,c2\n");
 
     [Fact]
+    public async Task Someone_who_is_not_an_administrator_is_told_so_and_shown_no_form()
+    {
+        NotAnAdministrator();
+        var cut = await OpenAsync();
+
+        Sees(cut, Linkbase.Core.Security.AdminAccess.RefusedMessage);
+        DoesNotSee(cut, "Name the model");
+        Assert.Empty(cut.FindAll("input[type=file]"));
+    }
+
+    [Fact]
     public async Task Proposes_types_checks_and_makes_the_model()
     {
         var cut = await OpenAsync();

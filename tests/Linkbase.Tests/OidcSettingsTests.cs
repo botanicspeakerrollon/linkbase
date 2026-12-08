@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using Linkbase.Core;
 using Linkbase.Core.Api;
 using Linkbase.Core.Security;
 using Linkbase.Core.Security.Oidc;
@@ -147,6 +148,17 @@ public sealed class OidcSettingsTests
     {
         Assert.True(AdminAccess.Holds(User("ann"), Config()));
         Assert.True(AdminAccess.Holds(CurrentUser.Anonymous, Config()));
+    }
+
+    [Fact]
+    public void The_shipped_demo_settings_name_no_administrators_so_every_demo_user_is_one()
+    {
+        var demo = new ConfigurationBuilder()
+            .AddJsonFile(RepoPaths.Resolve("src/Linkbase/appsettings.json"))
+            .AddJsonFile(RepoPaths.Resolve("src/Linkbase/appsettings.Demo.json"))
+            .Build();
+
+        Assert.True(AdminAccess.Holds(User("ann"), demo));
     }
 
     [Fact]

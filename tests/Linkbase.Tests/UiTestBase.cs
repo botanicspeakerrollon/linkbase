@@ -53,6 +53,9 @@ public abstract class UiTestBase : BunitContext, IAsyncLifetime
         Services.AddSingleton(TimeProvider.System);
         Services.AddSingleton(TestUser);
         Services.AddSingleton<Linkbase.Core.Security.ICurrentUserAccessor>(TestUser);
+
+        // No Auth:Admin here, so everyone is an administrator. A test about someone who isn't registers its own after this.
+        Services.AddSingleton<Linkbase.Core.Security.AdminAccess>();
         Services.AddSingleton<Linkbase.Core.Upload.UploadService>();
         Services.AddScoped<Linkbase.Core.Watching.WatchBadge>();
         Services.AddSingleton<Linkbase.Core.Ask.IQuestionCompiler>(new FakeQuestionCompiler(_ => throw new Linkbase.Core.Ask.QuestionFailedException("No compiler in this test.")));
@@ -242,6 +245,14 @@ public abstract class UiTestBase : BunitContext, IAsyncLifetime
 
     // The home, cleanup, path and timeline repositories. Registered again with the others when the store changes, so they
     // read the same database.
+    // Makes the deployment name its administrators (Auth:Admin) without the test user among them. Call it before the first render.
+    protected void NotAnAdministrator() =>
+        Services.AddSingleton(new Linkbase.Core.Security.AdminAccess(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Auth:Admin:Claim"] = "groups",
+            ["Auth:Admin:Values"] = "owners",
+        }).Build(), TestUser));
+
     // Who the page tests are signed in as. Change Id to be someone else.
     protected TestUserAccessor TestUser { get; } = new("test.user");
 
