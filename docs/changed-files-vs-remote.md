@@ -1,6 +1,6 @@
 # Changes since the live version
 
-A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 309 files changed, 20230 insertions(+), 15213 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 17 commits and three merges, not counting updates to this file.
+A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 319 files changed, 21633 insertions(+), 15218 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 24 commits and five merges, not counting updates to this file.
 
 Part 1 says what changed in terms of what people can do. Part 2 lists every changed file. Requirement ids refer to [requirements.md](requirements.md).
 
@@ -46,6 +46,8 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 ### Fixed
 
 - **Only administrators change or make models (SEC-13, SEC-15).** Before, anyone could delete a type, delete a field with its values, rename a relationship or make up to 50 databases. Others now see the Model page without its buttons, and no New model. What an administrator may do is listed in [operations](operations.md#administrators). A blank `Auth:Admin:Claim` counts as unset.
+- **Sorting a record list could freeze it (REC-2).** Clearing a sort, or moving it to another column, set off an endless re-sort.
+- **"Label all n…" stayed at 0 (SEC-7)** and greyed out, however many records the list held.
 - **Attachment downloads (INT-6).** A download address now names its model, `/uploads/{model}/{id}`. Before, an attachment in any model but the first was missing, or another model's file came back. The old `/uploads/{id}` address is gone.
 - **History is kept back by the database (SEC-2).** With security on, a history entry about a record or link the viewer can't see, or one since deleted, can't be read even by a query that forgets to filter, and a viewer can't change or remove entries. Reverting a change that is partly hidden is refused (HIS-4).
 - **What a viewer can see.** An [audit of read paths](history/read-path-audit.md) found 14 places showing, or letting someone change, what their grants don't cover, importing among them. All are closed. With security on, an import is now visible only to whoever made it.
@@ -68,7 +70,7 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 
 ### Documentation, data and tests only
 
-- More tests, mainly of refresh sources, page fetching, sign-in handlers, attachments, notifications, cleanup and the timeline. A trace tree test that could fail on a redraw is fixed.
+- More tests, mainly of refresh sources, page fetching, sign-in handlers, attachments, notifications, cleanup and the timeline. A trace tree test that could fail on a redraw is fixed. A second round covers the model editor's refusals, history wording, security settings, outside server answers, record lists, the trace tree, CSV links and labels, and records the figures in [test coverage](test-coverage.md).
 - Whitespace fixed so that CI's formatting check passes. It was failing before these changes too.
 - New guides to [migrations](migrations.md) and to [learning the stack](learning.md), and a test that the generated migration script runs.
 - Requirements corrected in several places, and DEP-9's status reworded.
@@ -84,12 +86,12 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 
 | Area | Files | Added | Modified | Renamed | Removed |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Core and UI | 136 | 26 | 92 | 4 | 14 |
-| Docs | 24 | 7 | 17 | 0 | 0 |
+| Core and UI | 137 | 26 | 93 | 4 | 14 |
+| Docs | 25 | 8 | 17 | 0 | 0 |
 | Models | 20 | 6 | 14 | 0 | 0 |
 | Other | 56 | 45 | 10 | 1 | 0 |
-| Tests | 73 | 28 | 45 | 0 | 0 |
-| **Total** | **309** | **112** | **178** | **5** | **14** |
+| Tests | 81 | 36 | 45 | 0 | 0 |
+| **Total** | **319** | **121** | **179** | **5** | **14** |
 
 ### Core and UI
 
@@ -144,6 +146,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `src/Linkbase/Core/Records/ExternalRefRepository.cs` |  |
 | Modified | `src/Linkbase/Core/Records/LinkDialog.razor` | Inverse names (DAT-11) |
 | Modified | `src/Linkbase/Core/Records/RecordHistory.razor` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/Records/RecordListPage.razor` | Fixes |
 | Modified | `src/Linkbase/Core/Records/RecordMerger.cs` | Core cleanup |
 | Modified | `src/Linkbase/Core/Records/RecordModels.cs` |  |
 | Modified | `src/Linkbase/Core/Records/RecordPage.razor` | Field refresh (INT-7) |
@@ -260,6 +263,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Added | `docs/refresh-sources.md` | Field refresh (INT-7) |
 | Modified | `docs/requirements.md` | Field refresh (INT-7) |
 | Modified | `docs/schema.md` | Migration squash |
+| Added | `docs/test-coverage.md` | More tests |
 
 ### Models
 
@@ -371,6 +375,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `tests/Linkbase.Tests/GradeRankingTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/HierarchyTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/HistoryTests.cs` | Core cleanup |
+| Added | `tests/Linkbase.Tests/HistoryWordingTests.cs` | More tests |
 | Added | `tests/Linkbase.Tests/HttpJsonSourceKindTests.cs` | Field refresh (INT-7) |
 | Modified | `tests/Linkbase.Tests/ImportAndExplorePageTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/ImportLabelTests.cs` | Import label (SEC-20) |
@@ -378,11 +383,13 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Added | `tests/Linkbase.Tests/InverseRelationshipTests.cs` | Inverse names (DAT-11) |
 | Added | `tests/Linkbase.Tests/JsonPathTests.cs` | Field refresh (INT-7) |
 | Modified | `tests/Linkbase.Tests/LabelsTests.cs` | Core cleanup |
+| Added | `tests/Linkbase.Tests/LinkHistoryAndLabelFieldTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/LogbookRepositoryTests.cs` | Viewer lockdown (SEC-9) |
 | Modified | `tests/Linkbase.Tests/MadeUpLogbook.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/MigrationScriptTests.cs` |  |
 | Modified | `tests/Linkbase.Tests/ModelCreatorTests.cs` | Administrators (SEC-15) |
 | Modified | `tests/Linkbase.Tests/ModelEditorPageTests.cs` | Administrators (SEC-15) |
+| Added | `tests/Linkbase.Tests/ModelEditorRefusalTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/ModelExtractionTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/ModelLoaderTests.cs` | Model loading |
 | Added | `tests/Linkbase.Tests/ModelRefreshTests.cs` | Field refresh (INT-7) |
@@ -398,6 +405,8 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `tests/Linkbase.Tests/ParserTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/PropertyRefreshRunnerTests.cs` | Field refresh (INT-7) |
 | Added | `tests/Linkbase.Tests/RecordAttachmentsTests.cs` | Download fix (INT-6) |
+| Added | `tests/Linkbase.Tests/RecordListAndReviewPageTests.cs` | Fixes |
+| Added | `tests/Linkbase.Tests/RecordListBrowserTests.cs` | Fixes |
 | Modified | `tests/Linkbase.Tests/RecordTests.cs` | Default labels |
 | Added | `tests/Linkbase.Tests/RefreshAnswerTests.cs` | More tests |
 | Added | `tests/Linkbase.Tests/RefreshCommandsTests.cs` | More tests |
@@ -415,12 +424,15 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `tests/Linkbase.Tests/SavedViewTests.cs` |  |
 | Modified | `tests/Linkbase.Tests/SchemaTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/SecurityLabelsTests.cs` | Default labels |
+| Added | `tests/Linkbase.Tests/SecuritySectionProblemTests.cs` | More tests |
 | Added | `tests/Linkbase.Tests/SignInHandlerTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/SnakeCaseEnumConverterTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/TestLabels.cs` | Default labels |
 | Modified | `tests/Linkbase.Tests/TestModels.cs` | Default labels |
+| Added | `tests/Linkbase.Tests/TraceAndLinkImportPageTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/TripBuilderTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/UiTestBase.cs` |  |
 | Modified | `tests/Linkbase.Tests/UpdateAndRevertTests.cs` | Viewer lockdown (SEC-9) |
+| Added | `tests/Linkbase.Tests/UploadAnswerAndModelServerTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/UploadDownloadTests.cs` | Download fix (INT-6) |
 | Added | `tests/Linkbase.Tests/VulnerabilityScannerSourceKindTests.cs` | Field refresh (INT-7) |
