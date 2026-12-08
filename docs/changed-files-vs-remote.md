@@ -1,6 +1,6 @@
 # Changes since the live version
 
-A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 268 files changed, 20174 insertions(+), 15186 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 14 commits and three merges, not counting updates to this file.
+A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 304 files changed, 20174 insertions(+), 15186 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 15 commits and three merges, not counting updates to this file.
 
 Part 1 says what changed in terms of what people can do. Part 2 lists every changed file. Requirement ids refer to [requirements.md](requirements.md).
 
@@ -86,9 +86,9 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Core and UI | 133 | 25 | 90 | 4 | 14 |
 | Docs | 24 | 7 | 17 | 0 | 0 |
 | Models | 20 | 6 | 14 | 0 | 0 |
-| Other | 20 | 9 | 10 | 1 | 0 |
+| Other | 56 | 45 | 10 | 1 | 0 |
 | Tests | 71 | 28 | 43 | 0 | 0 |
-| **Total** | **268** | **75** | **174** | **5** | **14** |
+| **Total** | **304** | **111** | **174** | **5** | **14** |
 
 ### Core and UI
 
@@ -302,7 +302,43 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Added | `deploy/kustomize/throwaway-postgres/kustomization.yaml` | OpenShift demo (DEP-11) |
 | Renamed | `deploy/kustomize/throwaway-postgres/postgres.yaml` (was `deploy/kustomize/overlays/dev/postgres.yaml`) | OpenShift demo (DEP-11) |
 | Modified | `docker-compose.demo.yml` | Field refresh (INT-7) |
+| Added | `nuget-packages/anglesharp.1.5.2.nupkg` |  |
+| Added | `nuget-packages/anglesharp.1.8.6.nupkg` |  |
+| Added | `nuget-packages/anglesharp.css.1.2.0.nupkg` |  |
+| Added | `nuget-packages/anglesharp.diffing.1.1.1.nupkg` |  |
 | Added | `nuget-packages/bunit.2.13.3.nupkg` |  |
+| Added | `nuget-packages/microsoft.aspnetcore.authorization.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.aspnetcore.components.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.aspnetcore.components.analyzers.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.aspnetcore.components.authorization.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.aspnetcore.components.forms.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.aspnetcore.components.web.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.aspnetcore.components.webassembly.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.aspnetcore.components.webassembly.authentication.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.aspnetcore.metadata.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.caching.abstractions.10.0.14.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.caching.memory.10.0.14.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.configuration.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.configuration.abstractions.10.0.14.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.configuration.binder.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.configuration.fileextensions.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.configuration.json.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.dependencyinjection.10.0.14.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.dependencyinjection.abstractions.10.0.14.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.diagnostics.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.diagnostics.abstractions.10.0.14.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.fileproviders.abstractions.10.0.14.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.fileproviders.physical.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.filesystemglobbing.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.localization.abstractions.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.logging.10.0.14.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.logging.abstractions.10.0.14.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.options.10.0.14.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.options.configurationextensions.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.primitives.10.0.14.nupkg` |  |
+| Added | `nuget-packages/microsoft.extensions.validation.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.jsinterop.10.0.13.nupkg` |  |
+| Added | `nuget-packages/microsoft.jsinterop.webassembly.10.0.13.nupkg` |  |
 | Added | `nuget-packages/smartreader.0.11.1.nupkg` |  |
 | Modified | `scripts/rehearse-recovery.ps1` |  |
 | Modified | `scripts/restore-db.ps1` |  |
