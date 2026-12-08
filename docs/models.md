@@ -275,7 +275,8 @@ person may do, never what they may see: counts, history, imports, notifications 
 no more than their own grants allow. So with row security on:
 
 - Counts of records and links cover only what you can see.
-- History and Home show only changes to things you can see, and mask values and label names you can't.
+- History and Home show only changes to things you can see, and mask values and label names you can't. The database itself
+  keeps back the history of records and links you can't see, and of anything since deleted.
 - Your imports are yours alone: others don't see them, and you don't see theirs.
 - A CSV or text update neither shows nor changes a value that is masked from you.
 - A [model edit](#editing-a-model-in-the-app) that reaches records or links needs you to see every one of them.

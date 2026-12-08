@@ -415,7 +415,8 @@ the source kinds on offer (`history.sourceKinds`, `Internet` if left out).
 created (if it was not edited since; the links it was created with go with it, but a link added since stops the revert) and a record deleted (with its values and the links its type requires). It is itself an edit,
 logged as "Reverted change #n", and runs the module's hooks. It refuses, with the reason, if the value changed again, the link is
 gone or the record was edited since. It also refuses to bring back a record or link that had a security label, because the
-history doesn't keep labels, and to revert a value that is masked from you.
+history doesn't keep labels, to revert a value that is masked from you, and, with row security on, to revert a change part of
+which is about a record or link you can't see or one since deleted.
 
 *Derived changes.* A module rebuilding derived records (climbing's trips) logs one `derived` change set pointing at its cause.
 

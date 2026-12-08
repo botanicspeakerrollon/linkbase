@@ -19,6 +19,14 @@ Two separate mechanisms protect reads, and only the first is a pipe.
 
 So the cause is more than a few forgotten tables: nothing made a new table or a new query declare how it is protected.
 
+**Since (2026-12-08).** `change` holds old and new values, so a single read that forgot to filter it would have leaked them.
+It now has a row policy: an entry about a record or link is readable only with it, and one about something since deleted is
+not readable at all, which is the rule `HistoryRepository` already applied. Entries about the model or an import point at no
+record and are still filtered in code, as are `change_set`, `justification` and the other tables marked so in
+`RowSecurity.Tables`. A viewer can no longer change or remove an entry. With part of a change hidden, a viewer can't count the
+rest, so each change set keeps its own count; without it, Home would have shown the reason of a change that was partly about
+a hidden record (a test proved this before the count was added).
+
 ## Findings
 
 *Proved* means a test failed on the old code. *Read* means found by reading the code, and still to be proved by a test.
