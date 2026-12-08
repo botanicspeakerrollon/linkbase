@@ -133,6 +133,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `src/Linkbase/Core/Models/ModelLoader.cs` | Model loading |
 | Modified | `src/Linkbase/Core/Models/ModelRelationshipDialog.razor` | Inverse names (DAT-11) |
 | Modified | `src/Linkbase/Core/Models/ModelSetup.cs` | Fixes |
+| Modified | `src/Linkbase/Core/Models/NewModelPage.razor` | Administrators (SEC-15) |
 | Modified | `src/Linkbase/Core/Paths/PathRepository.cs` | Core cleanup |
 | Modified | `src/Linkbase/Core/Paths/TraceRepository.cs` | Core cleanup |
 | Modified | `src/Linkbase/Core/Records/DerivedRecordWriter.cs` | Default labels |
