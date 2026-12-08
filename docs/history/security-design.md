@@ -438,7 +438,7 @@ to the deployment. Nothing here is tied to one directory or protocol.
    editor shows the `security` section but doesn't edit it (that is the model file).
 7. Identity and the user directory. **Built** as the seam above: `ICurrentUserAccessor` (configured and principal),
    `claims` and `custom` grant sources, and the existing `config` and `api` sources, all tested with fake principals and
-   providers. **Also built**: OIDC sign-in, `Auth:Admin` (who may label, import and use the Refresh page), JWT bearer
+   providers. **Also built**: OIDC sign-in, `Auth:Admin` (who may label, import, change or make a model and use the Refresh page; see [operations](../operations.md#administrators)), JWT bearer
    for `/api`, and the `/account` inspector. Saved views are per person. Not built: following Entra's group overage link, and revoking a sign-in before it ends.
 
 ## Open questions

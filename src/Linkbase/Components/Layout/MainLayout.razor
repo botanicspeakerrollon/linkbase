@@ -42,8 +42,11 @@
                     {
                         <MudMenuItem OnClick="@(() => Switch(model.Key))" Icon="@(model.Key == CurrentModel.Info.Key ? Icons.Material.Filled.Check : null)">@model.Name</MudMenuItem>
                     }
-                    <MudDivider />
-                    <MudMenuItem Href="new-model" Icon="@Icons.Material.Filled.Add">New model from CSV files</MudMenuItem>
+                    @if (_isAdmin)
+                    {
+                        <MudDivider />
+                        <MudMenuItem Href="new-model" Icon="@Icons.Material.Filled.Add">New model from CSV files</MudMenuItem>
+                    }
                 </ChildContent>
             </MudMenu>
         }
@@ -78,8 +81,11 @@
             <MudNavLink Href="guide" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.HelpOutline">Guide</MudNavLink>
             @* Last but one, so the g numbers for the links above stay as they were. g n goes here by name. *@
             <MudNavLink Href="notifications" Icon="@Icons.Material.Outlined.Notifications">Notifications@(Badge.Unread > 0 ? $" ({Badge.Unread})" : "")</MudNavLink>
-            @* Makes another model in a database of its own, so it sits apart from the others. *@
-            <MudNavLink Href="new-model" Icon="@Icons.Material.Outlined.AddCircleOutline">New model</MudNavLink>
+            @* Makes another model in a database of its own, so it sits apart from the others. For administrators. *@
+            @if (_isAdmin)
+            {
+                <MudNavLink Href="new-model" Icon="@Icons.Material.Outlined.AddCircleOutline">New model</MudNavLink>
+            }
             @* Only where a field refreshes from a source (INT-7), and for administrators, after the links above so their g numbers don't move. *@
             @if (_isAdmin && _types.Any(t => t.Fields.Any(f => f.Refreshed)))
             {
@@ -122,7 +128,8 @@
     protected override async Task OnInitializedAsync()
     {
         _signedInAs = (await CurrentUserAccessor.GetAsync()).Id;
-        // Importing and Refresh are for administrators when the deployment says who they are (Auth:Admin). The services check it again.
+        // Importing, New model and Refresh are for administrators when the deployment says who they are (Auth:Admin). The services
+        // check it again.
         _isAdmin = Services.GetService<Linkbase.Core.Security.AdminAccess>() is not { } admin || await admin.IsAdminAsync();
         Badge.Changed += OnBadgeChanged;
         Navigation.LocationChanged += OnLocationChanged;

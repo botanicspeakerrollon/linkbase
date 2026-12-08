@@ -9,7 +9,8 @@ using Microsoft.Extensions.Configuration;
 
 namespace Linkbase.Tests;
 
-// Who may label and import is decided by a claim (Auth:Admin) and refused where the work is done, not only hidden in the menus.
+// Who may label, import and change the model is decided by a claim (Auth:Admin) and refused where the work is done, not only
+// hidden in the menus.
 [Trait("Category", "Database")]
 public sealed class AdminAccessTests(PostgresFixture fixture) : IDisposable, IClassFixture<PostgresFixture>
 {
@@ -76,6 +77,39 @@ public sealed class AdminAccessTests(PostgresFixture fixture) : IDisposable, ICl
     }
 
     [Fact]
+    public async Task A_user_who_is_not_an_administrator_cannot_change_the_model_but_can_read_it()
+    {
+        var factory = await ConsultancyAsync();
+        var other = new ModelEditor(factory, admin: Access("staff"));
+        var before = await other.OutlineAsync();
+
+        // Each kind of edit, the ones that discard values or rename what people rely on among them. All pass through one check.
+        Func<Task>[] edits =
+        [
+            () => other.AddTypeAsync("Supplier"),
+            () => other.DeleteTypeAsync("Team"),
+            () => other.AddFieldAsync(FieldHome.OfType("Team"), new FieldSpec("building", FieldType.Text)),
+            () => other.DeleteFieldAsync(FieldHome.OfType("Person"), "skills", discardValues: true),
+            () => other.RenameFieldAsync(FieldHome.OfType("Person"), "title", "job_title"),
+            () => other.RenameRelationshipAsync("Person", "MEMBER_OF", "Team", "BELONGS_TO"),
+            () => other.DeleteRelationshipAsync("Person", "MEMBER_OF", "Team"),
+        ];
+        foreach (var edit in edits)
+        {
+            var refused = await Assert.ThrowsAsync<LinkbaseValidationException>(edit);
+            Assert.Equal(AdminAccess.RefusedMessage, refused.Message);
+        }
+
+        var after = await other.OutlineAsync();
+        Assert.Equal(before.Types.Select(t => (t.Name, string.Join(",", t.Fields.Select(f => f.Key)))), after.Types.Select(t => (t.Name, string.Join(",", t.Fields.Select(f => f.Key)))));
+        Assert.Equal(before.Relationships.Select(r => r.Label), after.Relationships.Select(r => r.Label));
+
+        var admin = new ModelEditor(factory, admin: Access("owners"));
+        await admin.RenameRelationshipAsync("Person", "MEMBER_OF", "Team", "BELONGS_TO");
+        Assert.Contains((await admin.OutlineAsync()).Relationships, r => r.Rel == "BELONGS_TO");
+    }
+
+    [Fact]
     public async Task An_import_records_who_staged_it_and_who_committed_it()
     {
         var factory = await ConsultancyAsync();
@@ -96,6 +130,14 @@ public sealed class AdminAccessTests(PostgresFixture fixture) : IDisposable, ICl
         var everyone = new AdminAccess(new ConfigurationBuilder().Build(), new FixedUser(new CurrentUser("sam")));
 
         Assert.Equal(1, await new LabelRepository(factory, everyone).EditNodesAsync(["project:pr2"], new LabelEdit(Level: "confidential"), null));
+        await new ModelEditor(factory, admin: everyone).DeleteFieldAsync(FieldHome.OfType("Person"), "skills", discardValues: true);
+        Assert.DoesNotContain((await new ModelEditor(factory).OutlineAsync()).Types.Single(t => t.Name == "Person").Fields, f => f.Key == "skills");
+
+        // A blank claim is the same as none, as an empty environment variable would give.
+        var blank = new AdminAccess(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Auth:Admin:Claim"] = " " }).Build(),
+            new FixedUser(new CurrentUser("sam")));
+        Assert.False(blank.Restricted);
+        await new ModelEditor(factory, admin: blank).AddTypeAsync("Supplier");
     }
 
     public void Dispose()

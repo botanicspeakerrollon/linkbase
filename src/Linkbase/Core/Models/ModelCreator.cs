@@ -7,12 +7,13 @@ namespace Linkbase.Core.Models;
 
 // Makes a model in the running app: a database of its own beside the default model's, the migrations applied, and a row in
 // the default model's database so every instance and every restart finds it. No existing model or database is touched: a
-// name that is taken, or a database that already exists, is refused. See docs/models.md.
+// name that is taken, or a database that already exists, is refused. Making or removing one is administrators' work
+// (AdminAccess). This is one for the whole app, so the caller hands over who is asking. See docs/models.md.
 public sealed partial class ModelCreator(ModelCatalog catalog, ILogger<ModelCreator> logger)
 {
     public const int MaxNameLength = 60;
 
-    // Each model is a database, and anyone who can reach the app can make one, so there is a limit.
+    // Each model is a database, so there is a limit, even for administrators.
     public const int MaxMadeModels = 50;
 
     // Database names start with this, so a model made here can't share a name with one set up by hand.
@@ -67,8 +68,9 @@ public sealed partial class ModelCreator(ModelCatalog catalog, ILogger<ModelCrea
     public static string DatabaseFor(string key) => DatabasePrefix + key.Replace('-', '_');
 
     // Makes an empty model called this, with no domains: its types come from whatever is imported into it.
-    public async Task<ModelInfo> CreateAsync(string? name, CancellationToken cancellationToken = default)
+    public async Task<ModelInfo> CreateAsync(string? name, Security.AdminAccess admin, CancellationToken cancellationToken = default)
     {
+        await admin.RequireAsync(cancellationToken);
         name = name?.Trim() ?? "";
         if (name.Length == 0 || name.Length > MaxNameLength)
         {
@@ -122,8 +124,9 @@ public sealed partial class ModelCreator(ModelCatalog catalog, ILogger<ModelCrea
     }
 
     // Takes away a model made by CreateAsync that never got any data: when its first import fails, there is nothing to keep.
-    public async Task RemoveEmptyAsync(string key, CancellationToken cancellationToken = default)
+    public async Task RemoveEmptyAsync(string key, Security.AdminAccess admin, CancellationToken cancellationToken = default)
     {
+        await admin.RequireAsync(cancellationToken);
         var model = catalog.Find(key);
         if (model?.Database is null)
         {

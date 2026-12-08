@@ -98,10 +98,10 @@
 
         <GuideSection Id="around" Title="Getting around" Icon="@Icons.Material.Filled.Navigation">
             <ul class="guide-list">
-                <li><strong>The rail</strong> on the left has Home, Explore, a list for each type of record, Import, Timeline, Cleanup, Refresh (when a field is fetched from a source, for administrators), Model, this guide, Notifications and New model, along with any pages the model adds. Hover over it to read the names. When there is more than one model, the name at the top switches between them.</li>
+                <li><strong>The rail</strong> on the left has Home, Explore, a list for each type of record, Import, Timeline, Cleanup, Refresh (when a field is fetched from a source, for administrators), Model, this guide, Notifications and New model (for administrators), along with any pages the model adds. Hover over it to read the names. When there is more than one model, the name at the top switches between them.</li>
                 <li><strong>Quick-find</strong> is <kbd>Ctrl</kbd> <kbd>K</kbd>, from any page, even while typing in a box. Type part of a name to jump to that record, or the name of a page, or <em>Add</em> and a type to start a new record. <kbd>↑</kbd> <kbd>↓</kbd> choose and <kbd>Enter</kbd> goes.</li>
                 <li><strong>Every page has an address you can share.</strong> Explore and the record lists keep their state in the address bar, so copying it, or pressing <em>Copy link</em>, opens the same view for anyone who can use this model. Back leaves the page rather than undoing each click.</li>
-                <li><strong>Signing in</strong>: where your installation asks you to, the rail also has <em>Account</em>, which shows what your sign-in told the app and what you may see in each model, and <em>Sign out</em>. You may then be shown only some records or fields, and importing and the Refresh page may be limited to administrators.</li>
+                <li><strong>Signing in</strong>: where your installation asks you to, the rail also has <em>Account</em>, which shows what your sign-in told the app and what you may see in each model, and <em>Sign out</em>. You may then be shown only some records or fields, and your installation may name administrators: then only they can label records, import, change a model, make a new model or use the Refresh page, and the rest of the rail and the Model page leave those out. <em>Account</em> says whether you are one. Where no administrators are named, everyone is one.</li>
             </ul>
         </GuideSection>
 
@@ -257,7 +257,7 @@
                 Starting a new model with no description of it? Choose <em>New model</em> in the rail, name it and choose all your files at once. It is a model of its own, so none of your existing models change. Each file becomes a type named from the file
                 (<em>clients.csv</em> is <em>Client</em>), a column that holds another file's type, such as <em>client_id</em>, becomes a link, and a file of
                 two such columns is links between them. Correct anything it guessed, press <em>Check</em>, then <em>Create the model</em>.
-                Each file is an import of its own that you can undo.
+                Each file is an import of its own that you can undo. Where your installation names administrators, only they can make a model.
             </p>
             <MudText Typo="Typo.h6" HtmlTag="h3" Class="mt-3">Read text</MudText>
             <p>
@@ -290,8 +290,8 @@
             </p>
             <MudText Typo="Typo.h6" HtmlTag="h3" Class="guide-sub">Changing a model</MudText>
             <p>
-                <em>Model</em> in the rail shows the types, fields and relationships of the current model, and lets you change them.
-                Every change is checked against the data already there.
+                <em>Model</em> in the rail shows the types, fields and relationships of the current model, and lets an administrator
+                change them. Anyone else sees the model as it is, without the buttons. Every change is checked against the data already there.
             </p>
             <ul class="guide-list">
                 <li><strong>Types</strong> (<kbd>t</kbd>): add, edit or delete a type, arrange a type in levels, and add, edit, rename, delete or change the kind of its fields.</li>

@@ -129,8 +129,8 @@ what a model file says is in [models](models.md#security). Where each piece is:
 - **Labels.** `LabelRepository` changes them, in bulk or one at a time, as one history change set. `LoaderLabels` reads them
   from the model file and CSVs, and `DefaultLabels` the installation's defaults.
 - **One rule.** `VisibilityRule` states it in C#; the policies and the field policy are tested against it.
-- **Writes.** Row policies apply to them too, so a viewer can't change what they can't see. Who may do administrators' work is set by `Auth:Admin`
-  ([operations](operations.md#sign-in-openid-connect)). Writes still go through `RecordRepository.Writes`, `ImportStagingService` and the loader,
+- **Writes.** Row policies apply to them too, so a viewer can't change what they can't see. Who may do administrators' work (labelling, importing, changing or making a
+  model, Refresh) is set by `Auth:Admin` and checked by `AdminAccess` in the service doing it ([operations](operations.md#administrators)). Writes still go through `RecordRepository.Writes`, `ImportStagingService` and the loader,
   each in one transaction.
 - **Sign-in.** Built for OpenID Connect and off by default ([operations](operations.md#sign-in-openid-connect)). A deployment
   can instead add its own scheme and use `principal`. Without either, run the app only where you trust everyone who can

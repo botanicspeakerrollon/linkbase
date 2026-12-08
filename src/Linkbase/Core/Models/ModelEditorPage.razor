@@ -5,6 +5,7 @@
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
 @inject Linkbase.Core.Security.LabelRepository Labels
+@inject Linkbase.Core.Security.AdminAccess Admin
 
 <PageTitle>Model</PageTitle>
 <PageHotkeys Keys="Hotkeys" OnKey="OnHotkeyAsync" />
@@ -14,6 +15,11 @@
     The model's types, fields, relationships and link values. A type or field a domain module keeps can't be changed here;
     one it reads or writes can only be added to. Every change is checked against what's already there. If the model keeps
     history, it's listed under Recent changes on <MudLink Href="/">Home</MudLink>.
+    @if (_outline is not null && !_canEdit)
+    {
+        @* ModelEditor refuses anyone else too. *@
+        <span>Only an administrator can change it, so this shows it as it is.</span>
+    }
 </MudText>
 
 @if (_outline is null)
@@ -24,9 +30,12 @@ else
 {
     <MudTabs Elevation="1" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" ActivePanelIndex="_tab" ActivePanelIndexChanged="ChooseTabAsync">
         <MudTabPanel Text="Types (t)">
-            <MudButton OnClick="AddTypeAsync" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Class="mb-3" data-hotkey-search>
-                Add type
-            </MudButton>
+            @if (_canEdit)
+            {
+                <MudButton OnClick="AddTypeAsync" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Class="mb-3" data-hotkey-search>
+                    Add type
+                </MudButton>
+            }
             @foreach (var type in _outline.Types)
             {
                 <MudPaper Elevation="1" Class="pa-3 mb-3">
@@ -44,7 +53,7 @@ else
                             }
                             <MudText Typo="Typo.caption">@Count(type.Name) record(s)</MudText>
                         </MudStack>
-                        @if (type.Owner is null)
+                        @if (type.Owner is null && _canEdit)
                         {
                             <MudStack Row="true" Spacing="1">
                                 <MudButton OnClick="@(() => AddFieldAsync(FieldHome.OfType(type.Name)))" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add">Field</MudButton>
@@ -58,7 +67,10 @@ else
                     {
                         <MudText Typo="Typo.caption" Class="mb-2 d-block">
                             A tree by @hierarchy.By, via @type.Name @hierarchy.Via @type.Name: @string.Join(", ", hierarchy.Levels.Select(l => l.Kind))
-                            <MudButton OnClick="@(() => ClearHierarchyAsync(type))" Size="Size.Small" Variant="Variant.Text">Remove</MudButton>
+                            @if (_canEdit)
+                            {
+                                <MudButton OnClick="@(() => ClearHierarchyAsync(type))" Size="Size.Small" Variant="Variant.Text">Remove</MudButton>
+                            }
                         </MudText>
                     }
                     @if (type.Fields.Count == 0)
@@ -79,14 +91,14 @@ else
                                         <td>@(field.Multiple ? "Yes" : "")</td>
                                         <td>@field.Group</td>
                                         <td>
-                                            @if (field.Owner is null)
+                                            @if (field.Owner is null && _canEdit)
                                             {
                                                 <MudIconButton OnClick="@(() => EditFieldAsync(FieldHome.OfType(type.Name), field))" Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="@($"Edit {field.Key}")" />
                                                 <MudIconButton OnClick="@(() => RenameFieldAsync(FieldHome.OfType(type.Name), field))" Icon="@Icons.Material.Outlined.DriveFileRenameOutline" Size="Size.Small" aria-label="@($"Rename {field.Key}")" />
                                                 <MudIconButton OnClick="@(() => RetypeFieldAsync(FieldHome.OfType(type.Name), field))" Icon="@Icons.Material.Outlined.SwapHoriz" Size="Size.Small" aria-label="@($"Change {field.Key}'s type")" />
                                                 <MudIconButton OnClick="@(() => DeleteFieldAsync(FieldHome.OfType(type.Name), field))" Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" aria-label="@($"Delete {field.Key}")" />
                                             }
-                                            else
+                                            else if (field.Owner is not null)
                                             {
                                                 <MudText Typo="Typo.caption">Kept by @field.Owner</MudText>
                                             }
@@ -100,9 +112,12 @@ else
             }
         </MudTabPanel>
         <MudTabPanel Text="Relationships (r)">
-            <MudButton OnClick="AddRelationshipAsync" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Class="mb-3" Disabled="_outline.Types.Count == 0">
-                Add relationship
-            </MudButton>
+            @if (_canEdit)
+            {
+                <MudButton OnClick="AddRelationshipAsync" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Class="mb-3" Disabled="_outline.Types.Count == 0">
+                    Add relationship
+                </MudButton>
+            }
             @foreach (var rel in _outline.Relationships)
             {
                 <MudPaper Elevation="1" Class="pa-3 mb-3">
@@ -127,12 +142,15 @@ else
                             }
                             <MudText Typo="Typo.caption">@rel.Links.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) link(s)</MudText>
                         </MudStack>
-                        <MudStack Row="true" Spacing="1">
-                            <MudButton OnClick="@(() => AddFieldAsync(FieldHome.OfLink(rel.From, rel.Rel, rel.To)))" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add">Value</MudButton>
-                            <MudIconButton OnClick="@(() => EditRelationshipAsync(rel))" Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" Disabled="rel.Watched" aria-label="@($"Edit {rel.Label}")" />
-                            <MudIconButton OnClick="@(() => RenameRelationshipAsync(rel))" Icon="@Icons.Material.Outlined.DriveFileRenameOutline" Size="Size.Small" aria-label="@($"Rename {rel.Label}")" />
-                            <MudIconButton OnClick="@(() => DeleteRelationshipAsync(rel))" Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Disabled="rel.Watched" aria-label="@($"Delete {rel.Label}")" />
-                        </MudStack>
+                        @if (_canEdit)
+                        {
+                            <MudStack Row="true" Spacing="1">
+                                <MudButton OnClick="@(() => AddFieldAsync(FieldHome.OfLink(rel.From, rel.Rel, rel.To)))" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add">Value</MudButton>
+                                <MudIconButton OnClick="@(() => EditRelationshipAsync(rel))" Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" Disabled="rel.Watched" aria-label="@($"Edit {rel.Label}")" />
+                                <MudIconButton OnClick="@(() => RenameRelationshipAsync(rel))" Icon="@Icons.Material.Outlined.DriveFileRenameOutline" Size="Size.Small" aria-label="@($"Rename {rel.Label}")" />
+                                <MudIconButton OnClick="@(() => DeleteRelationshipAsync(rel))" Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Disabled="rel.Watched" aria-label="@($"Delete {rel.Label}")" />
+                            </MudStack>
+                        }
                     </MudStack>
                     @if (rel.Attributes.Count > 0)
                     {
@@ -147,10 +165,13 @@ else
                                         <td>@(attr.Required ? "Yes" : "")</td>
                                         <td>@(attr.Multiple ? "Yes" : "")</td>
                                         <td>
-                                            <MudIconButton OnClick="@(() => EditFieldAsync(FieldHome.OfLink(rel.From, rel.Rel, rel.To), attr))" Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="@($"Edit {attr.Key}")" />
-                                            <MudIconButton OnClick="@(() => RenameFieldAsync(FieldHome.OfLink(rel.From, rel.Rel, rel.To), attr))" Icon="@Icons.Material.Outlined.DriveFileRenameOutline" Size="Size.Small" aria-label="@($"Rename {attr.Key}")" />
-                                            <MudIconButton OnClick="@(() => RetypeFieldAsync(FieldHome.OfLink(rel.From, rel.Rel, rel.To), attr))" Icon="@Icons.Material.Outlined.SwapHoriz" Size="Size.Small" aria-label="@($"Change {attr.Key}'s type")" />
-                                            <MudIconButton OnClick="@(() => DeleteFieldAsync(FieldHome.OfLink(rel.From, rel.Rel, rel.To), attr))" Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" aria-label="@($"Delete {attr.Key}")" />
+                                            @if (_canEdit)
+                                            {
+                                                <MudIconButton OnClick="@(() => EditFieldAsync(FieldHome.OfLink(rel.From, rel.Rel, rel.To), attr))" Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="@($"Edit {attr.Key}")" />
+                                                <MudIconButton OnClick="@(() => RenameFieldAsync(FieldHome.OfLink(rel.From, rel.Rel, rel.To), attr))" Icon="@Icons.Material.Outlined.DriveFileRenameOutline" Size="Size.Small" aria-label="@($"Rename {attr.Key}")" />
+                                                <MudIconButton OnClick="@(() => RetypeFieldAsync(FieldHome.OfLink(rel.From, rel.Rel, rel.To), attr))" Icon="@Icons.Material.Outlined.SwapHoriz" Size="Size.Small" aria-label="@($"Change {attr.Key}'s type")" />
+                                                <MudIconButton OnClick="@(() => DeleteFieldAsync(FieldHome.OfLink(rel.From, rel.Rel, rel.To), attr))" Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" aria-label="@($"Delete {attr.Key}")" />
+                                            }
                                         </td>
                                     </tr>
                                 }

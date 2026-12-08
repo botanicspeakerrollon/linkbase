@@ -52,6 +52,40 @@ public sealed class ModelEditorPageTests(PostgresFixture fixture) : UiTestBase(f
     }
 
     [Fact]
+    public async Task Someone_who_is_not_an_administrator_sees_the_model_without_the_buttons()
+    {
+        NotAnAdministrator();
+        var cut = await OpenAsync();
+
+        Sees(cut, "Only an administrator can change it");
+        Sees(cut, "skills");
+        DoesNotSee(cut, "Add type");
+        Assert.Empty(cut.FindAll("button[aria-label^='Delete']"));
+        Assert.Empty(cut.FindAll("button[aria-label^='Rename']"));
+
+        OpenTab(cut, "Relationships (r)");
+        Sees(cut, "Person WORKS_ON Project");
+        DoesNotSee(cut, "Add relationship");
+        Assert.Empty(cut.FindAll("button[aria-label^='Delete']"));
+        Assert.Empty(cut.FindAll("button[aria-label^='Rename']"));
+
+        // The buttons are only hidden; the editor refuses on its own.
+        var refused = await Assert.ThrowsAsync<LinkbaseValidationException>(() =>
+            Services.GetRequiredService<ModelEditor>().RenameRelationshipAsync("Person", "WORKS_ON", "Project", "STAFFS"));
+        Assert.Equal(Linkbase.Core.Security.AdminAccess.RefusedMessage, refused.Message);
+    }
+
+    [Fact]
+    public async Task An_administrator_sees_the_buttons()
+    {
+        var cut = await OpenAsync();
+
+        Sees(cut, "Add type");
+        DoesNotSee(cut, "Only an administrator can change it");
+        Assert.NotEmpty(cut.FindAll("button[aria-label='Delete skills']"));
+    }
+
+    [Fact]
     public async Task Security_tab_shows_the_models_parts_and_where_grants_come_from()
     {
         var cut = await OpenAsync();

@@ -232,7 +232,7 @@ Google Workspace, or anything that publishes `/.well-known/openid-configuration`
 | `Auth:Oidc:SessionMinutes` | How long a sign-in lasts (480). A fixed length, not extended by use |
 | `Auth:Oidc:RequireHttpsMetadata` | `false` only for a provider on plain http in development |
 | `Auth:ClaimPaths` | Nested claims to read by path, such as `realm_access.roles`; each becomes a claim named by the path |
-| `Auth:Admin:Claim`, `Auth:Admin:Values` | Who may label records, import and use the Refresh page: people holding one of the values in that claim. Unset, everyone may. It doesn't limit editing records or the model |
+| `Auth:Admin:Claim`, `Auth:Admin:Values` | Who the administrators are: people holding one of the values in that claim. Unset, everyone is. See [Administrators](#administrators) for what that covers |
 | `Auth:Jwt:Audience` (`Auth:Jwt:Authority`) | Also accept the provider's bearer tokens on `/api`, beside API keys. Authority defaults to `Auth:Oidc:Authority` |
 | `Auth:Jwt:RequireHttpsMetadata` | As `Auth:Oidc:RequireHttpsMetadata`, for the tokens; it follows that setting if left out |
 
@@ -267,6 +267,39 @@ Things to know:
   provider still remembers the person.
 - The sign-in itself gets only the identity: bearer tokens on `/api` are checked for issuer, audience and expiry, and the
   user and claims are read from them the same way.
+
+## Administrators
+
+Some work is for administrators only. Who they are is set by two settings, read from whatever the sign-in sent:
+
+| Setting | Means |
+| --- | --- |
+| `Auth:Admin:Claim` | The claim to look at, such as `groups`, `roles`, or `realm_access.roles` with `Auth:ClaimPaths` |
+| `Auth:Admin:Values` | The values of that claim that make someone an administrator, as a list or comma separated |
+
+**With no claim set, everyone is an administrator.** That is the default: with `Auth:Admin:Claim` unset or blank, everyone
+who can open the app may do all of the work below. The demo (`appsettings.Demo.json`) sets no claim, so each of its example
+users can label, import and change the models. With a claim set, someone holding none of its values is not an administrator,
+a claim with no values makes nobody one, and someone who isn't signed in never is. `/account` says whether you are one.
+
+Only an administrator may:
+
+| Work | Where in the app | Refused by |
+| --- | --- | --- |
+| Label records, one at a time or several from a list | A record's page, a list | `LabelRepository` |
+| Import: read text, stage, commit, discard and undo a CSV or text import | Import (`/import`, `/import-csv`) | `CsvImportService`, `ImportStagingService` |
+| Change the model: add, change, rename or delete a type, field, relationship, link value or hierarchy | Model (`/model`) | `ModelEditor` |
+| Make a new model, and take away one whose first import failed | New model (`/new-model`, and the model switcher) | `ModelCreator` |
+| Open the Refresh page and use Refresh now | Refresh (`/refresh`) | `RefreshRepository` |
+
+Each is refused by the service that does the work, whatever the page shows, with "Only an administrator can do that". The
+rail also hides Import, New model and Refresh from anyone else, and the Model page shows them the model without its buttons.
+
+Everything else is open to everyone, within what row security lets them see: reading the model and its Security tab, adding,
+editing and deleting records and links, Cleanup, reverting a change in History, saved views and watches. Being an
+administrator says what someone may do, never what they may see: an administrator sees no more than their own grants allow
+([models](models.md#security)). The command line (`model load`, `model migrate`, `api-key create` and the rest) runs as the
+database owner and doesn't ask, so whoever can run it is in effect an administrator.
 
 ## Change hooks
 

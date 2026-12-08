@@ -10,12 +10,14 @@ using NpgsqlTypes;
 namespace Linkbase.Core.Models;
 
 // Changes a model's types, fields, relationships, link values and hierarchies from the app, so a model needs no developer
-// once it is started. Every change is checked against the records and links already there, and is refused with the reason
-// when they wouldn't fit. With row security on, an edit that rewrites or checks records or links needs the editor to see every
+// once it is started. Every change is administrators' work (AdminAccess), because one can discard values or rename what other
+// people rely on; anyone may read the outline. Every change is checked against the records and links already there, and is
+// refused with the reason when they wouldn't fit. With row security on, an edit that rewrites or checks records or links needs the editor to see every
 // one of them (RequireWholeViewAsync), because it could only reach the ones in view. Each is one transaction that also writes the audit trail (a Definition entry), so it can be read
 // back in History. A type or field that a domain module owns can't be touched, and one it reads or writes (Watched) can only
 // be added to. See docs/models.md.
-public sealed partial class ModelEditor(IDbContextFactory<LinkbaseDbContext> contextFactory, RecordHooks? hooks = null, Security.ICurrentUserAccessor? users = null)
+public sealed partial class ModelEditor(
+    IDbContextFactory<LinkbaseDbContext> contextFactory, RecordHooks? hooks = null, Security.ICurrentUserAccessor? users = null, Security.AdminAccess? admin = null)
 {
     private readonly RecordHooks _hooks = hooks ?? RecordHooks.None;
 
@@ -74,9 +76,15 @@ public sealed partial class ModelEditor(IDbContextFactory<LinkbaseDbContext> con
 
     internal static FieldType Stored(FieldSpec spec) => spec.Multiple && spec.Type == FieldType.Text ? FieldType.List : spec.Type;
 
-    // Runs the edit in one transaction with the audit trail written in it. The reason is checked first, before any work.
+    // Runs the edit in one transaction with the audit trail written in it. Every edit passes through here, so who may make it
+    // is checked here, then the reason, both before any work.
     private async Task<T> WriteAsync<T>(ChangeReason? reason, Func<LinkbaseDbContext, List<PendingChange>, Task<T>> work, CancellationToken cancellationToken)
     {
+        if (admin is not null)
+        {
+            await admin.RequireAsync(cancellationToken);
+        }
+
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var settings = await ChangeRecorder.SettingsAsync(db, cancellationToken);
         var kept = ChangeRecorder.Check(settings, reason);

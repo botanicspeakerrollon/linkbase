@@ -270,8 +270,8 @@ security hides records and links, and a field policy masks values (see [design](
 [architecture](architecture.md#where-access-control-lives)). A model with no `security` section, or with security off,
 behaves exactly as it always has.
 
-**What someone may see comes only from the labels and their grants.** Being an administrator (`Auth:Admin`) says what a
-person may do, never what they may see: counts, history, imports, notifications and every other page show an administrator
+**What someone may see comes only from the labels and their grants.** Being an administrator (`Auth:Admin`, see
+[operations](operations.md#administrators)) says what a person may do, never what they may see: counts, history, imports, notifications and every other page show an administrator
 no more than their own grants allow. So with row security on:
 
 - Counts of records and links cover only what you can see.
@@ -658,7 +658,8 @@ Files can be up to 100 MB, with commas or semicolons. The batch records the file
 ## Starting a model from CSV files
 
 The **New model** page (`/new-model`, in the rail and the model switcher) builds a model from several files at once, so a new
-customer needs no model file. It always makes a **new model with a database of its own**, named `model_<name>` and recorded in the
+customer needs no model file. It is for [administrators](operations.md#administrators) only, as is importing into the model it
+makes; for anyone else it is left out of the rail and the switcher, and refused before any database is made. It always makes a **new model with a database of its own**, named `model_<name>` and recorded in the
 `user_model` table of the default model's database; existing models are never read or written. Give it a name, choose all the
 files, and it guesses from their names and headers:
 
@@ -686,7 +687,9 @@ trades, alerts and three link files), and a README saying what each should becom
 ## Editing a model in the app
 
 **Model** (`/model`) adds, changes and removes a model's types, fields, relationships and link values without a developer or
-a model file, through `Core/Models/ModelEditor.cs`. It's checked the same way a model file is: a type's or a relationship's
+a model file, through `Core/Models/ModelEditor.cs`. Changing the model is for [administrators](operations.md#administrators)
+only, since an edit can discard values or rename what others rely on; anyone else sees the page without its buttons, and the
+editor refuses them too. With no `Auth:Admin` set, as in the demo, everyone is an administrator. It's checked the same way a model file is: a type's or a relationship's
 name follows the same rules, a choice needs 1 to 50 options, and so on. It's also checked against the records and links
 already there, which a model file never has to be, because loading one replaces them:
 
