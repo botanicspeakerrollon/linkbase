@@ -13,6 +13,7 @@
 @inject IDialogService Dialogs
 @inject Microsoft.Extensions.Logging.ILogger<ExplorePage> Log
 @inject Linkbase.Core.Timeline.TimelineRepository Times
+@inject IConfiguration Configuration
 
 <PageTitle>Explore</PageTitle>
 
@@ -24,7 +25,10 @@
         }
 
         <PatternSearchBar @ref="_searchBar" Schema="_schema" OnRun="RunPatternAsync" OnShowModel="ShowModelAsync" AutoFocus="true" />
-        <AskBox @ref="_askBox" Schema="_schema" OnAnswer="RunAnswerAsync" />
+        @if (Linkbase.Core.Extraction.ExtractionSettings.Enabled(Configuration))
+        {
+            <AskBox @ref="_askBox" Schema="_schema" OnAnswer="RunAnswerAsync" />
+        }
 
         @if (_lastPattern is not null && _paging.HasMore)
         {

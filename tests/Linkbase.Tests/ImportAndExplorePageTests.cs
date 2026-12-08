@@ -132,6 +132,22 @@ public class ExplorePageTests : UiTestBase, IClassFixture<PostgresFixture>
         return cut;
     }
 
+    [Theory]
+    [InlineData(null, 1)]
+    [InlineData("true", 1)]
+    [InlineData("false", 0)]
+    public void The_ask_box_is_only_created_when_text_reading_is_on(string? enabled, int boxes)
+    {
+        var configuration = new Microsoft.Extensions.Configuration.ConfigurationManager();
+        configuration["Extraction:Enabled"] = enabled;
+        Services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(configuration);
+
+        var cut = RenderPage<ExplorePage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("create", GraphCalls));
+        Assert.Equal(boxes, cut.FindComponents<AskBox>().Count);
+    }
+
     [Fact]
     public void Starts_empty_and_creates_the_graph()
     {

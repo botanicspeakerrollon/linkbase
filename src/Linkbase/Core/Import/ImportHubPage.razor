@@ -38,7 +38,7 @@
     protected override void OnInitialized()
     {
         // Text goes to the model provider, so an administrator can turn the ways of importing that send it off.
-        _aiEnabled = !string.Equals(Configuration["Extraction:Enabled"], "false", StringComparison.OrdinalIgnoreCase);
+        _aiEnabled = Linkbase.Core.Extraction.ExtractionSettings.Enabled(Configuration);
         _sources = CurrentModel.Domains.SelectMany(d => d.ImportSources).Where(s => _aiEnabled || !s.UsesAi).ToList();
 
         // The old CSV address still works, and opens its tab.
