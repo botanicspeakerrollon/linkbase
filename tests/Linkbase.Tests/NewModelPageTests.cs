@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using MudBlazor;
 using Npgsql;
 
 namespace Linkbase.Tests;
@@ -151,5 +152,66 @@ public sealed class NewModelPageTests(PostgresFixture fixture) : UiTestBase(fixt
         Upload(cut, ("empty.csv", ""));
 
         DoesNotSee(cut, "Check what they become");
+    }
+
+    private static Task ChooseAsync<T>(IRenderedComponent<NewModelPage> cut, Microsoft.AspNetCore.Components.EventCallback<T> changed, T value) =>
+        cut.InvokeAsync(() => changed.InvokeAsync(value));
+
+    private static MudSelect<T> Choice<T>(IRenderedComponent<NewModelPage> cut, string label, int index = 0) =>
+        cut.FindComponents<MudSelect<T>>().Where(s => s.Instance.Label == label).ElementAt(index).Instance;
+
+    private static MudTextField<string> Box(IRenderedComponent<NewModelPage> cut, string label, int index = 0) =>
+        cut.FindComponents<MudTextField<string>>().Where(s => s.Instance.Label == label).ElementAt(index).Instance;
+
+    [Fact]
+    public async Task Every_guess_can_be_corrected_and_a_bad_one_is_listed_as_a_problem()
+    {
+        var cut = await OpenAsync();
+        Upload(cut, Clients, Projects);
+        Sees(cut, "Links to other types");
+
+        // The key, the name, a field's key and type, and the link to the other type.
+        await ChooseAsync(cut, Choice<int>(cut, "Key column").ValueChanged, 0);
+        await ChooseAsync(cut, Choice<int>(cut, "Name column").ValueChanged, -1);
+        var field = cut.FindComponents<MudTextField<string>>().First(f => f.Instance.UserAttributes.ContainsKey("aria-label")).Instance;
+        await ChooseAsync(cut, field.ValueChanged, "founded_year");
+        await ChooseAsync(cut, cut.FindComponents<MudSelect<Linkbase.Data.FieldType>>().First().Instance.ValueChanged, Linkbase.Data.FieldType.Text);
+        await ChooseAsync(cut, Choice<string>(cut, "To type").ValueChanged, "Client");
+        await ChooseAsync(cut, Box(cut, "Relationship").ValueChanged, " bought by ");
+        cut.WaitForAssertion(() => Assert.Contains("BOUGHT_BY", cut.Markup, StringComparison.Ordinal));
+        Press(cut, "Check");
+        Sees(cut, "Nothing wrong found");
+
+        await ChooseAsync(cut, Box(cut, "Type").ValueChanged, "not a type name");
+        Press(cut, "Check");
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".mud-alert")));
+        DoesNotSee(cut, "Nothing wrong found");
+        Assert.True(cut.FindAll("button").First(x => x.TextContent.Trim() == "Create the model").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public async Task A_file_can_be_turned_into_links_and_its_ends_chosen()
+    {
+        var cut = await OpenAsync();
+        Upload(cut, Clients, Projects, ("assignments.csv", "client,project\nc1,p1\nc2,p2\n"));
+        Sees(cut, "assignments.csv");
+
+        await ChooseAsync(cut, Choice<string>(cut, "From type").ValueChanged, "Client");
+        await ChooseAsync(cut, Choice<string>(cut, "To type", 1).ValueChanged, "Project");
+        await ChooseAsync(cut, Choice<int>(cut, "Its key column").ValueChanged, 0);
+        await ChooseAsync(cut, Choice<int>(cut, "Its key column", 1).ValueChanged, 1);
+        await ChooseAsync(cut, Box(cut, "Relationship", 1).ValueChanged, "commissions");
+        Press(cut, "Check");
+        Sees(cut, "Nothing wrong found");
+
+        // And back to records, then to links again.
+        var kind = cut.FindComponents<MudRadioGroup<bool>>()[2].Instance;
+        await ChooseAsync(cut, kind.ValueChanged, false);
+        DoesNotSee(cut, "Nothing wrong found");
+        kind = cut.FindComponents<MudRadioGroup<bool>>()[2].Instance;
+        await ChooseAsync(cut, kind.ValueChanged, true);
+        Press(cut, "Check");
+        Sees(cut, "Nothing wrong found");
     }
 }
