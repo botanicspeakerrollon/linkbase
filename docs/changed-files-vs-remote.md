@@ -1,6 +1,6 @@
 # Changes since the live version
 
-A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 323 files changed, 22385 insertions(+), 15227 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 30 commits and five merges, not counting updates to this file.
+A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 327 files changed, 23157 insertions(+), 15227 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 35 commits and five merges, not counting updates to this file.
 
 Part 1 says what changed in terms of what people can do. Part 2 lists every changed file. Requirement ids refer to [requirements.md](requirements.md).
 
@@ -70,7 +70,7 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 
 ### Documentation, data and tests only
 
-- More tests, mainly of refresh sources, page fetching, sign-in handlers, attachments, notifications, cleanup and the timeline. A trace tree test that could fail on a redraw is fixed. A second round covers the model editor's refusals, history wording, security settings, outside server answers, record lists, the trace tree, CSV links and labels, and records the figures in [test coverage](test-coverage.md). A third covers the record page and its history, the Explore canvas and keys, the model page and the New model page.
+- More tests, mainly of refresh sources, page fetching, sign-in handlers, attachments, notifications, cleanup and the timeline. A trace tree test that could fail on a redraw is fixed. A second round covers the model editor's refusals, history wording, security settings, outside server answers, record lists, the trace tree, CSV links and labels, and records the figures in [test coverage](test-coverage.md). A third covers the record page and its history, the Explore canvas and keys, the model page and the New model page. A fourth covers file uploads, the model page, the staged import review, and the add-link and trace dialogs.
 - Whitespace fixed so that CI's formatting check passes. It was failing before these changes too.
 - New guides to [migrations](migrations.md) and to [learning the stack](learning.md), and a test that the generated migration script runs.
 - Requirements corrected in several places, and DEP-9's status reworded.
@@ -91,8 +91,8 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Docs | 25 | 8 | 17 | 0 | 0 |
 | Models | 20 | 6 | 14 | 0 | 0 |
 | Other | 56 | 45 | 10 | 1 | 0 |
-| Tests | 85 | 39 | 46 | 0 | 0 |
-| **Total** | **323** | **124** | **180** | **5** | **14** |
+| Tests | 89 | 43 | 46 | 0 | 0 |
+| **Total** | **327** | **128** | **180** | **5** | **14** |
 
 ### Core and UI
 
@@ -356,6 +356,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 
 | Status | File | Feature |
 | --- | --- | --- |
+| Added | `tests/Linkbase.Tests/AddLinkAndTraceDialogTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/AdminAccessTests.cs` | Administrators (SEC-15) |
 | Modified | `tests/Linkbase.Tests/AskTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/BrowserTests.cs` | Browser test fix |
@@ -390,6 +391,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `tests/Linkbase.Tests/MadeUpLogbook.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/MigrationScriptTests.cs` |  |
 | Modified | `tests/Linkbase.Tests/ModelCreatorTests.cs` | Administrators (SEC-15) |
+| Added | `tests/Linkbase.Tests/ModelEditorPageSecondThoughtTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/ModelEditorPageTests.cs` | Administrators (SEC-15) |
 | Added | `tests/Linkbase.Tests/ModelEditorRefusalTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/ModelExtractionTests.cs` | Core cleanup |
@@ -432,6 +434,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Added | `tests/Linkbase.Tests/SecuritySectionProblemTests.cs` | More tests |
 | Added | `tests/Linkbase.Tests/SignInHandlerTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/SnakeCaseEnumConverterTests.cs` | Core cleanup |
+| Added | `tests/Linkbase.Tests/StagedReviewDetailTests.cs` | More tests |
 | Added | `tests/Linkbase.Tests/TestLabels.cs` | Default labels |
 | Modified | `tests/Linkbase.Tests/TestModels.cs` | Default labels |
 | Added | `tests/Linkbase.Tests/TraceAndLinkImportPageTests.cs` | More tests |
@@ -440,4 +443,5 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `tests/Linkbase.Tests/UpdateAndRevertTests.cs` | Viewer lockdown (SEC-9) |
 | Added | `tests/Linkbase.Tests/UploadAnswerAndModelServerTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/UploadDownloadTests.cs` | Download fix (INT-6) |
+| Added | `tests/Linkbase.Tests/UploadFailureAndLabelTests.cs` | More tests |
 | Added | `tests/Linkbase.Tests/VulnerabilityScannerSourceKindTests.cs` | Field refresh (INT-7) |
