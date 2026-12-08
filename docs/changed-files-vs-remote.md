@@ -1,6 +1,6 @@
 # Changes since the live version
 
-A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 259 files changed, 19674 insertions(+), 14948 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 11 commits and three merges, not counting updates to this file.
+A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 265 files changed, 20171 insertions(+), 15186 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 12 commits and three merges, not counting updates to this file.
 
 Part 1 says what changed in terms of what people can do. Part 2 lists every changed file. Requirement ids refer to [requirements.md](requirements.md).
 
@@ -13,6 +13,7 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 - The history rules changed: `CountChangesInChangeSet` adds `change_set.change_count`, so a database already set up on `InitialCreate` needs `model migrate`, which also adds the new row policy where security is on.
 - All earlier migrations are replaced by one, `InitialCreate`, with no upgrade path. Drop every existing database and set it up again; backups from before can't be used either ([operations](operations.md#migration-history)). Compared with the live version, the new tables are `refresh_state` and `refresh_definition_state`, with the columns `field_definition.refresh` and `link_definition.inverse`.
 - `DropAppUser` removes the `app_user` table and the `user_id` column on records, import batches and justifications. Run `model migrate`, which also grants the remade `graph_nodes` view again where security is on.
+- With `Auth:Admin` set, only administrators can now change a model or make a new one. Unset, as in the demo, nothing changes.
 - One new page, `/refresh`. No new NuGet packages.
 
 ### New
@@ -44,6 +45,7 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 
 ### Fixed
 
+- **Only administrators change or make models (SEC-13, SEC-15).** Before, anyone could delete a type, delete a field with its values, rename a relationship or make up to 50 databases. Others now see the Model page without its buttons, and no New model. What an administrator may do is listed in [operations](operations.md#administrators). A blank `Auth:Admin:Claim` counts as unset.
 - **Attachment downloads (INT-6).** A download address now names its model, `/uploads/{model}/{id}`. Before, an attachment in any model but the first was missing, or another model's file came back. The old `/uploads/{id}` address is gone.
 - **History is kept back by the database (SEC-2).** With security on, a history entry about a record or link the viewer can't see, or one since deleted, can't be read even by a query that forgets to filter, and a viewer can't change or remove entries. Reverting a change that is partly hidden is refused (HIS-4).
 - **What a viewer can see.** An [audit of read paths](history/read-path-audit.md) found 14 places showing, or letting someone change, what their grants don't cover, importing among them. All are closed. With security on, an import is now visible only to whoever made it.
@@ -81,12 +83,12 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 
 | Area | Files | Added | Modified | Renamed | Removed |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Core and UI | 132 | 25 | 89 | 4 | 14 |
+| Core and UI | 133 | 25 | 90 | 4 | 14 |
 | Docs | 24 | 7 | 17 | 0 | 0 |
 | Models | 20 | 6 | 14 | 0 | 0 |
 | Other | 17 | 7 | 9 | 1 | 0 |
-| Tests | 66 | 28 | 38 | 0 | 0 |
-| **Total** | **259** | **73** | **167** | **5** | **14** |
+| Tests | 71 | 28 | 43 | 0 | 0 |
+| **Total** | **265** | **73** | **173** | **5** | **14** |
 
 ### Core and UI
 
@@ -158,7 +160,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Added | `src/Linkbase/Core/Refresh/_Imports.razor` | Field refresh (INT-7) |
 | Modified | `src/Linkbase/Core/RepoPaths.cs` | Fixes |
 | Modified | `src/Linkbase/Core/Security/AccountPage.razor` |  |
-| Modified | `src/Linkbase/Core/Security/AdminAccess.cs` |  |
+| Modified | `src/Linkbase/Core/Security/AdminAccess.cs` | Administrators (SEC-15) |
 | Added | `src/Linkbase/Core/Security/DefaultLabels.cs` | Default labels |
 | Modified | `src/Linkbase/Core/Security/FieldPolicy.cs` | Viewer lockdown (SEC-9) |
 | Added | `src/Linkbase/Core/Security/LabelFields.razor` | Import label (SEC-20) |
@@ -305,6 +307,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 
 | Status | File | Feature |
 | --- | --- | --- |
+| Modified | `tests/Linkbase.Tests/AdminAccessTests.cs` | Administrators (SEC-15) |
 | Modified | `tests/Linkbase.Tests/BrowserTests.cs` | Browser test fix |
 | Modified | `tests/Linkbase.Tests/ChangeRecorderCoverageTests.cs` | Default labels |
 | Modified | `tests/Linkbase.Tests/ChromiumLauncher.cs` | Browser test fix |
@@ -332,13 +335,17 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `tests/Linkbase.Tests/LogbookRepositoryTests.cs` | Viewer lockdown (SEC-9) |
 | Modified | `tests/Linkbase.Tests/MadeUpLogbook.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/MigrationScriptTests.cs` |  |
+| Modified | `tests/Linkbase.Tests/ModelCreatorTests.cs` | Administrators (SEC-15) |
+| Modified | `tests/Linkbase.Tests/ModelEditorPageTests.cs` | Administrators (SEC-15) |
 | Modified | `tests/Linkbase.Tests/ModelExtractionTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/ModelLoaderTests.cs` | Model loading |
 | Added | `tests/Linkbase.Tests/ModelRefreshTests.cs` | Field refresh (INT-7) |
 | Modified | `tests/Linkbase.Tests/ModelTests.cs` |  |
 | Modified | `tests/Linkbase.Tests/ModuleOwnedTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/NearbyChangesDialogTests.cs` | More tests |
+| Modified | `tests/Linkbase.Tests/NewModelPageTests.cs` | Administrators (SEC-15) |
 | Added | `tests/Linkbase.Tests/NotificationsPageTests.cs` | More tests |
+| Modified | `tests/Linkbase.Tests/OidcSettingsTests.cs` | Administrators (SEC-15) |
 | Modified | `tests/Linkbase.Tests/PageTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/PageTextFetcherTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/ParserEdgeCaseTests.cs` | Core cleanup |
