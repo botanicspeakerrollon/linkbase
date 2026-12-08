@@ -96,9 +96,7 @@ internal sealed class PostgresServer
     {
         var template = await TemplateAsync("migrated", MigrateAsync);
 
-        // Not pooled: every test makes a database of its own, and idle pooled connections to hundreds of them would use up
-        // the server's connections.
-        var connectionString = await CreateDatabaseAsync($"model_{Guid.NewGuid():N}", template) + ";Pooling=false";
+        var connectionString = Pooled(await CreateDatabaseAsync($"model_{Guid.NewGuid():N}", template));
 
         // Straight to Npgsql, because EF would read the braces in the JSON as parameters.
         await using var connection = new NpgsqlConnection(connectionString);
@@ -118,11 +116,22 @@ internal sealed class PostgresServer
             await new ModelLoader(new ModelFactory(connectionString), Linkbase.Domains.RegisteredDomains.Registry).LoadAsync(RepoPaths.Resolve("models/climbing/model.json"), TextWriter.Null);
             await WithoutRequiredReasonsAsync(connectionString);
         });
-        return await CreateDatabaseAsync($"model_{Guid.NewGuid():N}", template) + ";Pooling=false";
+        return Pooled(await CreateDatabaseAsync($"model_{Guid.NewGuid():N}", template));
     }
 
     // A database with no tables at all, as an app pointed at a new server would find.
-    public Task<string> CreateEmptyDatabaseAsync() => CreateDatabaseAsync($"empty_{Guid.NewGuid():N}");
+    public async Task<string> CreateEmptyDatabaseAsync() => Pooled(await CreateDatabaseAsync($"empty_{Guid.NewGuid():N}"));
+
+    // A test's own database keeps a small pool. Without one every operation opens a new connection, and on Windows the
+    // thousands of closed sockets still waiting out their time make later tests fail at random. The fixture clears the pool
+    // when it has finished with the database, and idle connections close themselves soon after in case a string derived
+    // from this one made a pool of its own, because idle connections to hundreds of databases would use up the server's.
+    private static string Pooled(string connectionString) => new NpgsqlConnectionStringBuilder(connectionString)
+    {
+        MaxPoolSize = 10,
+        ConnectionIdleLifetime = 2,
+        ConnectionPruningInterval = 1,
+    }.ConnectionString;
 
     public async Task StartAsync()
     {
@@ -196,7 +205,38 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public async Task InitializeAsync() => _server = await Server.Value;
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    // The last database this class asked for. The tests in a class run one at a time, so once another is asked for, or the
+    // class ends, its test is over. Clearing a pool that is still in use only closes each connection as it is returned.
+    private string? _database;
+
+    public Task DisposeAsync()
+    {
+        ClearPools(Interlocked.Exchange(ref _database, null));
+        return Task.CompletedTask;
+    }
+
+    private async Task<string> TrackAsync(Task<string> create)
+    {
+        var connectionString = await create;
+        ClearPools(Interlocked.Exchange(ref _database, connectionString));
+        return connectionString;
+    }
+
+    // Npgsql keeps a pool for each connection string, and the app's model catalog adds an option to the one it's given.
+    private static void ClearPools(string? connectionString)
+    {
+        if (connectionString is null)
+        {
+            return;
+        }
+
+        var asTheAppOpensIt = new NpgsqlConnectionStringBuilder(connectionString) { Options = "-c jit=off" }.ConnectionString;
+        foreach (var pool in new[] { connectionString, asTheAppOpensIt })
+        {
+            using var connection = new NpgsqlConnection(pool);
+            NpgsqlConnection.ClearPool(connection);
+        }
+    }
 
     public string ConnectionString => _server.ConnectionString;
 
@@ -204,9 +244,9 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public IDbContextFactory<LinkbaseDbContext> ContextFactory() => _server.ContextFactory();
 
-    public Task<string> CreateModelDatabaseAsync(string insertRowsSql) => _server.CreateModelDatabaseAsync(insertRowsSql);
+    public Task<string> CreateModelDatabaseAsync(string insertRowsSql) => TrackAsync(_server.CreateModelDatabaseAsync(insertRowsSql));
 
-    public Task<string> CreateClimbingDatabaseAsync() => _server.CreateClimbingDatabaseAsync();
+    public Task<string> CreateClimbingDatabaseAsync() => TrackAsync(_server.CreateClimbingDatabaseAsync());
 
-    public Task<string> CreateEmptyDatabaseAsync() => _server.CreateEmptyDatabaseAsync();
+    public Task<string> CreateEmptyDatabaseAsync() => TrackAsync(_server.CreateEmptyDatabaseAsync());
 }
