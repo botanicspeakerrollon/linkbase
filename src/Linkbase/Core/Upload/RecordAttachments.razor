@@ -2,6 +2,7 @@
 @using Linkbase.Core.Security
 @inject UploadService Uploads
 @inject IViewerResolver Viewers
+@inject Linkbase.Core.Models.CurrentModel Model
 @inject ISnackbar Snackbar
 
 @* The files attached to one record, newest first, each a download that goes through the app so the label is checked again.
@@ -22,7 +23,7 @@
                 <div class="d-flex align-center" style="gap: 8px">
                     @if (file.CanFetch)
                     {
-                        <a href="/uploads/@file.Id" download="@file.FileName" rel="noopener">@file.FileName</a>
+                        <a href="@FileDestinations.DownloadPath(Model.Info.Key, file.Id)" download="@file.FileName" rel="noopener">@file.FileName</a>
                     }
                     else
                     {

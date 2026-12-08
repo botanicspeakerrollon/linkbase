@@ -85,15 +85,8 @@ public static class ApiEndpoints
     private static async ValueTask<object?> SelectModelAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         var http = context.HttpContext;
-        var catalog = http.RequestServices.GetRequiredService<ModelCatalog>();
         var key = (string?)http.GetRouteValue("model");
-        if (catalog.Find(key) is null)
-        {
-            // Another instance may have made it since this one last looked.
-            await http.RequestServices.GetRequiredService<ModelCreator>().LoadAsync(http.RequestAborted);
-        }
-
-        if (catalog.Find(key) is null)
+        if (await http.RequestServices.GetRequiredService<ModelCreator>().FindAsync(key, http.RequestAborted) is null)
         {
             return Error(StatusCodes.Status404NotFound, "There is no such model.");
         }

@@ -1,4 +1,5 @@
 using Linkbase.Core.Extraction;
+using Linkbase.Core.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components.Authorization;
 
@@ -30,12 +31,26 @@ public static class FileDestinations
         return services;
     }
 
-    // GET /uploads/{id}: a file listed on a record, fetched from its destination on demand. Always sent as a download, never
-    // shown in the page, because the file is whatever someone uploaded. Anything the person may not see is a plain 404.
+    // Where a record page links a file to. Upload ids are numbered within each model's database, so the model is part of it.
+    public static string DownloadPath(string model, long id) =>
+        $"/uploads/{Uri.EscapeDataString(model)}/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+
+    // GET /uploads/{model}/{id}: a file listed on a record, fetched from its destination on demand. Always sent as a download, never
+    // shown in the page, because the file is whatever someone uploaded. Anything the person may not see is a plain 404, as is a
+    // model that isn't there.
     public static WebApplication MapUploadDownloads(this WebApplication app)
     {
-        app.MapGet("/uploads/{id:long}", async (long id, UploadService uploads, HttpContext context) =>
+        app.MapGet("/uploads/{model}/{id:long}", async (string model, long id, ModelCreator models, CurrentModel current, UploadService uploads, HttpContext context) =>
         {
+            // The model comes from the address and not from the switcher's cookie, so a page left open on one model still downloads
+            // from it after another tab has switched. Nothing has read the database yet, so choosing it here is in time.
+            if (await models.FindAsync(model, context.RequestAborted) is null)
+            {
+                return Results.NotFound();
+            }
+
+            current.Select(model);
+
             // This is a plain request, not a page, so nothing has told the authentication state who is asking, and asking it
             // unprompted throws. Hand it whoever the request signed in, for the identities that read it (principal, oidc, demo).
             if (context.RequestServices.GetService<AuthenticationStateProvider>() is IHostEnvironmentAuthenticationStateProvider authentication)

@@ -222,15 +222,9 @@ public static class Startup
     // The switcher in the rail comes here. The choice is kept in a cookie, and a fresh page load starts a circuit with it.
     public static WebApplication MapModelSwitcher(this WebApplication app)
     {
-        app.MapGet("/model/{key}", async (string key, ModelCatalog catalog, ModelCreator creator, HttpContext context) =>
+        app.MapGet("/model/{key}", async (string key, ModelCreator creator, HttpContext context) =>
         {
-            // Another instance may have made it since this one last looked.
-            if (catalog.Find(key) is null)
-            {
-                await creator.LoadAsync(context.RequestAborted);
-            }
-
-            if (catalog.Find(key) is null)
+            if (await creator.FindAsync(key, context.RequestAborted) is null)
             {
                 return Results.NotFound();
             }

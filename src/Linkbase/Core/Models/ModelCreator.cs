@@ -43,6 +43,24 @@ public sealed partial class ModelCreator(ModelCatalog catalog, ILogger<ModelCrea
         }
     }
 
+    // The model with this key, or null if there is none. A key this instance doesn't know is looked for again in the default
+    // model's database, because another instance may have made it since this one last looked.
+    public async Task<ModelInfo?> FindAsync(string? key, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(key))
+        {
+            return null;
+        }
+
+        if (catalog.Find(key) is { } known)
+        {
+            return known;
+        }
+
+        await LoadAsync(cancellationToken);
+        return catalog.Find(key);
+    }
+
     // The key a name becomes: lower case letters and digits, joined by dashes.
     public static string KeyFor(string name) => NotAlphanumeric().Replace(name.Trim().ToLowerInvariant(), "-").Trim('-');
 
