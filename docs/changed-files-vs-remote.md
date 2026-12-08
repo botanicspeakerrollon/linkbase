@@ -1,6 +1,6 @@
 # Changes since the live version
 
-A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 267 files changed, 20174 insertions(+), 15186 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 13 commits and three merges, not counting updates to this file.
+A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 268 files changed, 20174 insertions(+), 15186 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 14 commits and three merges, not counting updates to this file.
 
 Part 1 says what changed in terms of what people can do. Part 2 lists every changed file. Requirement ids refer to [requirements.md](requirements.md).
 
@@ -86,9 +86,9 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Core and UI | 133 | 25 | 90 | 4 | 14 |
 | Docs | 24 | 7 | 17 | 0 | 0 |
 | Models | 20 | 6 | 14 | 0 | 0 |
-| Other | 19 | 8 | 10 | 1 | 0 |
+| Other | 20 | 9 | 10 | 1 | 0 |
 | Tests | 71 | 28 | 43 | 0 | 0 |
-| **Total** | **267** | **74** | **174** | **5** | **14** |
+| **Total** | **268** | **75** | **174** | **5** | **14** |
 
 ### Core and UI
 
@@ -303,6 +303,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Renamed | `deploy/kustomize/throwaway-postgres/postgres.yaml` (was `deploy/kustomize/overlays/dev/postgres.yaml`) | OpenShift demo (DEP-11) |
 | Modified | `docker-compose.demo.yml` | Field refresh (INT-7) |
 | Added | `nuget-packages/bunit.2.13.3.nupkg` |  |
+| Added | `nuget-packages/smartreader.0.11.1.nupkg` |  |
 | Modified | `scripts/rehearse-recovery.ps1` |  |
 | Modified | `scripts/restore-db.ps1` |  |
 
