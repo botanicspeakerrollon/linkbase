@@ -87,14 +87,14 @@ for grants (MOD-6), a destination for attached files (INT-6) and an OpenTelemetr
 | **Demo visitor** | Try the app on example data with nothing to install, or at a hosted address | DEM-\* |
 | **Builder of a new model** | Stand up a model from their own CSVs with no code | MOD-\* |
 
-The stored data has one owner (**ASM-1**), but several people can use one instance. With sign-in (SEC-14), each sees what
+The stored data belongs to the instance, not to a person (**ASM-1**), and several people can use one instance. With sign-in (SEC-14), each sees what
 their grants allow (SEC-\*), has their own saved views and watches, and is named on the changes they make (HIS-9).
 
 ### 2.3 Assumptions and dependencies
 
-- **ASM-1.** Single data owner per deployed instance: records, import batches and justifications all carry
-  `AppUser.DefaultId` as their `user_id`, and signing in changes what is *visible*, not who owns it. What belongs to a person
-  is held under their signed-in id instead: saved views, watches and notifications, API keys, and the name on a change
+- **ASM-1.** The data in a model's database belongs to the instance: records, links, import batches and justifications have
+  no owner, and signing in changes what is *visible* (SEC-\*), not who owns it. What belongs to a person is held under their
+  signed-in id: saved views, watches and notifications, API keys, and the name on a change
   (HIS-9) or an import.
 - **ASM-2.** Postgres is reachable and migrated before the app serves traffic other than `/health/*`.
 - **ASM-3.** The LLM provider may be unconfigured (no `Anthropic:ApiKey`, or no `Llm:Model` with `Llm:Provider` set to `openai`); features that need it (Read text, Ask) are then unavailable, not broken.
@@ -220,7 +220,7 @@ Each requirement is independently testable. "Record" and "link" are as defined i
 | MOD-12 | S | When a model reads text (IMP-7), a hook's module shall be able to add what it knows about its types to the extraction prompt, and to remove any value it can tell is wrong from each record read, with a warning for each; the generic checks (a name or value not in the source text) run first and a hook can't loosen them. | Met |
 | MOD-13 | S | A module shall be able to add its own pages, with entries in the navigation rail and quick find. The entries shall appear only for a model that lists the module under `Domains`, and a module page shall read through repositories as the viewer (SEC-2), never through a context of its own. | Met |
 | MOD-14 | S | A module shall add no tables or views to a model's database. What it keeps shall be records and links of the generic store, with the types and fields it derives owned by the module (MOD-5, REC-6) and any derived records written through the generic derived-record writer, so history (HIS-8) and security apply to them as to any record. | Met |
-| MOD-15 | S | A module shall be able to add its own ways of importing as tabs on the Import page, for models that list it. A way that sends text to the language model shall be hidden when reading text is disabled (IMP-9). A module's file importer shall commit one undoable batch for each file (IMP-4), shall be re-runnable without duplicating records, and shall bring the module's derived records up to date, since hooks don't run for the module's own writes (MOD-9). | Met |
+| MOD-15 | S | A module shall be able to add its own ways of importing as tabs on the Import page, for models that list it. A way that sends text to the language model shall be hidden when reading text is disabled (IMP-9). A module's file importer shall commit one undoable batch for each file (IMP-4), shall be re-runnable without duplicating records, and shall bring the module's derived records up to date, since hooks don't run for the module's own writes (MOD-9). The module names the sources its importers record on batches and external ids, and the generic pages show those names (Home's recent imports, a record's ids elsewhere) without knowing the sources. | Met |
 | MOD-16 | S | A module shall be able to add command-line commands, offered each command line before the app starts and ignored when they aren't its own, so a module's batch work (such as a bulk import) runs without the web app. | Met |
 | MOD-17 | C | A module shall be able to set how its types look and are found, without changing generic code: the colour, icon and shape of its types in Explore, types whose name is another record's (so free-text search skips the name instead of matching every one), properties too long to suggest in search, and a page in the user guide linked from its front page for models that list the module. | Met |
 | MOD-18 | S | A model load shall require of a CSV file only the columns something depends on (the key, a named name column, a link's two ends, required fields and label columns), shall leave any other field it has no column for empty, and shall warn naming each such file and field. | Met |
@@ -550,3 +550,5 @@ note here.
 | 2026-12-08 | Documents checked against the code and corrected, with no change to behaviour apart from the Account page now naming the Refresh page among what an administrator may do. INT-7 and INT-5 no longer say that `model migrate` adds their tables. |
 | 2026-12-08 | SEC-2 and HIS-4 changed: with row security on, the database keeps back history entries (`change`) about records and links the viewer can't see, or that were since deleted, instead of relying on code alone, and a viewer can no longer change or remove an entry. A change set keeps its count of changes (`change_set.change_count`; run `model migrate`), so Home still leaves out the reason of a change partly hidden from the viewer, and reverting such a change is refused. |
 | 2026-12-08 | INT-6 fix: a file's download address now names its model (`GET /uploads/{model}/{id}`). Before, `GET /uploads/{id}` always read the first model, so an attachment in any other model was a 404, or the first model's file with the same number. `GET /uploads/{id}` is gone. |
+| 2026-12-08 | MOD-15: a module names its own import sources, so the generic code no longer knows UKC or Mountain Project, and climbing's vocabularies (grade systems, styles and the rest) moved into the climbing module. Home's recent imports show a source's name ("CSV", "UKC") rather than its code. The Import page still lists only staged imports, now found by their summary rather than by a list of sources. |
+| 2026-12-08 | ASM-1 reworded: the `app_user` table and the `user_id` column on records, import batches and justifications are gone (run `model migrate`). Every row carried the same owner, so nothing a person sees changes; what belongs to a person was already kept under their signed-in id. |

@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using MudBlazor;
 using Npgsql;
+using Linkbase.Domains.Climbing;
 
 namespace Linkbase.Tests;
 

@@ -2,6 +2,8 @@ using System.Text.Json.Nodes;
 using Linkbase.Data;
 using Linkbase.Domains.Climbing.Data;
 using Microsoft.EntityFrameworkCore;
+using Linkbase.Domains.Climbing.Import;
+using Linkbase.Domains.Climbing;
 
 namespace Linkbase.Tests;
 
@@ -78,8 +80,8 @@ internal static class MadeUpLogbook
             db.NodeLinks.Add(new NodeLink { SourceId = source, RelType = rel, TargetId = target, Props = (props ?? []).ToJsonString() });
         }
 
-        db.ExternalRefs.Add(new ExternalRef { NodeId = tor, NodeType = "Crag", Source = DataSource.Ukc, ExternalId = "1234", Url = "https://example.test/crag/1234" });
-        db.ExternalRefs.Add(new ExternalRef { NodeId = third, NodeType = "Ascent", Source = DataSource.MountainProject, ExternalId = "tick-9" });
+        db.ExternalRefs.Add(new ExternalRef { NodeId = tor, NodeType = "Crag", Source = ClimbingSources.Ukc, ExternalId = "1234", Url = "https://example.test/crag/1234" });
+        db.ExternalRefs.Add(new ExternalRef { NodeId = third, NodeType = "Ascent", Source = ClimbingSources.MountainProject, ExternalId = "tick-9" });
         await db.SaveChangesAsync();
 
         // The relationship counts the home page shows.

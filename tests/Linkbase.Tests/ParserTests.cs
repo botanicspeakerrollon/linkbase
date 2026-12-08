@@ -2,6 +2,7 @@ using Linkbase.Data;
 using Linkbase.Domains.Climbing.Data;
 using Linkbase.Core.Graph;
 using Linkbase.Domains.Climbing.Import;
+using Linkbase.Domains.Climbing;
 
 namespace Linkbase.Tests;
 
@@ -178,7 +179,7 @@ public class CorrectionsTests
         [new MountainProjectPartners(["Sam K"], []), new MountainProjectPartners(["Ann"], ["Test Canyon"])],
         []);
 
-    private static ParsedAscent Row(DataSource source, string[] path, string[] partners) => new()
+    private static ParsedAscent Row(string source, string[] path, string[] partners) => new()
     {
         Source = source,
         AreaPath = path,
@@ -195,18 +196,18 @@ public class CorrectionsTests
     [Fact]
     public void Renames_partners_exactly()
     {
-        var result = Rules.Apply(Row(DataSource.Ukc, ["Wales"], ["Sam", "Sammy"]));
+        var result = Rules.Apply(Row(ClimbingSources.Ukc, ["Wales"], ["Sam", "Sammy"]));
         Assert.Equal(["Sam K", "Sammy"], result.Partners);
     }
 
     [Fact]
     public void Adds_partners_to_mountain_project_ticks_by_area()
     {
-        Assert.Equal(["Sam K"], Rules.Apply(Row(DataSource.MountainProject, ["USA", "Utah"], [])).Partners);
-        Assert.Equal(["Sam K", "Ann"], Rules.Apply(Row(DataSource.MountainProject, ["USA", "Utah", "Test Canyon"], [])).Partners);
+        Assert.Equal(["Sam K"], Rules.Apply(Row(ClimbingSources.MountainProject, ["USA", "Utah"], [])).Partners);
+        Assert.Equal(["Sam K", "Ann"], Rules.Apply(Row(ClimbingSources.MountainProject, ["USA", "Utah", "Test Canyon"], [])).Partners);
     }
 
     [Fact]
     public void Leaves_ukc_rows_without_added_partners() =>
-        Assert.Empty(Rules.Apply(Row(DataSource.Ukc, ["Test Canyon"], [])).Partners);
+        Assert.Empty(Rules.Apply(Row(ClimbingSources.Ukc, ["Test Canyon"], [])).Partners);
 }

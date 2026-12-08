@@ -37,9 +37,9 @@ public sealed record StagedRef(string NodeId, string Type, string ExternalId, st
 
 // Who is importing and what, never the file's contents. AlreadyThere and Skipped only count what was left out, so a review
 // can say so.
-public sealed record StagingRequest(DataSource Source, string File, string What, ModelChanges Model, int AlreadyThere, int Skipped, IReadOnlyList<string> Notes)
+public sealed record StagingRequest(string Source, string File, string What, ModelChanges Model, int AlreadyThere, int Skipped, IReadOnlyList<string> Notes)
 {
-    public StagingRequest(DataSource source, string file, string what, ModelChanges model)
+    public StagingRequest(string source, string file, string what, ModelChanges model)
         : this(source, file, what, model, 0, 0, [])
     {
     }
@@ -59,7 +59,7 @@ public sealed record StagingRequest(DataSource Source, string File, string What,
 }
 
 public sealed record StagedBatch(
-    long Id, DataSource Source, string File, string What, ImportStatus Status, int Records, int Links, int Included, int AlreadyThere, int Skipped,
+    long Id, string Source, string File, string What, ImportStatus Status, int Records, int Links, int Included, int AlreadyThere, int Skipped,
     IReadOnlyList<string> Notes, int Added, DateTimeOffset At)
 {
     public int Items => Records + Links;

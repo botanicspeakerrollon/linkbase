@@ -29,7 +29,7 @@ public sealed record ImportSummary(
 public sealed class GenericAscentImportService(IDbContextFactory<LinkbaseDbContext> contextFactory, Linkbase.Core.Security.ICurrentUserAccessor? users = null)
 {
     public async Task<ImportSummary> ImportAsync(
-        DataSource source, string? sourceUrl, IReadOnlyList<ParsedAscent> rows, CancellationToken cancellationToken = default)
+        string source, string? sourceUrl, IReadOnlyList<ParsedAscent> rows, CancellationToken cancellationToken = default)
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         // Deliberately opened directly, so as the database owner, outside row security: only the command line reaches this,
@@ -40,12 +40,11 @@ public sealed class GenericAscentImportService(IDbContextFactory<LinkbaseDbConte
 
         long batch;
         await using (var create = new NpgsqlCommand(
-            "INSERT INTO import_batch (user_id, source, source_url, status, raw_payload, created_by, created_at, updated_at) VALUES (@user, @source, @url, 'committed', @payload, @createdBy, now(), now()) RETURNING id",
+            "INSERT INTO import_batch (source, source_url, status, raw_payload, created_by, created_at, updated_at) VALUES (@source, @url, 'committed', @payload, @createdBy, now(), now()) RETURNING id",
             connection, transaction))
         {
-            create.Parameters.Add(new NpgsqlParameter("user", NpgsqlDbType.Bigint) { Value = AppUser.DefaultId });
             create.Parameters.Add(new NpgsqlParameter("createdBy", NpgsqlDbType.Text) { Value = (object?)await users.IdAsync(cancellationToken) ?? DBNull.Value });
-            create.Parameters.Add(new NpgsqlParameter("source", NpgsqlDbType.Text) { Value = SnakeCaseEnumConverter<DataSource>.ToStore(source) });
+            create.Parameters.Add(new NpgsqlParameter("source", NpgsqlDbType.Text) { Value = source });
             create.Parameters.Add(new NpgsqlParameter("url", NpgsqlDbType.Text) { Value = (object?)sourceUrl ?? DBNull.Value });
             create.Parameters.Add(new NpgsqlParameter("payload", NpgsqlDbType.Jsonb) { Value = JsonSerializer.Serialize(rows.Select(r => r.Raw)) });
             batch = (long)(await create.ExecuteScalarAsync(cancellationToken))!;
@@ -86,7 +85,7 @@ public sealed class GenericAscentImportService(IDbContextFactory<LinkbaseDbConte
     private sealed record NewRef(string NodeId, string NodeType, string ExternalId, string? Url);
 
     // Everything in memory: a personal logbook is thousands of rows, and the checks are the same ones in the same order.
-    private sealed class Run(DataSource source)
+    private sealed class Run(string source)
     {
         private readonly Dictionary<(string NodeType, string ExternalId), string> _refs = [];
         private readonly Dictionary<(string? ParentId, string Name), string> _areas = [];
@@ -263,7 +262,7 @@ public sealed class GenericAscentImportService(IDbContextFactory<LinkbaseDbConte
                 ("style", Choice(row.Style)),
                 ("style_raw", Text(row.StyleRaw)),
                 ("notes", Text(row.Notes)),
-                ("source", Choice(source)));
+                ("source", JsonValue.Create(source)));
             _links.Add(new NewLink(ascent, "Ascent", "OF", route, "Route"));
             foreach (var name in row.Partners)
             {
@@ -314,13 +313,12 @@ public sealed class GenericAscentImportService(IDbContextFactory<LinkbaseDbConte
         public async Task WriteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long batch, CancellationToken cancellationToken)
         {
             await using (var import = await connection.BeginBinaryImportAsync(
-                "COPY node (id, user_id, type, key, name, props, import_batch_id) FROM STDIN (FORMAT BINARY)", cancellationToken))
+                "COPY node (id, type, key, name, props, import_batch_id) FROM STDIN (FORMAT BINARY)", cancellationToken))
             {
                 foreach (var node in _nodes)
                 {
                     await import.StartRowAsync(cancellationToken);
                     await import.WriteAsync(node.Id, NpgsqlDbType.Text, cancellationToken);
-                    await import.WriteAsync(AppUser.DefaultId, NpgsqlDbType.Bigint, cancellationToken);
                     await import.WriteAsync(node.Type, NpgsqlDbType.Text, cancellationToken);
                     await import.WriteAsync(node.Key, NpgsqlDbType.Text, cancellationToken);
                     await import.WriteAsync(node.Name, NpgsqlDbType.Text, cancellationToken);
@@ -355,7 +353,7 @@ public sealed class GenericAscentImportService(IDbContextFactory<LinkbaseDbConte
                     await import.StartRowAsync(cancellationToken);
                     await import.WriteAsync(r.NodeId, NpgsqlDbType.Text, cancellationToken);
                     await import.WriteAsync(r.NodeType, NpgsqlDbType.Text, cancellationToken);
-                    await import.WriteAsync(SnakeCaseEnumConverter<DataSource>.ToStore(source), NpgsqlDbType.Text, cancellationToken);
+                    await import.WriteAsync(source, NpgsqlDbType.Text, cancellationToken);
                     await import.WriteAsync(r.ExternalId, NpgsqlDbType.Text, cancellationToken);
                     if (r.Url is null)
                     {

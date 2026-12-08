@@ -153,8 +153,8 @@ public static class ChangeRecorder
         await using (var command = new NpgsqlCommand(
             """
             WITH j AS (
-                INSERT INTO justification (kind, note, source_id, source_kind, source_comment, import_batch_id, user_id, actor)
-                VALUES (@kind, nullif(@note, ''), @sourceId, @sourceKind, @sourceComment, @batch, @user, @actor) RETURNING id
+                INSERT INTO justification (kind, note, source_id, source_kind, source_comment, import_batch_id, actor)
+                VALUES (@kind, nullif(@note, ''), @sourceId, @sourceKind, @sourceComment, @batch, @actor) RETURNING id
             )
             INSERT INTO change_set (justification_id, cause_change_set_id, change_count) SELECT id, @cause, @count FROM j RETURNING id
             """, connection, transaction))
@@ -166,7 +166,6 @@ public static class ChangeRecorder
             command.Parameters.Add(new NpgsqlParameter("sourceKind", NpgsqlDbType.Text) { Value = (object?)sourceKind ?? DBNull.Value });
             command.Parameters.Add(new NpgsqlParameter("sourceComment", NpgsqlDbType.Text) { Value = (object?)sourceComment ?? DBNull.Value });
             command.Parameters.Add(new NpgsqlParameter("batch", NpgsqlDbType.Bigint) { Value = (object?)importBatchId ?? DBNull.Value });
-            command.Parameters.Add(new NpgsqlParameter("user", NpgsqlDbType.Bigint) { Value = AppUser.DefaultId });
             command.Parameters.Add(new NpgsqlParameter("actor", NpgsqlDbType.Text) { Value = (object?)actor ?? DBNull.Value });
             command.Parameters.Add(new NpgsqlParameter("cause", NpgsqlDbType.Bigint) { Value = (object?)causeChangeSetId ?? DBNull.Value });
             changeSetId = (long)(await command.ExecuteScalarAsync(cancellationToken))!;

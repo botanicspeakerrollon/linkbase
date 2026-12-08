@@ -108,7 +108,7 @@ public sealed class EverydayUseTests(PostgresFixture fixture) : IClassFixture<Po
         var lonely = await PersonAsync(world, $"Lonely {Guid.NewGuid():N}");
         await using (var db = world.Factory.CreateDbContext())
         {
-            await db.Database.ExecuteSqlRawAsync("INSERT INTO node (id, user_id, type, key, name, props) VALUES ('project:no-status', 1, 'Project', 'no-status', 'No status', '{{}}')");
+            await db.Database.ExecuteSqlRawAsync("INSERT INTO node (id, type, key, name, props) VALUES ('project:no-status', 'Project', 'no-status', 'No status', '{{}}')");
         }
 
         var unlinked = await world.Cleanup.UnlinkedAsync("Person");

@@ -9,6 +9,7 @@
 @inject SavedViewRepository SavedViews
 @using Linkbase.Core.Views
 @inject HomeRepository Overview
+@inject Linkbase.Core.DomainRegistry Domains
 @using Linkbase.Core.Home
 @using Linkbase.Core.Explore
 @using Linkbase.Core.Records
@@ -134,7 +135,7 @@ else if (_counts is not null)
                     {
                         <tr>
                             <td class="home-when">@When(import.At)</td>
-                            <td>@import.Source</td>
+                            <td>@Domains.SourceName(import.Source)</td>
                             <td>@(import.SourceUrl ?? "")</td>
                             <td>
                                 @if (import.Status == ImportStatus.Staged)

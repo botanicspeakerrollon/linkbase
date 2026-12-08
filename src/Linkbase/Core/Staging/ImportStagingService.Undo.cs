@@ -25,7 +25,7 @@ public sealed partial class ImportStagingService
             throw new LinkbaseValidationException("There's no such import.");
         }
 
-        var batch = await db.ImportBatches.SingleOrDefaultAsync(b => b.Id == batchId && b.UserId == AppUser.DefaultId && GenericSources.Contains(b.Source), cancellationToken)
+        var batch = await db.ImportBatches.SingleOrDefaultAsync(b => b.Id == batchId, cancellationToken)
             ?? throw new LinkbaseValidationException("There's no such import.");
         if (batch.Status != ImportStatus.Committed)
         {

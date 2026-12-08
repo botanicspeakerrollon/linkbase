@@ -161,12 +161,12 @@ public sealed class RowSecurityTests(PostgresFixture fixture) : IClassFixture<Po
     {
         var setup = await ConsultancyAsync();
         await using var ava = setup.For("ava.lindqvist").CreateDbContext();
-        ava.Nodes.Add(new Node { Id = "project:secret", Type = "Project", Key = "secret", Name = "Secret", Props = "{}", UserId = AppUser.DefaultId, LabelLevel = 2 });
+        ava.Nodes.Add(new Node { Id = "project:secret", Type = "Project", Key = "secret", Name = "Secret", Props = "{}", LabelLevel = 2 });
         var failure = await Assert.ThrowsAsync<DbUpdateException>(() => ava.SaveChangesAsync());
         Assert.Equal("42501", ((PostgresException)failure.InnerException!).SqlState); // row-level security violation
 
         await using var ava2 = setup.For("ava.lindqvist").CreateDbContext();
-        ava2.Nodes.Add(new Node { Id = "project:fine", Type = "Project", Key = "fine", Name = "Fine", Props = "{}", UserId = AppUser.DefaultId, LabelLevel = 1 });
+        ava2.Nodes.Add(new Node { Id = "project:fine", Type = "Project", Key = "fine", Name = "Fine", Props = "{}", LabelLevel = 1 });
         await ava2.SaveChangesAsync();
     }
 
@@ -192,8 +192,8 @@ public sealed class RowSecurityTests(PostgresFixture fixture) : IClassFixture<Po
         await using (var owner = setup.Owner())
         {
             owner.ExternalRefs.AddRange(
-                new ExternalRef { NodeId = "project:pr1", NodeType = "Project", Source = DataSource.Csv, ExternalId = "1" },
-                new ExternalRef { NodeId = "project:pr4", NodeType = "Project", Source = DataSource.Csv, ExternalId = "4" });
+                new ExternalRef { NodeId = "project:pr1", NodeType = "Project", Source = DataSources.Csv, ExternalId = "1" },
+                new ExternalRef { NodeId = "project:pr4", NodeType = "Project", Source = DataSources.Csv, ExternalId = "4" });
             await owner.SaveChangesAsync();
         }
 
@@ -262,8 +262,8 @@ public sealed class RowSecurityTests(PostgresFixture fixture) : IClassFixture<Po
         await using var db = new LinkbaseDbContext(new DbContextOptionsBuilder<LinkbaseDbContext>().UseNpgsql(connectionString).Options);
         db.NodeTypes.Add(new NodeType { Name = "T" });
         db.Nodes.AddRange(
-            new Node { Id = "t:a", Type = "T", Key = "a", Name = "A", Props = "{}", UserId = AppUser.DefaultId, LabelAny = ["Design"] },
-            new Node { Id = "t:b", Type = "T", Key = "b", Name = "B", Props = "{}", UserId = AppUser.DefaultId });
+            new Node { Id = "t:a", Type = "T", Key = "a", Name = "A", Props = "{}", LabelAny = ["Design"] },
+            new Node { Id = "t:b", Type = "T", Key = "b", Name = "B", Props = "{}" });
         var settings = await db.ModelSettings.SingleOrDefaultAsync();
         if (settings is null) { db.ModelSettings.Add(settings = new ModelSetting()); }
         settings.Security = LabelCodec.ToJson(new ModelSecurity { AnyOf = new SecurityPart { Name = "Practice" } });

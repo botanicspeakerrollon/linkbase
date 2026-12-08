@@ -133,12 +133,26 @@ public sealed class ImportStagingTests(PostgresFixture fixture) : IDisposable, I
     }
 
     [Fact]
-    public async Task Only_a_generic_sources_batches_are_handled_here()
+    public async Task Recent_imports_are_the_staged_ones_and_any_batch_can_be_undone()
     {
-        var (_, _, staging) = await ExampleAsync();
+        var (factory, importer, staging) = await ExampleAsync();
+        var staged = await importer.StageAsync(Csv("suppliers.csv", "id,name,city,rating\ns1,Acme,Bern,4\n"), Suppliers);
 
-        await Assert.ThrowsAsync<LinkbaseValidationException>(() =>
-            staging.StageAsync(new StagingRequest(DataSource.Manual, "x", "x", ModelChanges.None), [], []));
+        // A batch a domain loaded and committed itself, as climbing's logbook loads do, from a source the core doesn't know.
+        long loaded;
+        await using (var db = factory.CreateDbContext())
+        {
+            var batch = new ImportBatch { Source = "elsewhere", Status = ImportStatus.Committed, RawPayload = "[]" };
+            db.ImportBatches.Add(batch);
+            await db.SaveChangesAsync();
+            loaded = batch.Id;
+        }
+
+        Assert.Equal([staged], (await staging.RecentAsync(5)).Select(b => b.Id));
+        var found = (await staging.GetAsync(loaded))!;
+        Assert.Equal(("elsewhere", "elsewhere"), (found.Source, found.File));
+        await staging.UndoAsync(loaded);
+        Assert.Equal(ImportStatus.Undone, (await staging.GetAsync(loaded))!.Status);
         Assert.Null(await staging.GetAsync(12345));
     }
 

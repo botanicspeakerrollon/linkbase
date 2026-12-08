@@ -137,4 +137,4 @@ Until a database is migrated, `/health/ready` reports it and the Home page says 
 The migrations were last replaced by a single `InitialCreate` on 2026-12-08, with no way to upgrade a database made before
 ([operations](operations.md#migration-history)). That is only acceptable while no database that matters exists. Agree it
 with everyone first, since every database has to be recreated. Carry the hand-written SQL into the new migration (the search
-function, the views, the first `app_user` row and what `Down` drops) and compare the new schema with the old.
+function, the views and what `Down` drops) and compare the new schema with the old.

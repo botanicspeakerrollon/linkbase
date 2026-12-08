@@ -55,7 +55,7 @@ public sealed class GenericImportTests : IDisposable, IClassFixture<PostgresFixt
         await using var db = generic.CreateDbContext();
         Assert.True(await db.Nodes.AnyAsync(n => n.Type == "Ascent"));
         Assert.True(await db.Nodes.AnyAsync(n => n.Type == "Trip"));
-        Assert.True(await db.ExternalRefs.AnyAsync(r => r.Source == DataSource.Ukc));
+        Assert.True(await db.ExternalRefs.AnyAsync(r => r.Source == ClimbingSources.Ukc));
 
         // Every ascent is of a route, every route is at a crag and every crag is in an area, as the model requires.
         Assert.False(await db.Nodes.AnyAsync(n => n.Type == "Ascent" && !db.NodeLinks.Any(l => l.SourceId == n.Id && l.RelType == "OF")));
@@ -85,7 +85,7 @@ public sealed class GenericImportTests : IDisposable, IClassFixture<PostgresFixt
         await TestModels.LoadAsync(generic, InRoot("models/climbing/model.json"), TextWriter.Null);
         var importer = new GenericAscentImportService(generic);
         using var reader = new StreamReader(InRoot("data/samples/import.csv"));
-        var summary = await importer.ImportAsync(DataSource.Ukc, null, UkcParser.Parse(reader).ToList());
+        var summary = await importer.ImportAsync(ClimbingSources.Ukc, null, UkcParser.Parse(reader).ToList());
 
         await new ImportStagingService(generic).UndoAsync(summary.BatchId);
 

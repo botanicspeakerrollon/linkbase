@@ -138,8 +138,6 @@ public class Node : ITimestamped
     // stop:8503000. It stays the same when a model is reloaded, so saved views still line up.
     public required string Id { get; set; }
 
-    public long UserId { get; set; }
-    public AppUser User { get; set; } = null!;
     public required string Type { get; set; }
     public NodeType NodeType { get; set; } = null!;
     public required string Key { get; set; }

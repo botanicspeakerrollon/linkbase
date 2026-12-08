@@ -81,26 +81,6 @@ namespace Linkbase.Data.Migrations
                     b.ToTable("api_key");
                 });
 
-            modelBuilder.Entity("Linkbase.Data.AppUser", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<string>("DisplayName")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("display_name");
-
-                    b.HasKey("Id")
-                        .HasName("pk_app_user");
-
-                    b.ToTable("app_user");
-                });
-
             modelBuilder.Entity("Linkbase.Data.Change", b =>
                 {
                     b.Property<long>("Id")
@@ -463,10 +443,6 @@ namespace Linkbase.Data.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("props");
 
-                    b.Property<long>("UserId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("user_id");
-
                     b.ToTable((string)null);
 
                     b.ToView("graph_nodes", (string)null);
@@ -577,15 +553,8 @@ namespace Linkbase.Data.Migrations
                         .HasColumnName("updated_at")
                         .HasDefaultValueSql("now()");
 
-                    b.Property<long>("UserId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("user_id");
-
                     b.HasKey("Id")
                         .HasName("pk_import_batch");
-
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_import_batch_user_id");
 
                     b.ToTable("import_batch");
                 });
@@ -634,18 +603,11 @@ namespace Linkbase.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("source_kind");
 
-                    b.Property<long>("UserId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("user_id");
-
                     b.HasKey("Id")
                         .HasName("pk_justification");
 
                     b.HasIndex("ImportBatchId")
                         .HasDatabaseName("ix_justification_import_batch_id");
-
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_justification_user_id");
 
                     b.ToTable("justification");
                 });
@@ -866,10 +828,6 @@ namespace Linkbase.Data.Migrations
                         .HasColumnName("updated_at")
                         .HasDefaultValueSql("now()");
 
-                    b.Property<long>("UserId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("user_id");
-
                     b.HasKey("Id")
                         .HasName("pk_node");
 
@@ -887,9 +845,6 @@ namespace Linkbase.Data.Migrations
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchText"), "gin");
                     NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("SearchText"), new[] { "gin_trgm_ops" });
-
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_node_user_id");
 
                     b.HasIndex("Type", "Key")
                         .IsUnique()
@@ -1595,18 +1550,6 @@ namespace Linkbase.Data.Migrations
                     b.Navigation("NodeType");
                 });
 
-            modelBuilder.Entity("Linkbase.Data.ImportBatch", b =>
-                {
-                    b.HasOne("Linkbase.Data.AppUser", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_import_batch_app_user_user_id");
-
-                    b.Navigation("User");
-                });
-
             modelBuilder.Entity("Linkbase.Data.Justification", b =>
                 {
                     b.HasOne("Linkbase.Data.ImportBatch", "ImportBatch")
@@ -1615,16 +1558,7 @@ namespace Linkbase.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_justification_import_batch_import_batch_id");
 
-                    b.HasOne("Linkbase.Data.AppUser", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_justification_app_user_user_id");
-
                     b.Navigation("ImportBatch");
-
-                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Linkbase.Data.LinkAttribute", b =>
@@ -1675,18 +1609,9 @@ namespace Linkbase.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_node_node_type_type");
 
-                    b.HasOne("Linkbase.Data.AppUser", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_node_app_user_user_id");
-
                     b.Navigation("ImportBatch");
 
                     b.Navigation("NodeType");
-
-                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Linkbase.Data.NodeLink", b =>

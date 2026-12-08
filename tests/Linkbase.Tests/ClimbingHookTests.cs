@@ -6,6 +6,7 @@ using Linkbase.Data;
 using Linkbase.Domains.Climbing.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Linkbase.Domains.Climbing;
 
 namespace Linkbase.Tests;
 

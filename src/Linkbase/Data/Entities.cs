@@ -15,20 +15,10 @@ public abstract class ImportedEntity : ITimestamped
     public ImportBatch? ImportBatch { get; set; }
 }
 
-public class AppUser
-{
-    // The single user seeded by the first migration.
-    public const long DefaultId = 1;
-
-    public long Id { get; set; }
-    public required string DisplayName { get; set; }
-}
-
 // Rows of the graph_nodes and graph_edges views. Props is built from named columns in the view.
 public class GraphNodeRow
 {
     public required string NodeId { get; set; }
-    public long UserId { get; set; }
     public required string Label { get; set; }
     public required string Name { get; set; }
     public required string Props { get; set; }
@@ -72,7 +62,8 @@ public class ExternalRef : ImportedEntity
     // The node's type is kept with its id because a source's ids are only unique per kind of thing.
     public required string NodeType { get; set; }
 
-    public DataSource Source { get; set; }
+    // Where the id is from, such as csv (DataSources) or a domain's own.
+    public required string Source { get; set; }
     public required string ExternalId { get; set; }
     public string? Url { get; set; }
 }
@@ -92,14 +83,13 @@ public class NodePropertyLabel
 public class ImportBatch : ITimestamped
 {
     public long Id { get; set; }
-    public long UserId { get; set; }
-    public AppUser User { get; set; } = null!;
-    public DataSource Source { get; set; }
+    // What it came from, such as csv (DataSources) or a domain's own.
+    public required string Source { get; set; }
     public string? SourceUrl { get; set; }
     public ImportStatus Status { get; set; }
     public string? RawPayload { get; set; }
 
-    // Who ran the import (CurrentUser.Id), or null when nobody was identified. The batch still belongs to the one data owner (UserId).
+    // Who ran the import (CurrentUser.Id), or null when nobody was identified.
     public string? CreatedBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

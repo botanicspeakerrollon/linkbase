@@ -63,10 +63,11 @@ src/Linkbase/
     IDomainModule.cs    What a domain plugs in
   Data/                 The one LinkbaseDbContext, entities, enums, and the migrations ([schema](schema.md) lists them)
   Domains/Climbing/     Everything climbing-specific
-    ClimbingDomain.cs   The IDomainModule: nav items, label styles, services, command-line commands
+    ClimbingDomain.cs   The IDomainModule: nav items, label styles, import sources, services, command-line commands
+    ClimbingEnums.cs    Climbing's vocabularies: area kinds, grade systems, disciplines, styles, date precision
     Data/               ClimbingRecordHook, GradeRanking, trips (TripBuilder, GenericTripService), LogbookRepository,
                         InsightsRepository
-    Import/             UKC and Mountain Project parsers, corrections, GenericAscentImportService and its commands
+    Import/             UKC and Mountain Project parsers and their sources (ClimbingSources), corrections, GenericAscentImportService and its commands
     Features/           Pages: Logbook, Insights, and the climbing guide
   wwwroot/js/           graph.js (draws the graph and reports clicks), hotkeys.js, download.js
 models/                 Model files (JSON plus CSV): climbing, climbing-demo, consultancy, swiss-rail, linkbase-code, archimate and financial-demo

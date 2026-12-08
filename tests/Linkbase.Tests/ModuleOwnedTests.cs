@@ -319,8 +319,8 @@ public sealed class ModuleOwnedTests(PostgresFixture fixture) : IDisposable, ICl
     public async Task The_module_replaces_its_derived_records_and_links_in_one_go()
     {
         var (factory, records) = await LoadAsync();
-        var refs = new ExternalRefRepository(factory);
-        await refs.AddAsync("trip:t1", DataSource.Manual, "old-trip");
+        var refs = new ExternalRefRepository(factory, Linkbase.Domains.RegisteredDomains.Registry);
+        await refs.AddAsync("trip:t1", DataSources.Csv, "old-trip");
 
         var count = await records.ReplaceDerivedAsync("Climbing", "Trip",
             [
@@ -344,14 +344,14 @@ public sealed class ModuleOwnedTests(PostgresFixture fixture) : IDisposable, ICl
         }
 
         // A record that's replaced by itself keeps its refs. One that goes loses them.
-        Assert.Null(await refs.FindNodeAsync(DataSource.Manual, "Trip", "old-trip"));
-        await refs.AddAsync("trip:2024-wales", DataSource.Manual, "wales");
+        Assert.Null(await refs.FindNodeAsync(DataSources.Csv, "Trip", "old-trip"));
+        await refs.AddAsync("trip:2024-wales", DataSources.Csv, "wales");
         await records.ReplaceDerivedAsync("Climbing", "Trip", [new DerivedRecord("2024-wales", "Wales, May 2024", new Dictionary<string, string?>())], []);
-        Assert.Equal("trip:2024-wales", await refs.FindNodeAsync(DataSource.Manual, "Trip", "wales"));
+        Assert.Equal("trip:2024-wales", await refs.FindNodeAsync(DataSources.Csv, "Trip", "wales"));
 
         await records.ReplaceDerivedAsync("Climbing", "Trip", [], []);
         Assert.Equal(0, (await records.ListAsync("Trip", null, 0, 10)).Total);
-        Assert.Null(await refs.FindNodeAsync(DataSource.Manual, "Trip", "wales"));
+        Assert.Null(await refs.FindNodeAsync(DataSources.Csv, "Trip", "wales"));
         Assert.Equal(0, await LinksCountedAsync(factory, "ON_TRIP"));
     }
 

@@ -7,6 +7,7 @@ using Linkbase.Core.Records;
 using Linkbase.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Linkbase.Domains.Climbing.Import;
 
 namespace Linkbase.Tests;
 
@@ -141,8 +142,8 @@ public sealed class RecordRepositoryTests(PostgresFixture fixture) : IClassFixtu
             """
             INSERT INTO node_type (name, sort_order) VALUES ('Hub', 1), ('Spoke', 2);
             INSERT INTO link_definition (source_type, rel_type, target_type) VALUES ('Spoke', 'TO', 'Hub');
-            INSERT INTO node (id, user_id, type, key, name, props) VALUES ('hub:1', 1, 'Hub', '1', 'Centre', '{}');
-            INSERT INTO node (id, user_id, type, key, name, props) SELECT 'spoke:' || i, 1, 'Spoke', i::text, 'Spoke ' || lpad(i::text, 2, '0'), '{}' FROM generate_series(1, 30) i;
+            INSERT INTO node (id, type, key, name, props) VALUES ('hub:1', 'Hub', '1', 'Centre', '{}');
+            INSERT INTO node (id, type, key, name, props) SELECT 'spoke:' || i, 'Spoke', i::text, 'Spoke ' || lpad(i::text, 2, '0'), '{}' FROM generate_series(1, 30) i;
             INSERT INTO node_link (source_id, rel_type, target_id) SELECT 'spoke:' || i, 'TO', 'hub:1' FROM generate_series(1, 30) i;
             """));
 
@@ -300,8 +301,8 @@ public sealed class RecordRepositoryTests(PostgresFixture fixture) : IClassFixtu
             """
             INSERT INTO node_type (name, sort_order) VALUES ('Thing', 1);
             INSERT INTO field_definition (node_type_name, key, type) VALUES ('Thing', 'size', 'number'), ('Thing', 'colour', 'text');
-            INSERT INTO node (id, user_id, type, key, name, props, created_at, updated_at)
-            VALUES ('thing:1', 1, 'Thing', '1', 'Old', '{"size": 3, "colour": "red", "legacy": "kept"}', now() - interval '1 day', now() - interval '1 day');
+            INSERT INTO node (id, type, key, name, props, created_at, updated_at)
+            VALUES ('thing:1', 'Thing', '1', 'Old', '{"size": 3, "colour": "red", "legacy": "kept"}', now() - interval '1 day', now() - interval '1 day');
             """));
         var records = new RecordRepository(factory, Linkbase.Core.Records.RecordHooks.None, Linkbase.Core.Security.FieldPolicy.Unrestricted);
 
@@ -406,24 +407,24 @@ public sealed class RecordRepositoryTests(PostgresFixture fixture) : IClassFixtu
     public async Task External_ids_find_their_record_and_go_with_it()
     {
         var (factory, records) = await ExampleAsync();
-        var refs = new ExternalRefRepository(factory);
+        var refs = new ExternalRefRepository(factory, Linkbase.Domains.RegisteredDomains.Registry);
         var key = await records.CreateAsync("Person", null, TestModels.Person("New starter"));
         var id = $"person:{key}";
 
-        await refs.AddAsync(id, DataSource.Ukc, " 123 ", "https://example.test/people/123");
-        await refs.AddAsync(id, DataSource.Ukc, "123");
-        await refs.AddAsync("project:pr1", DataSource.Ukc, "123");
-        Assert.Equal([(DataSource.Ukc, "123", "https://example.test/people/123")], (await refs.RefsAsync(id)).Select(r => (r.Source, r.ExternalId, r.Url)));
-        Assert.Equal(id, await refs.FindNodeAsync(DataSource.Ukc, "Person", "123"));
-        Assert.Equal("project:pr1", await refs.FindNodeAsync(DataSource.Ukc, "Project", "123"));
-        Assert.Null(await refs.FindNodeAsync(DataSource.MountainProject, "Person", "123"));
+        await refs.AddAsync(id, ClimbingSources.Ukc, " 123 ", "https://example.test/people/123");
+        await refs.AddAsync(id, ClimbingSources.Ukc, "123");
+        await refs.AddAsync("project:pr1", ClimbingSources.Ukc, "123");
+        Assert.Equal([(ClimbingSources.Ukc, "123", "https://example.test/people/123")], (await refs.RefsAsync(id)).Select(r => (r.Source, r.ExternalId, r.Url)));
+        Assert.Equal(id, await refs.FindNodeAsync(ClimbingSources.Ukc, "Person", "123"));
+        Assert.Equal("project:pr1", await refs.FindNodeAsync(ClimbingSources.Ukc, "Project", "123"));
+        Assert.Null(await refs.FindNodeAsync(ClimbingSources.MountainProject, "Person", "123"));
 
-        Assert.Contains("Another Person already has the UKC id 123", (await Assert.ThrowsAsync<LinkbaseValidationException>(() => refs.AddAsync("person:p1", DataSource.Ukc, "123"))).Message);
-        Assert.Contains("no longer exists", (await Assert.ThrowsAsync<LinkbaseValidationException>(() => refs.AddAsync("person:nope", DataSource.Ukc, "9"))).Message);
+        Assert.Contains("Another Person already has the UKC id 123", (await Assert.ThrowsAsync<LinkbaseValidationException>(() => refs.AddAsync("person:p1", ClimbingSources.Ukc, "123"))).Message);
+        Assert.Contains("no longer exists", (await Assert.ThrowsAsync<LinkbaseValidationException>(() => refs.AddAsync("person:nope", ClimbingSources.Ukc, "9"))).Message);
 
         await records.DeleteAsync(id);
-        Assert.Null(await refs.FindNodeAsync(DataSource.Ukc, "Person", "123"));
-        Assert.Equal("project:pr1", await refs.FindNodeAsync(DataSource.Ukc, "Project", "123"));
+        Assert.Null(await refs.FindNodeAsync(ClimbingSources.Ukc, "Person", "123"));
+        Assert.Equal("project:pr1", await refs.FindNodeAsync(ClimbingSources.Ukc, "Project", "123"));
 
         var other = (await refs.RefsAsync("project:pr1")).Single();
         await refs.RemoveAsync(other.Id);
@@ -434,8 +435,8 @@ public sealed class RecordRepositoryTests(PostgresFixture fixture) : IClassFixtu
     public async Task Reloading_a_model_drops_its_nodes_and_their_refs()
     {
         var (factory, _) = await ExampleAsync();
-        var refs = new ExternalRefRepository(factory);
-        await refs.AddAsync("person:p1", DataSource.Ukc, "1");
+        var refs = new ExternalRefRepository(factory, Linkbase.Domains.RegisteredDomains.Registry);
+        await refs.AddAsync("person:p1", ClimbingSources.Ukc, "1");
 
         await TestModels.LoadAsync(factory, Example, TextWriter.Null);
 
@@ -553,8 +554,8 @@ public sealed class RecordPageTests(PostgresFixture fixture) : UiTestBase(fixtur
     {
         await UseExampleAsync();
         var refs = Services.GetRequiredService<ExternalRefRepository>();
-        await refs.AddAsync("person:p4", DataSource.Ukc, "4401", "https://example.test/people/4401");
-        await refs.AddAsync("person:p4", DataSource.MountainProject, "7702", "javascript:alert(1)");
+        await refs.AddAsync("person:p4", ClimbingSources.Ukc, "4401", "https://example.test/people/4401");
+        await refs.AddAsync("person:p4", ClimbingSources.MountainProject, "7702", "javascript:alert(1)");
 
         var cut = RenderPage<RecordPage>(p => p.Add(x => x.Type, "Person").Add(x => x.Key, "p4"));
 

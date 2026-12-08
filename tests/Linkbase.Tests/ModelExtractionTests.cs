@@ -278,7 +278,7 @@ public sealed class ModelExtractionServiceTests(PostgresFixture fixture) : IClas
         var batch = await service.ExtractFromTextAsync(Text, "https://example.test/article", null, CancellationToken.None);
 
         var staged = (await staging.GetAsync(batch))!;
-        Assert.Equal(DataSource.Ai, staged.Source);
+        Assert.Equal(DataSources.Ai, staged.Source);
         Assert.Equal("https://example.test/article", staged.File);
         Assert.Equal(2, staged.Records);
         Assert.Equal(3, staged.Links);
@@ -378,7 +378,7 @@ public sealed class ModelExtractionServiceTests(PostgresFixture fixture) : IClas
             [new ExtractedRecord("Client", "Acme Co", [])], []));
         await using (var db = factory.CreateDbContext())
         {
-            db.Nodes.Add(new Node { Id = "client:acme-co", UserId = AppUser.DefaultId, Type = "Client", Key = "acme-co", Name = "Zebra Holdings", Props = "{}" });
+            db.Nodes.Add(new Node { Id = "client:acme-co", Type = "Client", Key = "acme-co", Name = "Zebra Holdings", Props = "{}" });
             await db.SaveChangesAsync();
         }
 
@@ -399,7 +399,7 @@ public sealed class ModelExtractionServiceTests(PostgresFixture fixture) : IClas
 
         Assert.Contains("Nothing in the text", error.Message, StringComparison.Ordinal);
         await using var db = factory.CreateDbContext();
-        Assert.False(await db.ImportBatches.AnyAsync(b => b.Source == DataSource.Ai));
+        Assert.False(await db.ImportBatches.AnyAsync(b => b.Source == DataSources.Ai));
     }
 
     [Fact]

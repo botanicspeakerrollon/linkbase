@@ -89,7 +89,6 @@ Every database has the same tables, because there's one schema. A model only fil
 | `graph_nodes`, `graph_edges` | Views of the generic store as one graph. Explore reads these |
 | `saved_view` | Named states of Explore and record lists, some pinned to Home; an Explore view can also pin its canvas positions |
 | `import_batch` | Each import, so it can be undone. A CSV import's file name and counts are in `raw_payload` |
-| `app_user` | The one owner of the stored data, not a list of the people who sign in |
 | `staged_item` | What an import is holding for review |
 | `justification`, `change_set`, `change` | The history: why, what was saved together, and each thing that changed |
 | `change_event`, `hook_position` | What change hooks are told, and how far each has got |

@@ -230,7 +230,7 @@ public sealed class HierarchyTests(PostgresFixture fixture) : IDisposable, IClas
 
     private static StagedLink InArea(string child, string parent) => new("Area", "IN", $"area:{child}", "Area", $"area:{parent}");
 
-    private static StagingRequest Request() => new(DataSource.Csv, "areas.csv", "areas", ModelChanges.None);
+    private static StagingRequest Request() => new(DataSources.Csv, "areas.csv", "areas", ModelChanges.None);
 
     [Fact]
     public async Task Committing_an_import_follows_the_hierarchy()

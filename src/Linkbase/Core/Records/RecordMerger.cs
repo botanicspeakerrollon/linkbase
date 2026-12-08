@@ -26,7 +26,7 @@ public sealed class RecordMerger(IDbContextFactory<LinkbaseDbContext> contextFac
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var settings = await ChangeRecorder.SettingsAsync(db, cancellationToken);
         var kept = ChangeRecorder.Check(settings, reason);
-        var nodes = await db.Nodes.Where(n => (n.Id == keepId || n.Id == dropId) && n.UserId == AppUser.DefaultId).ToListAsync(cancellationToken);
+        var nodes = await db.Nodes.Where(n => n.Id == keepId || n.Id == dropId).ToListAsync(cancellationToken);
         var keep = nodes.FirstOrDefault(n => n.Id == keepId) ?? throw new LinkbaseValidationException("One of the records no longer exists.");
         var drop = nodes.FirstOrDefault(n => n.Id == dropId) ?? throw new LinkbaseValidationException("One of the records no longer exists.");
         if (keep.Type != drop.Type)
@@ -112,7 +112,7 @@ public sealed class RecordMerger(IDbContextFactory<LinkbaseDbContext> contextFac
         var refs = await db.ExternalRefs.Where(r => r.NodeId == dropId).ToListAsync(cancellationToken);
         foreach (var external in refs)
         {
-            var sourceName = SnakeCaseEnumConverter<DataSource>.ToStore(external.Source);
+            var sourceName = external.Source;
             logged.Add(new PendingChange(ChangeEntityKind.ExternalRef, dropId, ChangeOp.Delete, sourceName, OldValue: external.ExternalId));
             logged.Add(new PendingChange(ChangeEntityKind.ExternalRef, keepId, ChangeOp.Create, sourceName, NewValue: external.ExternalId));
             external.NodeId = keepId;
@@ -145,7 +145,7 @@ public sealed class RecordMerger(IDbContextFactory<LinkbaseDbContext> contextFac
         }
 
         await db.NodePropertyLabels.Where(l => l.NodeId == dropId).ExecuteDeleteAsync(cancellationToken);
-        await db.Nodes.Where(n => n.Id == dropId && n.UserId == AppUser.DefaultId).ExecuteDeleteAsync(cancellationToken);
+        await db.Nodes.Where(n => n.Id == dropId).ExecuteDeleteAsync(cancellationToken);
         var changeSet = await ChangeRecorder.WriteAsync(db, settings, JustificationKind.Manual, kept, logged, actor: await users.IdAsync(cancellationToken), cancellationToken: cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         await hooks.AfterChangeAsync(changes, changeSet, cancellationToken);

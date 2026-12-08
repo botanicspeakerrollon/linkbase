@@ -1,14 +1,13 @@
 using Linkbase.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Linkbase.Domains.Climbing.Import;
 
 namespace Linkbase.Tests;
 
 [Trait("Category", "Database")]
 public class SchemaTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 {
-    private const long DefaultUserId = 1;
-
     private static string Unique(string name) => $"{name} {Guid.NewGuid():N}";
 
     // SaveChanges wraps the Postgres error in a DbUpdateException; ExecuteDelete throws it directly.
@@ -18,14 +17,6 @@ public class SchemaTests(PostgresFixture fixture) : IClassFixture<PostgresFixtur
         var postgresException = exception as PostgresException ?? exception?.InnerException as PostgresException;
         Assert.NotNull(postgresException);
         Assert.Equal(constraint, postgresException.ConstraintName);
-    }
-
-    [Fact]
-    public async Task Migration_seeds_the_single_user()
-    {
-        await using var db = fixture.CreateContext();
-        var user = await db.Users.AsNoTracking().SingleAsync(u => u.Id == DefaultUserId);
-        Assert.False(string.IsNullOrWhiteSpace(user.DisplayName));
     }
 
     [Fact]
@@ -66,12 +57,12 @@ public class SchemaTests(PostgresFixture fixture) : IClassFixture<PostgresFixtur
         var externalId = Unique("123");
         await using var db = fixture.CreateContext();
         db.ExternalRefs.AddRange(
-            new ExternalRef { NodeId = "crag:1", NodeType = "Crag", Source = DataSource.Ukc, ExternalId = externalId },
-            new ExternalRef { NodeId = "route:1", NodeType = "Route", Source = DataSource.Ukc, ExternalId = externalId });
+            new ExternalRef { NodeId = "crag:1", NodeType = "Crag", Source = ClimbingSources.Ukc, ExternalId = externalId },
+            new ExternalRef { NodeId = "route:1", NodeType = "Route", Source = ClimbingSources.Ukc, ExternalId = externalId });
         await db.SaveChangesAsync();
 
         await using var duplicate = fixture.CreateContext();
-        duplicate.ExternalRefs.Add(new ExternalRef { NodeId = "crag:2", NodeType = "Crag", Source = DataSource.Ukc, ExternalId = externalId });
+        duplicate.ExternalRefs.Add(new ExternalRef { NodeId = "crag:2", NodeType = "Crag", Source = ClimbingSources.Ukc, ExternalId = externalId });
         await AssertViolatesAsync("ix_external_ref_source_node_type_external_id", () => duplicate.SaveChangesAsync());
     }
 

@@ -2,6 +2,7 @@
 @inject Linkbase.Core.Explore.GraphStyles Styles
 @inject IRecordRepository Records
 @inject ExternalRefRepository Refs
+@inject DomainRegistry Domains
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
@@ -121,7 +122,7 @@ else if (_record is not null && _type is not null)
             @foreach (var reference in _refs)
             {
                 <tr>
-                    <th scope="row">@ExternalRefRepository.SourceName(reference.Source) id</th>
+                    <th scope="row">@Domains.SourceName(reference.Source) id</th>
                     <td>
                         @if (Uri.TryCreate(reference.Url, UriKind.Absolute, out var url) && url.Scheme is "http" or "https")
                         {

@@ -140,7 +140,7 @@ public sealed class GraphRepository(IDbContextFactory<LinkbaseDbContext> context
         var hidden = await HiddenAsync(db, cancellationToken);
         var term = text.Trim();
         var pattern = $"%{term}%";
-        var query = db.GraphNodes.AsNoTracking().Where(n => n.UserId == AppUser.DefaultId);
+        var query = db.GraphNodes.AsNoTracking();
         if (labels is { Count: > 0 })
         {
             query = query.Where(n => labels.Contains(n.Label));
@@ -214,8 +214,7 @@ public sealed class GraphRepository(IDbContextFactory<LinkbaseDbContext> context
                       AND ({relTypes} IS NULL OR e.rel_type = ANY({relTypes}))
                 ) linked
                 JOIN graph_nodes n0 ON n0.node_id = linked.other
-                WHERE n0.user_id = {Add(AppUser.DefaultId, NpgsqlDbType.Bigint)}
-                  AND n0.node_id <> ALL({Add(exclude.ToArray(), NpgsqlDbType.Array | NpgsqlDbType.Text)})
+                WHERE n0.node_id <> ALL({Add(exclude.ToArray(), NpgsqlDbType.Array | NpgsqlDbType.Text)})
                   AND {conditions}
             )
             SELECT node_id AS "NodeId", label AS "Label", name AS "Name", props::text AS "Props",
@@ -239,7 +238,6 @@ public sealed class GraphRepository(IDbContextFactory<LinkbaseDbContext> context
 
         // The most common types come first, so typing C then Enter chooses Crag rather than Country.
         var labels = await db.GraphNodes.AsNoTracking()
-            .Where(n => n.UserId == AppUser.DefaultId)
             .GroupBy(n => n.Label)
             .OrderByDescending(g => g.Count())
             .ThenBy(g => g.Key)
@@ -319,7 +317,6 @@ public sealed class GraphRepository(IDbContextFactory<LinkbaseDbContext> context
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         return await db.GraphNodes.AsNoTracking()
-            .Where(n => n.UserId == AppUser.DefaultId)
             .GroupBy(n => n.Label)
             .Select(g => new { Label = g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.Label, g => g.Count, cancellationToken);
@@ -512,7 +509,7 @@ public sealed class GraphRepository(IDbContextFactory<LinkbaseDbContext> context
 
         var hidden = await HiddenAsync(db, cancellationToken);
         var nodes = await db.GraphNodes.AsNoTracking()
-            .Where(n => n.UserId == AppUser.DefaultId && nodeIds.Contains(n.NodeId))
+            .Where(n => nodeIds.Contains(n.NodeId))
             .Select(n => new { n.NodeId, n.Label, n.Name, n.Props })
             .ToListAsync(cancellationToken);
         var edges = await db.GraphEdges.AsNoTracking()

@@ -10,7 +10,6 @@ public class LinkbaseDbContext(DbContextOptions<LinkbaseDbContext> options) : Db
     // default model's database is used for these. See Program.cs.
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
-    public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<ExternalRef> ExternalRefs => Set<ExternalRef>();
     public DbSet<NodePropertyLabel> NodePropertyLabels => Set<NodePropertyLabel>();
     public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
@@ -72,13 +71,7 @@ public class LinkbaseDbContext(DbContextOptions<LinkbaseDbContext> options) : Db
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
-        configurationBuilder.Properties<AreaKind>().HaveConversion<SnakeCaseEnumConverter<AreaKind>>();
-        configurationBuilder.Properties<GradeSystem>().HaveConversion<SnakeCaseEnumConverter<GradeSystem>>();
-        configurationBuilder.Properties<Discipline>().HaveConversion<SnakeCaseEnumConverter<Discipline>>();
-        configurationBuilder.Properties<AscentStyle>().HaveConversion<SnakeCaseEnumConverter<AscentStyle>>();
-        configurationBuilder.Properties<DataSource>().HaveConversion<SnakeCaseEnumConverter<DataSource>>();
         configurationBuilder.Properties<ImportStatus>().HaveConversion<SnakeCaseEnumConverter<ImportStatus>>();
-        configurationBuilder.Properties<DatePrecision>().HaveConversion<SnakeCaseEnumConverter<DatePrecision>>();
         configurationBuilder.Properties<StagedKind>().HaveConversion<SnakeCaseEnumConverter<StagedKind>>();
         configurationBuilder.Properties<SavedViewKind>().HaveConversion<SnakeCaseEnumConverter<SavedViewKind>>();
         configurationBuilder.Properties<FieldType>().HaveConversion<SnakeCaseEnumConverter<FieldType>>();
@@ -223,7 +216,6 @@ public class LinkbaseDbContext(DbContextOptions<LinkbaseDbContext> options) : Db
         {
             justification.Property(j => j.CreatedAt).HasDefaultValueSql("now()");
             justification.HasOne(j => j.ImportBatch).WithMany().HasForeignKey(j => j.ImportBatchId);
-            justification.HasOne(j => j.User).WithMany().HasForeignKey(j => j.UserId);
         });
 
         modelBuilder.Entity<ChangeSet>(set =>

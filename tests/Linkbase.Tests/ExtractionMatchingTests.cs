@@ -230,7 +230,7 @@ public sealed class ExtractionMatchingTests(PostgresFixture fixture) : IClassFix
         await using var db = store.CreateDbContext();
         var refs = await db.ExternalRefs.AsNoTracking().Where(r => r.ImportBatchId == batch).ToListAsync();
         Assert.Equal(2, refs.Count);
-        Assert.All(refs, r => Assert.Equal((DataSource.Ai, "https://Example.test/guide/?page=2#top"), (r.Source, r.Url)));
+        Assert.All(refs, r => Assert.Equal((DataSources.Ai, "https://Example.test/guide/?page=2#top"), (r.Source, r.Url)));
         Assert.Contains(refs, r => r.NodeId == alpha && r.ExternalId == "https://example.test/guide?page=2|Crag|alphawall");
         Assert.Contains(refs, r => r.ExternalId == "https://example.test/guide?page=2|Crag|gammacrag");
 

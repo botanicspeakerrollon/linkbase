@@ -53,6 +53,8 @@ public sealed class ClimbingDomain : IDomainModule
 
     public IReadOnlyList<string> LongTextProperties { get; } = ["notes", "description", "style_raw"];
 
+    public IReadOnlyDictionary<string, string> SourceNames => ClimbingSources.Names;
+
 
     public void AddServices(IServiceCollection services, IConfiguration configuration)
     {
