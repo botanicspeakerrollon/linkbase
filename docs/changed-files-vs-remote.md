@@ -1,6 +1,6 @@
 # Changes since the live version
 
-A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 205 files changed, 17135 insertions(+), 16024 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is two commits.
+A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 245 files changed, 17843 insertions(+), 14893 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is five commits and a merge, not counting updates to this file.
 
 Part 1 says what changed in terms of what people can do. Part 2 lists every changed file. Requirement ids refer to [requirements.md](requirements.md).
 
@@ -12,6 +12,7 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 - A model with security switched on needs `model migrate` or `model setup` once, to get the new database grants and row policies.
 - The history rules changed: `CountChangesInChangeSet` adds `change_set.change_count`, so a database already set up on `InitialCreate` needs `model migrate`, which also adds the new row policy where security is on.
 - All earlier migrations are replaced by one, `InitialCreate`, with no upgrade path. Drop every existing database and set it up again; backups from before can't be used either ([operations](operations.md#migration-history)). Compared with the live version, the new tables are `refresh_state` and `refresh_definition_state`, with the columns `field_definition.refresh` and `link_definition.inverse`.
+- `DropAppUser` removes the `app_user` table and the `user_id` column on records, import batches and justifications. Run `model migrate`, which also grants the remade `graph_nodes` view again where security is on.
 - One new page, `/refresh`. No new NuGet packages.
 
 ### New
@@ -56,6 +57,11 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 - **Replay in the published image** works, and the record page names the replay file as the source.
 - **Restore script.** Its closing message now says to run `model migrate`. The recovery rehearsal compares the current table names.
 
+### Tidied
+
+- **Climbing is out of the generic core (MOD-15).** Its vocabularies moved into the climbing module, and each module names its own import sources. Home's recent imports now show "CSV" or "UKC" rather than the stored code.
+- **No more single owner column (ASM-1).** `user_id` was always 1, so it and its filters are gone. Nothing a person sees changes.
+
 ### Documentation, data and tests only
 
 - Whitespace fixed so that CI's formatting check passes. It was failing before these changes too.
@@ -73,12 +79,12 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 
 | Area | Files | Added | Modified | Renamed | Removed |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Core and UI | 110 | 21 | 71 | 3 | 15 |
+| Core and UI | 129 | 25 | 86 | 4 | 14 |
 | Docs | 24 | 7 | 17 | 0 | 0 |
 | Models | 20 | 6 | 14 | 0 | 0 |
 | Other | 17 | 7 | 9 | 1 | 0 |
-| Tests | 34 | 16 | 18 | 0 | 0 |
-| **Total** | **205** | **57** | **129** | **4** | **15** |
+| Tests | 55 | 17 | 38 | 0 | 0 |
+| **Total** | **245** | **62** | **164** | **5** | **14** |
 
 ### Core and UI
 
@@ -86,12 +92,15 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | --- | --- | --- |
 | Modified | `src/Linkbase/Components/Layout/HotkeysDialog.razor` | Fixes |
 | Modified | `src/Linkbase/Components/Layout/MainLayout.razor` | Field refresh (INT-7) |
+| Modified | `src/Linkbase/Components/Pages/Home.razor` | Core cleanup |
 | Modified | `src/Linkbase/Components/Pages/UserGuide.razor` | Fixes |
 | Modified | `src/Linkbase/Core/Api/ApiEndpoints.cs` | Inverse names (DAT-11) |
+| Modified | `src/Linkbase/Core/Cleanup/CleanupRepository.cs` | Core cleanup |
 | Modified | `src/Linkbase/Core/CsvImport/CsvImportPanel.razor` | Import label (SEC-20) |
 | Modified | `src/Linkbase/Core/CsvImport/CsvImportPanel.razor.cs` | Import label (SEC-20) |
 | Modified | `src/Linkbase/Core/CsvImport/CsvImportService.Staging.cs` | Viewer lockdown (SEC-9) |
 | Modified | `src/Linkbase/Core/CsvImport/CsvImportService.cs` | Import label (SEC-20) |
+| Modified | `src/Linkbase/Core/DomainRegistry.cs` | Core cleanup |
 | Modified | `src/Linkbase/Core/Explore/ExplorePage.razor` | Inverse names (DAT-11) |
 | Modified | `src/Linkbase/Core/Explore/ExplorePage.razor.cs` | Inverse names (DAT-11) |
 | Modified | `src/Linkbase/Core/Explore/PathDialog.razor` | Inverse names (DAT-11) |
@@ -105,6 +114,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `src/Linkbase/Core/History/ChangeReverter.cs` | Field refresh (INT-7) |
 | Modified | `src/Linkbase/Core/History/HistoryRepository.cs` | Viewer lockdown (SEC-9) |
 | Modified | `src/Linkbase/Core/Home/HomeRepository.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/IDomainModule.cs` | Core cleanup |
 | Modified | `src/Linkbase/Core/Models/CurrentModel.cs` | Default labels |
 | Modified | `src/Linkbase/Core/Models/ModelCommands.cs` | Viewer lockdown (SEC-9) |
 | Modified | `src/Linkbase/Core/Models/ModelEditor.Fields.cs` | Viewer lockdown (SEC-9) |
@@ -118,10 +128,13 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `src/Linkbase/Core/Models/ModelLoader.cs` | Model loading |
 | Modified | `src/Linkbase/Core/Models/ModelRelationshipDialog.razor` | Inverse names (DAT-11) |
 | Modified | `src/Linkbase/Core/Models/ModelSetup.cs` | Fixes |
+| Modified | `src/Linkbase/Core/Paths/PathRepository.cs` | Core cleanup |
+| Modified | `src/Linkbase/Core/Paths/TraceRepository.cs` | Core cleanup |
 | Modified | `src/Linkbase/Core/Records/DerivedRecordWriter.cs` | Default labels |
 | Modified | `src/Linkbase/Core/Records/ExternalRefRepository.cs` |  |
 | Modified | `src/Linkbase/Core/Records/LinkDialog.razor` | Inverse names (DAT-11) |
 | Modified | `src/Linkbase/Core/Records/RecordHistory.razor` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/Records/RecordMerger.cs` | Core cleanup |
 | Modified | `src/Linkbase/Core/Records/RecordModels.cs` |  |
 | Modified | `src/Linkbase/Core/Records/RecordPage.razor` | Field refresh (INT-7) |
 | Modified | `src/Linkbase/Core/Records/RecordReader.cs` |  |
@@ -162,6 +175,9 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `src/Linkbase/Core/Upload/IFileDestination.cs` |  |
 | Modified | `src/Linkbase/Core/Upload/UploadService.cs` |  |
 | Modified | `src/Linkbase/Core/Watching/WatchRepository.cs` | Viewer lockdown (SEC-9) |
+| Added | `src/Linkbase/Data/DataSources.cs` | Core cleanup |
+| Modified | `src/Linkbase/Data/Entities.cs` | Core cleanup |
+| Modified | `src/Linkbase/Data/Enums.cs` | Core cleanup |
 | Modified | `src/Linkbase/Data/HistoryEntities.cs` |  |
 | Modified | `src/Linkbase/Data/LinkbaseDbContext.cs` | Default labels |
 | Modified | `src/Linkbase/Data/LinkbaseValidationException.cs` | Viewer lockdown (SEC-9) |
@@ -177,19 +193,28 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Removed | `src/Linkbase/Data/Migrations/20261202090944_AddUploadLog.cs` | Migration squash |
 | Removed | `src/Linkbase/Data/Migrations/20261202091943_SavedViewsPerUser.Designer.cs` | Migration squash |
 | Removed | `src/Linkbase/Data/Migrations/20261202091943_SavedViewsPerUser.cs` | Migration squash |
-| Removed | `src/Linkbase/Data/Migrations/20261202092408_AuditActor.Designer.cs` | Migration squash |
 | Removed | `src/Linkbase/Data/Migrations/20261202092408_AuditActor.cs` | Migration squash |
 | Removed | `src/Linkbase/Data/Migrations/20261202130315_AttachedFilesInDatabase.cs` | Migration squash |
 | Renamed | `src/Linkbase/Data/Migrations/20261208000000_InitialCreate.Designer.cs` (was `src/Linkbase/Data/Migrations/20261202130315_AttachedFilesInDatabase.Designer.cs`) | Migration squash |
 | Renamed | `src/Linkbase/Data/Migrations/20261208000000_InitialCreate.cs` (was `src/Linkbase/Data/Migrations/20261115053007_InitialCreate.cs`) | Migration squash |
-| Renamed | `src/Linkbase/Data/Migrations/20261208101430_CountChangesInChangeSet.Designer.cs` (was `src/Linkbase/Data/Migrations/20261202090944_AddUploadLog.Designer.cs`) | History row policy |
+| Renamed | `src/Linkbase/Data/Migrations/20261208101430_CountChangesInChangeSet.Designer.cs` (was `src/Linkbase/Data/Migrations/20261202092408_AuditActor.Designer.cs`) | History row policy |
 | Added | `src/Linkbase/Data/Migrations/20261208101430_CountChangesInChangeSet.cs` | History row policy |
+| Renamed | `src/Linkbase/Data/Migrations/20261208200907_DropAppUser.Designer.cs` (was `src/Linkbase/Data/Migrations/20261202090944_AddUploadLog.Designer.cs`) | Core cleanup |
+| Added | `src/Linkbase/Data/Migrations/20261208200907_DropAppUser.cs` | Core cleanup |
 | Modified | `src/Linkbase/Data/Migrations/LinkbaseDbContextModelSnapshot.cs` |  |
 | Modified | `src/Linkbase/Data/ModelEntities.cs` |  |
 | Added | `src/Linkbase/Data/RefreshEntities.cs` | Field refresh (INT-7) |
+| Modified | `src/Linkbase/Domains/Climbing/ClimbingDomain.cs` | Core cleanup |
+| Added | `src/Linkbase/Domains/Climbing/ClimbingEnums.cs` | Core cleanup |
 | Modified | `src/Linkbase/Domains/Climbing/Data/LogbookRepository.cs` | Viewer lockdown (SEC-9) |
 | Modified | `src/Linkbase/Domains/Climbing/Features/Guide/ClimbingGuidePage.razor` | Fixes |
+| Added | `src/Linkbase/Domains/Climbing/Import/ClimbingSources.cs` | Core cleanup |
+| Modified | `src/Linkbase/Domains/Climbing/Import/Corrections.cs` | Core cleanup |
 | Modified | `src/Linkbase/Domains/Climbing/Import/GenericAscentImportService.cs` | Default labels |
+| Modified | `src/Linkbase/Domains/Climbing/Import/GenericImportCommands.cs` | Core cleanup |
+| Modified | `src/Linkbase/Domains/Climbing/Import/MountainProjectParser.cs` | Core cleanup |
+| Modified | `src/Linkbase/Domains/Climbing/Import/ParsedAscent.cs` | Core cleanup |
+| Modified | `src/Linkbase/Domains/Climbing/Import/UkcParser.cs` | Core cleanup |
 | Modified | `src/Linkbase/Program.cs` |  |
 | Modified | `src/Linkbase/Startup.cs` | Field refresh (INT-7) |
 | Modified | `src/Linkbase/appsettings.Demo.json` | Field refresh (INT-7) |
@@ -279,19 +304,36 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `tests/Linkbase.Tests/ChangeRecorderCoverageTests.cs` | Default labels |
 | Modified | `tests/Linkbase.Tests/ChromiumLauncher.cs` | Browser test fix |
 | Modified | `tests/Linkbase.Tests/ClimbingHookTests.cs` | Default labels |
+| Modified | `tests/Linkbase.Tests/ClimbingStore.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/CsvImportTests.cs` | Import label (SEC-20) |
 | Added | `tests/Linkbase.Tests/DefaultLabelsTests.cs` | Default labels |
+| Added | `tests/Linkbase.Tests/DropAppUserMigrationTests.cs` | Core cleanup |
+| Modified | `tests/Linkbase.Tests/EdgeCaseTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/EverydayUseTests.cs` | Viewer lockdown (SEC-9) |
+| Modified | `tests/Linkbase.Tests/ExtractionMatchingTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/FieldLabelModelTests.cs` | Viewer lockdown (SEC-9) |
+| Modified | `tests/Linkbase.Tests/GenericImportTests.cs` | Core cleanup |
+| Modified | `tests/Linkbase.Tests/GradeRankingEdgeCaseTests.cs` | Core cleanup |
+| Modified | `tests/Linkbase.Tests/GradeRankingTests.cs` | Core cleanup |
+| Modified | `tests/Linkbase.Tests/HierarchyTests.cs` | Core cleanup |
+| Modified | `tests/Linkbase.Tests/HistoryTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/HttpJsonSourceKindTests.cs` | Field refresh (INT-7) |
 | Added | `tests/Linkbase.Tests/ImportLabelTests.cs` | Import label (SEC-20) |
+| Modified | `tests/Linkbase.Tests/ImportStagingTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/InverseRelationshipTests.cs` | Inverse names (DAT-11) |
 | Added | `tests/Linkbase.Tests/JsonPathTests.cs` | Field refresh (INT-7) |
+| Modified | `tests/Linkbase.Tests/LabelsTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/LogbookRepositoryTests.cs` | Viewer lockdown (SEC-9) |
+| Modified | `tests/Linkbase.Tests/MadeUpLogbook.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/MigrationScriptTests.cs` |  |
+| Modified | `tests/Linkbase.Tests/ModelExtractionTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/ModelLoaderTests.cs` | Model loading |
 | Added | `tests/Linkbase.Tests/ModelRefreshTests.cs` | Field refresh (INT-7) |
 | Modified | `tests/Linkbase.Tests/ModelTests.cs` |  |
+| Modified | `tests/Linkbase.Tests/ModuleOwnedTests.cs` | Core cleanup |
+| Modified | `tests/Linkbase.Tests/PageTests.cs` | Core cleanup |
+| Modified | `tests/Linkbase.Tests/ParserEdgeCaseTests.cs` | Core cleanup |
+| Modified | `tests/Linkbase.Tests/ParserTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/PropertyRefreshRunnerTests.cs` | Field refresh (INT-7) |
 | Modified | `tests/Linkbase.Tests/RecordTests.cs` | Default labels |
 | Added | `tests/Linkbase.Tests/RefreshDemoTests.cs` | Field refresh (INT-7) |
@@ -301,10 +343,14 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Added | `tests/Linkbase.Tests/RestrictedViewerTests.cs` | Viewer lockdown (SEC-9) |
 | Added | `tests/Linkbase.Tests/RowSecurityConnectionTests.cs` | Viewer lockdown (SEC-9) |
 | Added | `tests/Linkbase.Tests/RowSecurityTableTests.cs` | Viewer lockdown (SEC-9) |
+| Modified | `tests/Linkbase.Tests/RowSecurityTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/SavedViewTests.cs` |  |
+| Modified | `tests/Linkbase.Tests/SchemaTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/SecurityLabelsTests.cs` | Default labels |
+| Modified | `tests/Linkbase.Tests/SnakeCaseEnumConverterTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/TestLabels.cs` | Default labels |
 | Modified | `tests/Linkbase.Tests/TestModels.cs` | Default labels |
+| Modified | `tests/Linkbase.Tests/TripBuilderTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/UiTestBase.cs` |  |
 | Modified | `tests/Linkbase.Tests/UpdateAndRevertTests.cs` | Viewer lockdown (SEC-9) |
 | Modified | `tests/Linkbase.Tests/UploadDownloadTests.cs` |  |
