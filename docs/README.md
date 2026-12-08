@@ -19,6 +19,7 @@ Current:
 - [migrations](migrations.md): changing the schema as a team, and applying the changes.
 - [performance](performance.md): the large Swiss rail sample and how queries are checked against it.
 - [test coverage](test-coverage.md): how much of the app the tests ran when last measured, and what they did not.
+- [security audit](security-audit-nist.md): a review against NIST publications on 9 December 2026, with its open findings. A snapshot, not kept up to date.
 - [deploy/](../deploy/README.md): running the image on Kubernetes, OpenShift or Docker.
 
 Plans and designs from building the app are kept in [history/](history/). They record why something was decided, and are not
