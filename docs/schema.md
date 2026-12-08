@@ -8,15 +8,9 @@ Extension: `pg_trgm` (for the trigram search indexes).
 
 ## Tables
 
-### `app_user`
-The one owner of the stored data. The migration inserts one row, `Me`, and `node`, `import_batch` and `justification`
-point at it. It is not a list of people: someone signed in is known by a text id from their identity provider, which
-`saved_view`, `watch`, `api_key`, `justification.actor` and `import_batch.created_by` hold.
-
-| Column | Type | Notes |
-| --- | --- | --- |
-| `id` | bigint | PK, identity |
-| `display_name` | text | |
+Records, links, imports and history have no owner column: a database holds one model's data, and what a person may see
+is decided by labels and grants. Someone signed in is known by a text id from their identity provider, which `saved_view`,
+`watch`, `watch_notification`, `api_key`, `justification.actor` and `import_batch.created_by` hold.
 
 ### `node_type`
 A kind of thing in the model (Crag, Route, Ascent...).
@@ -105,7 +99,6 @@ Every record in the model.
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | text | PK |
-| `user_id` | bigint | FK to `app_user.id` |
 | `type` | text | FK to `node_type.name` |
 | `key` | text | natural key, unique within a type |
 | `name` | text | |
@@ -168,7 +161,6 @@ One import run. Undo removes the rows that carry its id.
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | bigint | PK, identity |
-| `user_id` | bigint | FK to `app_user.id` |
 | `source` | text | what it came from: `csv` or `ai`, or a domain's own, such as climbing's `ukc` and `mountain_project` |
 | `source_url` | text | nullable |
 | `status` | text | an enum |
@@ -257,7 +249,6 @@ The why of a change set. `note` is a brief paraphrase, never text copied from a 
 | `source_kind` | text | nullable. One of the model's `source_kinds` |
 | `source_comment` | text | nullable. A brief paraphrased remark about the source |
 | `import_batch_id` | bigint | nullable, FK to `import_batch.id` |
-| `user_id` | bigint | FK to `app_user.id` |
 | `actor` | text | nullable. Who was signed in and made the change |
 | `created_at` | timestamptz | default `now()` |
 
@@ -421,7 +412,6 @@ SHA-256 of its secret is kept.
 ## Relationships
 
 ```
-app_user ──< node, import_batch, justification
 node_type ──< node, field_definition, hierarchy_level, link_definition (as source and as target)
 link_definition ──< link_attribute
 upload_log ──< upload_content
@@ -443,7 +433,6 @@ plain indexes on their lookup columns; `LinkbaseDbContextModelSnapshot.cs` lists
 | `node` | `ix_node_type_name_key` | `type`, `name`, `key` | for name-ordered lists |
 | `node` | `ix_node_name` | `name` | GIN, `gin_trgm_ops` |
 | `node` | `ix_node_search_text` | `search_text` | GIN, `gin_trgm_ops` |
-| `node` | `ix_node_user_id` | `user_id` | |
 | `node` | `ix_node_import_batch_id` | `import_batch_id` | |
 | `node_link` | `ix_node_link_source_id` | `source_id` | |
 | `node_link` | `ix_node_link_target_id` | `target_id` | |
@@ -457,7 +446,6 @@ plain indexes on their lookup columns; `LinkbaseDbContextModelSnapshot.cs` lists
 | `link_attribute` | `ix_link_attribute_link_definition_id_key` | `link_definition_id`, `key` | unique |
 | `hierarchy_level` | `ix_hierarchy_level_node_type_name_kind` | `node_type_name`, `kind` | unique |
 | `saved_view` | `ix_saved_view_user_id_name` | `user_id`, `name` | unique |
-| `import_batch` | `ix_import_batch_user_id` | `user_id` | |
 | `staged_item` | `ix_staged_item_import_batch_id_kind_id` | `import_batch_id`, `kind`, `id` | |
 | `refresh_state` | `ix_refresh_state_next_due_at` | `next_due_at` | the runner's due query |
 
@@ -472,7 +460,7 @@ Written as raw SQL in the migration, because the EF model can't describe them.
 
 | View | What it gives |
 | --- | --- |
-| `graph_nodes` | `node_id`, `user_id`, `label` (the node type), `name`, `props`, `search_text`, from `node` |
+| `graph_nodes` | `node_id`, `label` (the node type), `name`, `props`, `search_text`, from `node` |
 | `graph_edges` | `source_id`, `target_id`, `rel_type`, `props`, from `node_link` |
 
 Climbing's Insights shapes (`climbing_ascent_facts`, `climbing_trip` and the others) are not views. They are a `WITH` clause in
@@ -481,5 +469,7 @@ Climbing's Insights shapes (`climbing_ascent_facts`, `climbing_trip` and the oth
 
 ## Migration history
 
-One migration, `20261208000000_InitialCreate`, creates everything above. A database made before it has to be set up again
-([operations](operations.md#migration-history)).
+`20261208000000_InitialCreate` creates the schema, `20261208101430_CountChangesInChangeSet` adds
+`change_set.change_count`, and `20261208200907_DropAppUser` drops the `app_user` table and the `user_id`
+columns that pointed at it, and makes `graph_nodes` again without that column. A database made before `InitialCreate` has
+to be set up again ([operations](operations.md#migration-history)).

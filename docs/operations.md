@@ -390,6 +390,6 @@ The sample container was renamed in place to `linkbase-samples`, with its role r
 
 ## Migration history
 
-There is one migration, `20261208000000_InitialCreate`, which creates the whole schema. The ones before it were removed
-without an upgrade path. A database made before it fails to migrate with "already exists" and is left as it was, so drop it
+`20261208000000_InitialCreate` creates the whole schema, and the migrations after it change it in place. The ones before
+it were removed without an upgrade path. A database made before it fails to migrate with "already exists" and is left as it was, so drop it
 and set it up again. That goes for a backup taken from such a database too.

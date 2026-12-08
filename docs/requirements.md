@@ -87,14 +87,14 @@ for grants (MOD-6), a destination for attached files (INT-6) and an OpenTelemetr
 | **Demo visitor** | Try the app on example data with nothing to install, or at a hosted address | DEM-\* |
 | **Builder of a new model** | Stand up a model from their own CSVs with no code | MOD-\* |
 
-The stored data has one owner (**ASM-1**), but several people can use one instance. With sign-in (SEC-14), each sees what
+The stored data belongs to the instance, not to a person (**ASM-1**), and several people can use one instance. With sign-in (SEC-14), each sees what
 their grants allow (SEC-\*), has their own saved views and watches, and is named on the changes they make (HIS-9).
 
 ### 2.3 Assumptions and dependencies
 
-- **ASM-1.** Single data owner per deployed instance: records, import batches and justifications all carry
-  `AppUser.DefaultId` as their `user_id`, and signing in changes what is *visible*, not who owns it. What belongs to a person
-  is held under their signed-in id instead: saved views, watches and notifications, API keys, and the name on a change
+- **ASM-1.** The data in a model's database belongs to the instance: records, links, import batches and justifications have
+  no owner, and signing in changes what is *visible* (SEC-\*), not who owns it. What belongs to a person is held under their
+  signed-in id: saved views, watches and notifications, API keys, and the name on a change
   (HIS-9) or an import.
 - **ASM-2.** Postgres is reachable and migrated before the app serves traffic other than `/health/*`.
 - **ASM-3.** The LLM provider may be unconfigured (no `Anthropic:ApiKey`, or no `Llm:Model` with `Llm:Provider` set to `openai`); features that need it (Read text, Ask) are then unavailable, not broken.
@@ -550,3 +550,4 @@ note here.
 | 2026-12-08 | Documents checked against the code and corrected, with no change to behaviour apart from the Account page now naming the Refresh page among what an administrator may do. INT-7 and INT-5 no longer say that `model migrate` adds their tables. |
 | 2026-12-08 | SEC-2 and HIS-4 changed: with row security on, the database keeps back history entries (`change`) about records and links the viewer can't see, or that were since deleted, instead of relying on code alone, and a viewer can no longer change or remove an entry. A change set keeps its count of changes (`change_set.change_count`; run `model migrate`), so Home still leaves out the reason of a change partly hidden from the viewer, and reverting such a change is refused. |
 | 2026-12-08 | MOD-15: a module names its own import sources, so the generic code no longer knows UKC or Mountain Project, and climbing's vocabularies (grade systems, styles and the rest) moved into the climbing module. Home's recent imports show a source's name ("CSV", "UKC") rather than its code. The Import page still lists only staged imports, now found by their summary rather than by a list of sources. |
+| 2026-12-08 | ASM-1 reworded: the `app_user` table and the `user_id` column on records, import batches and justifications are gone (run `model migrate`). Every row carried the same owner, so nothing a person sees changes; what belongs to a person was already kept under their signed-in id. |
