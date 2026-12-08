@@ -18,6 +18,7 @@ Current:
 - [schema](schema.md): the tables, views and conventions.
 - [migrations](migrations.md): changing the schema as a team, and applying the changes.
 - [performance](performance.md): the large Swiss rail sample and how queries are checked against it.
+- [test coverage](test-coverage.md): how much of the app the tests ran when last measured, and what they did not.
 - [deploy/](../deploy/README.md): running the image on Kubernetes, OpenShift or Docker.
 
 Plans and designs from building the app are kept in [history/](history/). They record why something was decided, and are not
