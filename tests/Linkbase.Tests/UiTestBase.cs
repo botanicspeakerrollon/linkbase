@@ -260,6 +260,13 @@ public abstract class UiTestBase : BunitContext, IAsyncLifetime
         Services.AddSingleton<Linkbase.Core.Paths.PathRepository>();
         Services.AddSingleton<Linkbase.Core.Paths.TraceRepository>();
         Services.AddSingleton<Linkbase.Core.Timeline.TimelineRepository>();
+
+        // Refreshed fields (INT-7): no source is configured, so nothing is asked; the page shows what the tables hold.
+        Services.AddSingleton(new Linkbase.Core.Refresh.RefreshSources(new ConfigurationBuilder().Build()));
+        Services.AddSingleton<Linkbase.Core.Refresh.RefreshCoordinator>(sp => new Linkbase.Core.Refresh.RefreshCoordinator(
+            sp.GetRequiredService<ModelCatalog>(), sp.GetRequiredService<Linkbase.Core.Refresh.RefreshSources>(), [], TimeProvider.System,
+            NullLogger<Linkbase.Core.Refresh.RefreshCoordinator>.Instance));
+        Services.AddSingleton<Linkbase.Core.Refresh.RefreshRepository>();
     }
 
     private static long KeyOf(string nodeId) => long.Parse(nodeId[(nodeId.IndexOf(':') + 1)..], System.Globalization.CultureInfo.InvariantCulture);

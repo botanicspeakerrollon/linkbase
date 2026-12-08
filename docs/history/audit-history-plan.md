@@ -1,7 +1,10 @@
 # Audit history plan
 
+> **Design record.** Written to decide how to build this, and not kept up to date. For how it works now, read [the reference](../reference.md#11-history-and-revert) and
+> [models](../models.md#history).
+
 Built, apart from the two things listed under [not done](#not-done). This adds an audit trail: what changed, who changed it,
-when, and why. Explore's **As of** control reads it to show the graph on a past day (see [reference](../reference.md#as-of)), but
+when, and why. Explore's **As of** control reads it to show the graph on a past day (see [reference](../reference.md#4-explore)), but
 nothing queries it as a temporal table. How to use it is in [models](../models.md#history).
 
 ## Decisions

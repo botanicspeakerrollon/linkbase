@@ -9,7 +9,7 @@ choice between clever and boring, choose boring. See `README.md` for commands.
   plugged in through `IDomainModule` and listed in `RegisteredDomains`. `Data/` holds the one `DbContext`, the entities and
   the migrations. Entities keep the `Linkbase.Data` namespace, because the migration snapshot records it.
 - **Data access:** all database access goes through repository or service classes with
-  named methods (`AscentsSinceAsync`, `FindCragCandidatesAsync`, `UpsertRouteAsync`). Razor components
+  named methods (`RecentChangesAsync`, `ForRecordAsync`, `DeleteFieldAsync`). Razor components
   never touch `DbContext`.
 - **Context lifetime:** use `IDbContextFactory<LinkbaseDbContext>` with a short-lived context per
   operation. Never inject a scoped `DbContext` into components; it would live for the whole circuit.
@@ -24,6 +24,11 @@ choice between clever and boring, choose boring. See `README.md` for commands.
 - **History:** code that adds, changes or removes records or links writes the audit trail in the same transaction, through
   `ChangeRecorder`. A hand edit needs a reason unless the model file says `history.requireReason: false`. See
   `docs/history/audit-history-plan.md`; `ChangeRecorderCoverageTests` fails when a new write path forgets it.
+- **What a viewer sees:** anything built from records (a count, a list, a log, a notification, a cache, a staged file) shows a
+  person only what their grants let them see. `Auth:Admin` says what they may do, never what they may see. A new table is
+  listed in `RowSecurity.Tables` with how it is protected, a new field value is read through `FieldPolicy`, and a new read
+  joins `RestrictedViewerTests`. Open a database connection through Entity Framework
+  (`db.Database.OpenConnectionAsync`), never on the connection itself, or it runs as the owner.
 - **Copyright:** store facts (names, grades, lengths, locations) and the source URL. Never store long
   descriptions or guidebook text verbatim; summaries are brief and paraphrased.
 

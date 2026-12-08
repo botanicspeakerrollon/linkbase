@@ -3,8 +3,9 @@ namespace Linkbase.Data;
 // The audit trail: what changed, who changed it, when, and why. See docs/history/audit-history-plan.md.
 
 // manual: a person edited something. import: an import was committed or undone, or a model file was loaded. derived: a domain
-// module rebuilt records it owns, such as trips. correction: a fix from the corrections file.
-public enum JustificationKind { Manual, Import, Derived, Correction }
+// module rebuilt records it owns, such as trips. correction: a fix from the corrections file. refresh: a value
+// fetched from a configured source on a schedule (Core/Refresh).
+public enum JustificationKind { Manual, Import, Derived, Correction, Refresh }
 
 // What a change is to. A node is a record. A link is a record-to-record link, with the source in EntityId and the target in
 // RelatedId. A label is a change to who may see a node or link, written the same way. A definition is part of the model: a type, field or relationship. An import batch stands for everything the

@@ -4,8 +4,8 @@ using NpgsqlTypes;
 
 namespace Linkbase.Core.Security;
 
-// A label written in a model file, as a default for every record of a type or every link of a relationship: a level's value,
-// and the values of the two sets. Anything left out asks for nothing.
+// A label as someone writes it, for a default (DefaultLabels) or a field (the model file): a level's value, and the values of
+// the two sets. Anything left out asks for nothing.
 public sealed class ModelLabel
 {
     public string? Level { get; init; }
@@ -22,8 +22,8 @@ public sealed class ModelLabelColumns
     public string? AllOf { get; init; }
 }
 
-// The label columns of the INSERT that loads a type's records or a relationship's links. A model with no security section, or
-// a type or relationship with no label, adds nothing, and the columns keep their defaults.
+// The label columns of the INSERT that loads a type's records or a relationship's links: the file's own columns, then the
+// deployment's default. A model with no security section, or rows with neither, adds nothing.
 public sealed class LoaderLabels
 {
     private static readonly (string, object, NpgsqlDbType)[] None = [];

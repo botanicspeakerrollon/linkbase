@@ -1,0 +1,60 @@
+# The demo on OpenShift: the app with the example models, a throwaway Postgres, and the stand-in monitoring system and
+# vulnerability scanner that fields of the ArchiMate model are refreshed from over HTTP. See deploy/README.md#the-demo-on-openshift.
+#
+# Use a project of its own: it has a Deployment and a Secret with the same names as a real Linkbase.
+# Anyone who can reach the Route can sign in as any of the demo's made-up people, with no password, and change its data.
+#   oc new-project linkbase-demo
+#   oc apply -k deploy/kustomize/overlays/openshift-demo
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: linkbase-demo
+
+resources:
+  - ../openshift
+  - ../../throwaway-postgres
+  - ../../apm-demo
+  - networkpolicy.yaml
+
+# Made-up values for a database and a service that nothing outside the project can reach. Never for real data.
+secretGenerator:
+  - name: linkbase-secrets
+    options:
+      disableNameSuffixHash: true
+    literals:
+      - ConnectionStrings__ClimbingDemo=Host=postgres;Database=climbing_demo;Username=linkbase;Password=demo-only
+      - ConnectionStrings__Consultancy=Host=postgres;Database=consultancy;Username=linkbase;Password=demo-only
+      - ConnectionStrings__LinkbaseCode=Host=postgres;Database=linkbase_code;Username=linkbase;Password=demo-only
+      - ConnectionStrings__ArchiMate=Host=postgres;Database=archimate;Username=linkbase;Password=demo-only
+      - Refresh__Sources__apm__Key=demo-only
+      - Refresh__Sources__scanner__ClientSecret=demo-only
+  - name: postgres
+    options:
+      disableNameSuffixHash: true
+    literals:
+      - POSTGRES_DB=postgres
+      - POSTGRES_USER=linkbase
+      - POSTGRES_PASSWORD=demo-only
+
+patches:
+  - path: config.yaml
+  # `model setup` instead of `model migrate`: it creates each database, migrates it and loads the example data, and does
+  # nothing to a model that already has some.
+  - target:
+      kind: Deployment
+      name: linkbase
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/initContainers/0/args
+        value: [model, setup]
+      - op: replace
+        path: /spec/template/spec/initContainers/0/resources/limits/memory
+        value: 1Gi
+
+images:
+  # The openshift overlay has already named the image by this point, so this moves it to the demo's own project.
+  - name: image-registry.openshift-image-registry.svc:5000/linkbase/linkbase
+    newName: image-registry.openshift-image-registry.svc:5000/linkbase-demo/linkbase
+  - name: postgres
+    newName: docker.io/library/postgres
+    newTag: 16-alpine

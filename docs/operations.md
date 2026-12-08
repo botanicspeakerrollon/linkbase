@@ -44,7 +44,7 @@ dotnet run --project src/Linkbase -- model migrate
 ```
 
 `model migrate` migrates every configured model, the default database first, so in development the `linkbase-samples`
-container needs to be running for it to finish.
+container needs to be running for it to finish. A backup from before the [current migration](#migration-history) can't be brought up to date.
 
 To restore on a new PC: install the prerequisites, run `dotnet tool restore` and `./scripts/init-dev.ps1`, run
 `docker compose up -d --wait`, then restore. Copy the source files back to `data/samples/` and `data/corrections.json`.
@@ -129,6 +129,13 @@ A `:` in a setting's name becomes `__` in a variable, so `ConnectionStrings:Link
 | `Upload__KeepLog` | `false` stops recording who attached what, where and with which label in `upload_log` for a file that only goes to a destination (a file kept in the database always has its line) | `true` |
 | `Upload__Store__Database` | `true` keeps attached files in the database (`upload_content`), served from there. With a destination too, a person may choose both or only the database; with neither a destination nor this, files can't be attached | `false` |
 | `Upload__MaxMegabytes` | Largest file that can be sent, 1 to 200 | `10` |
+| `Security__DefaultLabels__<model key>__Fallback__Level`, `__Types__<type>__…`, `__Relationships__<name>__…` | The labels new records and links take on a model with security ([each setting](models.md#default-labels)). A wrong one stops writes to that model | None, so new records are open to everyone |
+| `Refresh__Enabled` | `false` stops the background runner that refreshes fields from outside sources (INT-7). The Refresh page and `refresh` commands still work | `true` |
+| `Refresh__Sources__<name>__Kind`, `__Settings__<key>` | How the source is talked to: `http-json`, or the id of a [source written in code](refresh-sources.md) such as `vulnerability-scanner`. `Settings` holds a code source's own settings, none of them secret | `http-json`, none |
+| `Refresh__Sources__<name>__Requests__<request>__Path`, `__Method`, `__Body`, `__Value`, `__Map__<word>`, `__Min`, `__Max`, `__Pattern`, `__OneOf__0`, `__Require` | For `http-json`: how a request a model names is made, and how its answer is read ([each setting](refresh-sources.md#first-choice-http-json-no-code)) | `GET`, or `POST` with a body |
+| `Refresh__Sources__<name>__Mode`, `__BaseUrl`, `__AllowInsecure`, `__PerSecond`, `__Concurrency` | A source a model's `refresh` names. `Mode` is `http` (ask `BaseUrl`, an http or https address with no query; plain http needs `AllowInsecure`) or `replay` (answer from a file, for demos). `PerSecond` caps how many records are asked about a second (a source written in code may make several calls for each), and `Concurrency` (1 to 100) how many wait for an answer at once | `http`, none, `false`, `2`, `4` |
+| `Refresh__Sources__<name>__Auth__Scheme`, `__Name`, `__Secret` | How calls authenticate: `none`, `bearer`, `basic`, `header` or `query`, the header or parameter `Name`, and `Secret`, the NAME of the setting that holds the key (so `Refresh:Sources:<name>:Key`), not the key | `none` |
+| `Refresh__Sources__<name>__Replay__File`, `__Speed` | For a `replay` source: a file of `at_seconds,path,body` rows, relative to the app, and how fast it plays (2 is twice as fast) | None, `1` |
 | `Models__<key>__Home__Hide__0` | A home-page panel this model leaves out (`records`, `changes`, `imports`, `growth`) | None |
 | `ASPNETCORE_ENVIRONMENT` | `Development` for plain-text logs and detailed errors | `Production` |
 | `ASPNETCORE_HTTP_PORTS` | The port to listen on | `8080` in the image |
@@ -156,7 +163,9 @@ A `:` in a setting's name becomes `__` in a variable, so `ConnectionStrings:Link
 Turning row security on (`model security on`) creates a `linkbase_app` role in the database's cluster, with no login, and
 grants it to the connecting user. The app runs each viewer's queries as that role (`SET ROLE`), which the policies bind;
 the connecting user owns the tables, bypasses the policies, and so does `pg_dump`. Back up and restore as the owner, never
-as `linkbase_app`. Roles belong to the cluster, so a restore into a new server needs `model security on` again (or the
+as `linkbase_app`. The role is given only the tables the app lists for it (`RowSecurity.Tables`), so a table added by an
+upgrade is closed until it is listed. `model migrate` and `model setup` re-apply the grants and policies to a model that has
+row security on; run one of them after upgrading. Roles belong to the cluster, so a restore into a new server needs `model security on` again (or the
 `create role`), and `model security off` leaves the role in place. Backups hold every record whatever its label, so encrypt them.
 
 The keys that sign the app's cookies and anti-forgery tokens are in the default model's database, in `data_protection_key`,
@@ -188,7 +197,7 @@ rather than a path such as `/linkbase`.
 ## HTTP API
 
 The read-only API (`/api/v1/{model}/...`, see [reference](reference.md#16a-http-api)) needs a key per caller. Keys are in the
-default model's database (`api_key`), so run `model migrate` once after upgrading.
+default model's database (`api_key`).
 
 ```bash
 dotnet run --project src/Linkbase -- api-key create <user> <name> [days]
@@ -223,8 +232,9 @@ Google Workspace, or anything that publishes `/.well-known/openid-configuration`
 | `Auth:Oidc:SessionMinutes` | How long a sign-in lasts (480). A fixed length, not extended by use |
 | `Auth:Oidc:RequireHttpsMetadata` | `false` only for a provider on plain http in development |
 | `Auth:ClaimPaths` | Nested claims to read by path, such as `realm_access.roles`; each becomes a claim named by the path |
-| `Auth:Admin:Claim`, `Auth:Admin:Values` | Who may label records and import: people holding one of the values in that claim. Unset, everyone may. It doesn't limit editing records or the model |
+| `Auth:Admin:Claim`, `Auth:Admin:Values` | Who may label records, import and use the Refresh page: people holding one of the values in that claim. Unset, everyone may. It doesn't limit editing records or the model |
 | `Auth:Jwt:Audience` (`Auth:Jwt:Authority`) | Also accept the provider's bearer tokens on `/api`, beside API keys. Authority defaults to `Auth:Oidc:Authority` |
+| `Auth:Jwt:RequireHttpsMetadata` | As `Auth:Oidc:RequireHttpsMetadata`, for the tokens; it follows that setting if left out |
 
 Register the redirect address `https://<your host>/signin-oidc` (and `https://<your host>/signout-callback-oidc` where the
 provider asks for a sign-out address) with the provider. Then each model's `claims` grant sources (see
@@ -270,12 +280,11 @@ standard output, where the log collector picks it up:
 
 - `Models` lists the models the hook hears of (none means all). `BatchSize` is how many events it is given at once (1 to 1,000).
   An unknown kind or model stops the app at start-up, with the reason.
-- Run `model migrate` once after upgrading: each hook keeps its place in `hook_position`.
-- **Attaching files** (INT-6) is not a hook: a person attaches a file from the record's own page (**Attach a file**, key `u`). Where it is kept is a deployment choice: in a registered destination (`Upload:Url` or code), in the database (`Upload:Store:Database`), in both, or neither, which turns the feature off. `model migrate` adds `upload_log` and `upload_content`; until a model has them a destination send still works and the record's list is empty. A record's Attachments list is read from `upload_log`, so a destination-only file needs `Upload:KeepLog`. A file can be downloaded if it is in the database, or its destination returned a reference and implements `FetchAsync` (the HTTP one does, from the server of `Upload:Url` only). Downloads (`/uploads/{id}`) check the record and the file's label for the signed-in person. Database-kept files grow the database and its backups; `Upload:MaxMegabytes` limits each.
+- Each hook keeps its place in `hook_position`.
+- **Attaching files** (INT-6) is not a hook: a person attaches a file from the record's own page (**Attach a file**, key `u`). Where it is kept is a deployment choice: in a registered destination (`Upload:Url` or code), in the database (`Upload:Store:Database`), in both, or neither, which turns the feature off. A record's Attachments list is read from `upload_log`, so a destination-only file needs `Upload:KeepLog`. A file can be downloaded if it is in the database, or its destination returned a reference and implements `FetchAsync` (the HTTP one does, from the server of `Upload:Url` only). Downloads (`/uploads/{id}`) check the record and the file's label for the signed-in person. Database-kept files grow the database and its backups; `Upload:MaxMegabytes` limits each.
 - **Watching** (INT-5) rides the same dispatcher with a built-in hook named `watch`, which runs without being configured and
   writes the notifications people see on `/notifications`. `Watch:Enabled=false` turns it off; `watch` can't be used as the name
-  of a configured hook. `model migrate` adds its tables (`watch`, `watch_notification`), and until a model has them its record
-  pages offer no Watch button. A second kind, `watch-console`, is the example for sending the same news elsewhere: it writes one
+  of a configured hook. A second kind, `watch-console`, is the example for sending the same news elsewhere: it writes one
   line per watcher and change (`[tell-people] notify sam.partner about person:z1 in m: update node (title) [event 12]`) to
   standard output. Copy it to send mail or chat; it is configured like any hook:
   `"Hooks": { "tell-people": { "Kind": "watch-console", "Models": ["consultancy"] } }`.
@@ -286,6 +295,36 @@ standard output, where the log collector picks it up:
 - A hook hears of every change in its models, including records some viewers can't see, as a database replica would. Treat it as
   trusted.
 - Not built yet: an HTTP hook, back-off, a command to show or move a hook's position, and clearing old events.
+
+## Property refresh
+
+A model file can make a field refresh from an outside source on a schedule ([models](models.md#refreshing-a-field-from-a-source)).
+The runner is a background service in the app: every 30 seconds it takes the records that are due, asks the source, and
+writes changed values through the audit trail. The Refresh page (`/refresh`) and the `refresh status|run|test` commands show and drive it.
+
+- **A source is configuration, not the model file.** Set `Refresh:Sources:<name>` as in the table above: where it is, how to sign
+  in and how its requests are made ([refresh sources](refresh-sources.md)). Settings are read when the app starts. A model that
+  names a source that isn't configured, or one with a bad address or without the request named, is not refused at load: the page and `refresh status` warn,
+  the runner logs a warning each pass, and that field's records are skipped. Check `refresh status` after changing any of it.
+- **One host, one budget.** Calls go only to the source's `BaseUrl`; a request path can't change the host. A scheduled pass
+  asks about at most `PerSecond` x 30 records of a field. Two refreshed fields on one source each get that budget; the shared per-host budget is not built.
+- **Speed.** The most a source is asked is the lower of `PerSecond` and `Concurrency` divided by how long it takes to answer: 4
+  calls at once to a source that answers in half a second is 8 a second, however high `PerSecond` is. Both limits are per
+  instance, so two instances can together make twice as many calls. A slow source also delays the sources after it in the same
+  pass.
+- **Refresh now** asks every record of a field in the background, for administrators only (`Auth:Admin`). It stops if the app
+  restarts, and what it hadn't reached is asked on its own schedule.
+- **Failures.** A temporary failure (a timeout, a 429 or 5xx) backs the record off by its `every` doubled for each failure, up to a
+  day, and honours `Retry-After`. A permanent one (a 404, an answer that doesn't match) keeps the record's slot. When 20 or more
+  records of a field fail permanently with the same detail and none has succeeded, **every record of that field is blocked**, not
+  only those on one host, so a wrong path or a revoked key doesn't hammer the source. Changing the definition in the model file
+  and reloading, or the source's request in configuration and restarting, starts them again.
+- **More than one instance** is fine: rows are claimed with `FOR UPDATE SKIP LOCKED` and a lease (two minutes plus the time the
+  batch could take), and the call is made outside any transaction. A Refresh now or `refresh run` takes records whether due or
+  not, so it can ask about one that another instance (or the app, for the command) is asking about at that moment.
+- **Tables.** State is kept in `refresh_state` and `refresh_definition_state`. The
+  runner makes a record's row the first time it sees it. They are in the backup like any table.
+- **Secrets.** A source's key is a secret; see the table below.
 
 ## Secrets
 
@@ -299,6 +338,7 @@ each one back.
 | `Upload:Token` (or the setting `Upload:TokenName` names) | Bearer token the built-in HTTP destination sends | Only if the destination wants one | Ask the destination's owner for a new one |
 | `Llm:ApiKey` | Reading text through an OpenAI-compatible server | Only with `Llm:Provider` set to `openai`, and only if that server wants a key | Create a new key with that provider |
 | `Auth:Oidc:ClientSecret` | The client secret the identity provider issued, for sign-in | Only with `Security:Identity` set to `oidc` and a confidential client | Create a new secret at the identity provider |
+| `Refresh:Sources:<name>:Key` (or the setting `Auth:Secret` names) | The key the runner sends to that refresh source | Only for a source whose `Auth:Scheme` isn't `none`. The ArchiMate demo's `apm` source uses a fixed made-up `demo-only`, set in `docker-compose.demo.yml` and `deploy/kustomize/overlays/openshift-demo`, as does its `scanner` source's `Refresh:Sources:scanner:ClientSecret` | Ask the source's owner for a new one |
 | The setting a model's `tokenSetting` names, such as `Security:DirectoryToken` | A bearer token for the directory that holds people's security grants | Only for a security part whose source is `api` | Ask the directory's owner for a new one |
 
 `POSTGRES_PASSWORD` in `.env` is the other secret. It sets the password when the database volume is first created.
@@ -350,22 +390,6 @@ The sample container was renamed in place to `linkbase-samples`, with its role r
 
 ## Migration history
 
-Migrations were squashed into one `InitialCreate` on 2026-11-10, 2026-11-13 and 2026-11-15, and later changes are separate
-migrations on top of it. A database made before the latest squash has the old migration names in
-`"__EFMigrationsHistory"`, so `model migrate` fails with
-"already exists", such as `function "graph_search_text" already exists`. The 2026-11-15 squash changed no schema (only column
-order within three tables differs from a database built by the old migrations), so a database that had every earlier migration
-applied, up to `UserModels`, only needs its history pointed at the baseline. **Don't run this on a database whose history
-already lists `20261115053007_InitialCreate`**: it would forget the later migrations, and they would fail when run again.
-
-```sql
-BEGIN;
-DELETE FROM "__EFMigrationsHistory";
-INSERT INTO "__EFMigrationsHistory" VALUES ('20261115053007_InitialCreate', '10.0.14');
-COMMIT;
-```
-
-Run it once in every such database (back up the real one first), then run `model migrate` to apply the later migrations.
-The same applies to a backup taken after `UserModels` was applied but before the squash: restore it, run the SQL above,
-then migrate. A database older than that is behind the schema and can't be moved this way:
-restore it, run `dotnet ef database update` with the previous commit's migrations first, then reset the history.
+There is one migration, `20261208000000_InitialCreate`, which creates the whole schema. The ones before it were removed
+without an upgrade path. A database made before it fails to migrate with "already exists" and is left as it was, so drop it
+and set it up again. That goes for a backup taken from such a database too.

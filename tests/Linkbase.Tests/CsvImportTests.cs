@@ -533,6 +533,35 @@ public sealed class CsvImportPageTests(PostgresFixture fixture) : UiTestBase(fix
     }
 
     [Fact]
+    public async Task A_label_chosen_before_reviewing_is_still_there_at_the_review_and_is_applied()
+    {
+        var factory = new ModelFactory(await Fixture.CreateModelDatabaseAsync("SELECT 1"));
+        await TestModels.LoadAsync(factory, RepoPaths.Resolve("models/consultancy/model.json"), TextWriter.Null);
+        Services.AddSingleton<IDbContextFactory<LinkbaseDbContext>>(factory);
+        Services.AddSingleton<CsvImportService>();
+        Services.AddSingleton<ImportStagingService>();
+        var cut = RenderPage<CsvImportPanel>();
+        cut.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromText("id,name\ns1,Acme\n", "suppliers.csv"));
+        Sees(cut, "suppliers.csv: 1 rows");
+        Press(cut, "Check");
+        Sees(cut, "Label what is added");
+        var level = cut.FindComponent<Linkbase.Core.Security.LabelFields>().FindComponent<MudBlazor.MudSelect<string>>();
+        await cut.InvokeAsync(() => level.Instance.ValueChanged.InvokeAsync("confidential"));
+
+        Press(cut, "Review first");
+        WaitUntil(() => CurrentPath.StartsWith("/import/review/", StringComparison.Ordinal), $"the review, at {CurrentPath}");
+        var review = RenderPage<StagedImportPage>(p => p.Add(x => x.BatchId, long.Parse(CurrentPath.Split('/')[^1], System.Globalization.CultureInfo.InvariantCulture)));
+        Sees(review, "Label what is added");
+        Press(review, "Commit 1");
+        Sees(Dialogs, "What is added is labelled Sensitivity: confidential.");
+        Press(Dialogs, "Commit");
+        Told("Added 1.");
+
+        await using var db = factory.CreateDbContext();
+        Assert.Equal(2, (await db.Nodes.AsNoTracking().SingleAsync(n => n.Type == "Supplier")).LabelLevel);
+    }
+
+    [Fact]
     public async Task More_of_an_existing_type_is_recognised_from_what_is_in_it()
     {
         var factory = new ModelFactory(await Fixture.CreateModelDatabaseAsync("SELECT 1"));

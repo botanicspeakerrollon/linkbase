@@ -113,6 +113,10 @@ else
                             {
                                 <MudChip T="string" Size="Size.Small" Color="Color.Default">Required</MudChip>
                             }
+                            @if (rel.Inverse is { } inverse)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Default">@(inverse == rel.Rel ? "Reads alike both ways" : $"Inverse {inverse}")</MudChip>
+                            }
                             @if (rel.Max is { } max)
                             {
                                 <MudChip T="string" Size="Size.Small" Color="Color.Default">Max @max</MudChip>

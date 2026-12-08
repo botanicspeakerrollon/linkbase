@@ -14,9 +14,25 @@ namespace Linkbase.Core.Staging;
 // or a model's own importer. An import stages what it would add and nothing else changes until someone commits it.
 // Staged items are kept in the database, so a review survives a reload. Committing is one transaction, tagging everything
 // with the batch, which is how undoing finds it. See docs/models.md.
-public sealed partial class ImportStagingService(IDbContextFactory<LinkbaseDbContext> contextFactory, RecordHooks? hooks = null, Security.AdminAccess? admin = null, Security.ICurrentUserAccessor? users = null)
+public sealed partial class ImportStagingService(IDbContextFactory<LinkbaseDbContext> contextFactory, RecordHooks? hooks = null, Security.AdminAccess? admin = null, Security.ICurrentUserAccessor? users = null, Security.FieldPolicy? fields = null)
 {
     private readonly RecordHooks _hooks = hooks ?? RecordHooks.None;
+
+    // What is masked from the person importing, which an update neither shows nor changes.
+    private async ValueTask<Security.HiddenFields> HiddenAsync(LinkbaseDbContext db, IEnumerable<string> nodeIds, CancellationToken cancellationToken) =>
+        await (await (fields ?? Security.FieldPolicy.Unrestricted).HiddenAsync(db, cancellationToken)).ForRecordsAsync(db, nodeIds, cancellationToken);
+
+    // Staged values without those masked on the record they would go to.
+    private static string Unmasked(Security.HiddenFields hidden, string type, string id, string? props)
+    {
+        var values = JsonNode.Parse(props ?? "{}") as JsonObject ?? [];
+        foreach (var key in hidden.For(type, id))
+        {
+            values.Remove(key);
+        }
+
+        return values.ToJsonString();
+    }
 
     // Who may bring data in is the deployment's call (Auth:Admin). Every way of changing a batch passes through here.
     private ValueTask RequireAdminAsync(CancellationToken cancellationToken) => admin?.RequireAsync(cancellationToken) ?? ValueTask.CompletedTask;
@@ -37,8 +53,9 @@ public sealed partial class ImportStagingService(IDbContextFactory<LinkbaseDbCon
         }
 
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
+        // Opened through Entity Framework, which is what puts the connection under the viewer's row security.
+        await db.Database.OpenConnectionAsync(cancellationToken);
         var connection = (NpgsqlConnection)db.Database.GetDbConnection();
-        await connection.OpenAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
         var summary = new JsonObject

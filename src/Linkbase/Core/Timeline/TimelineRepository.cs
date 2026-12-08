@@ -170,6 +170,8 @@ public sealed class TimelineRepository(IDbContextFactory<LinkbaseDbContext> cont
             .OrderByDescending(c => c.Id)
             .Select(c => new { c.EntityId, c.FieldKey, c.OldValue })
             .ToListAsync(cancellationToken);
+        // The trail keeps every old value, so what is masked from the viewer now stays out of what is put back.
+        var hidden = await (await fieldPolicy.HiddenAsync(db, cancellationToken)).ForRecordsAsync(db, ids, cancellationToken);
         var rewound = new Dictionary<string, RewoundNode>();
         foreach (var group in edits.GroupBy(e => e.EntityId))
         {
@@ -177,7 +179,7 @@ public sealed class TimelineRepository(IDbContextFactory<LinkbaseDbContext> cont
             var name = node.Name;
             var values = node.Properties.ToDictionary(p => p.Key, p => p.Value);
             var order = node.Properties.Select(p => p.Key).ToList();
-            foreach (var edit in group)
+            foreach (var edit in group.Where(e => e.FieldKey is null || !hidden.IsHidden(node.Label, node.Id, e.FieldKey)))
             {
                 if (edit.FieldKey is null or "name")
                 {

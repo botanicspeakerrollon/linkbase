@@ -1,0 +1,18 @@
+# What docker-compose.demo.yml sets for the same demo, with the monitoring system and the vulnerability scanner asked over HTTP.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: linkbase-config
+data:
+  ASPNETCORE_ENVIRONMENT: Demo
+  Extraction__Enabled: "false"
+  Refresh__Sources__apm__Mode: http
+  Refresh__Sources__apm__BaseUrl: http://apm:8081
+  # Plain HTTP to a private address, which is refused unless the source says so.
+  Refresh__Sources__apm__AllowInsecure: "true"
+  Refresh__Sources__apm__Auth__Scheme: bearer
+  Refresh__Sources__apm__Auth__Secret: Refresh:Sources:apm:Key
+  Refresh__Sources__scanner__Mode: http
+  Refresh__Sources__scanner__BaseUrl: http://scanner:8082
+  Refresh__Sources__scanner__AllowInsecure: "true"
+  Refresh__Sources__scanner__Auth__Secret: Refresh:Sources:scanner:ClientSecret

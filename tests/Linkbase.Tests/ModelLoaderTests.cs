@@ -184,6 +184,10 @@ public sealed class ModelLoaderTests(PostgresFixture fixture) : IDisposable, ICl
     [InlineData("""{ "name": "X", "types": [{ "name": "A", "source": { "file": "a.csv", "key": "id" } }, { "name": "A", "source": { "file": "a.csv", "key": "id" } }] }""", "more than once")]
     [InlineData("""{ "name": "X", "types": [{ "name": "A", "source": { "file": "a.csv", "key": "nope" } }] }""", "has no column 'nope'")]
     [InlineData("""{ "name": "X", "types": [{ "name": "A", "source": { "file": "missing.csv", "key": "id" } }] }""", "isn't in")]
+    [InlineData("""{ "name": "X", "types": [{ "name": "A", "source": { "file": "a.csv", "key": "id", "name": "title" } }] }""", "has no column 'title'")]
+    [InlineData("""{ "name": "X", "types": [{ "name": "A", "source": { "file": "a.csv", "key": "id" }, "fields": [{ "key": "code", "required": true }] }] }""", "has no column 'code'")]
+    [InlineData("""{ "name": "X", "types": [{ "name": "A", "source": { "file": "a.csv", "key": "id" } }], "relationships": [{ "from": "A", "type": "TO", "to": "A", "source": { "file": "a.csv", "fromColumn": "id", "toColumn": "other" } }] }""", "has no column 'other'")]
+    [InlineData("""{ "name": "X", "security": { "level": { "name": "Sensitivity", "values": ["public", "secret"] } }, "types": [{ "name": "A", "source": { "file": "a.csv", "key": "id", "label": { "level": "sensitivity" } } }] }""", "has no column 'sensitivity'")]
     [InlineData("""{ "name": "X", "types": [{ "name": "A", "source": { "file": "a.csv", "key": "id" }, "fields": [{ "key": "n", "type": "number", "column": "word" }] }] }""", "Check that field's type")]
     [InlineData("""{ "name": "X", "types": [{ "name": "A", "source": { "file": "a.csv", "key": "id" }, "fields": [{ "key": "word", "type": "choice" }] }] }""", "needs between 1 and 50 options")]
     [InlineData("""{ "name": "X", "types": [{ "name": "A", "source": { "file": "a.csv", "key": "id" }, "fields": [{ "key": "word", "type": "choice", "options": ["hi", "Hi"] }] }] }""", "the option 'hi' more than once")]
@@ -231,6 +235,40 @@ public sealed class ModelLoaderTests(PostgresFixture fixture) : IDisposable, ICl
         Assert.Equal(20, await db.Nodes.CountAsync());
     }
 
+    [Fact]
+    public async Task A_column_nothing_depends_on_can_be_left_out_of_a_file()
+    {
+        var factory = await NewDatabaseAsync();
+        var path = WriteModel(
+            """
+            { "name": "X",
+              "types": [{ "name": "A", "source": { "file": "a.csv", "key": "id" }, "nameTemplate": "{word} {missing}",
+                "fields": [{ "key": "word" }, { "key": "missing" }, { "key": "kind", "type": "choice", "options": ["one"] },
+                  { "key": "tags", "type": "list" }, { "key": "when", "type": "date", "column": "seen_on" }] }],
+              "relationships": [{ "from": "A", "type": "NEXT", "to": "A", "fields": [{ "key": "note" }],
+                "source": { "file": "l.csv", "fromColumn": "from", "toColumn": "to" } }] }
+            """,
+            ("a.csv", "id,word\n1,hello\n2,\n"), ("l.csv", "from,to\n1,2\n"));
+        var output = new StringWriter();
+
+        var summary = await TestModels.LoadAsync(factory, path, output);
+
+        Assert.Equal(
+            [
+                "a.csv has no column for missing, kind, tags, when (column 'seen_on'), so they are left empty.",
+                "l.csv has no column for note, so it is left empty.",
+            ],
+            summary.Warnings);
+        Assert.Contains(summary.Warnings[0], output.ToString());
+        await using var db = factory.CreateDbContext();
+        var nodes = await db.Nodes.OrderBy(n => n.Id).Select(n => new { n.Name, n.Props }).ToListAsync();
+        // A name made from nothing falls back to the key.
+        Assert.Equal(["hello", "2"], nodes.Select(n => n.Name));
+        Assert.Contains("hello", nodes[0].Props);
+        Assert.DoesNotContain("kind", nodes[0].Props);
+        Assert.Equal(1, summary.Links);
+    }
+
     private static ServiceProvider Services(params (string Key, string Connection)[] models)
     {
         var settings = new Dictionary<string, string?>();
@@ -251,6 +289,7 @@ public sealed class ModelLoaderTests(PostgresFixture fixture) : IDisposable, ICl
         services.AddSingleton<Linkbase.Core.Security.RowSecurityState>();
         services.AddScoped<Linkbase.Core.Security.ViewerConnectionInterceptor>();
         services.AddSingleton<Linkbase.Core.Security.ViewerDirectories>();
+        services.AddSingleton<Linkbase.Core.Security.DefaultLabels>();
         services.AddScoped<Linkbase.Core.Security.ICurrentUserAccessor, Linkbase.Core.Security.ConfiguredUserAccessor>();
         services.AddScoped<Linkbase.Core.Security.IViewerResolver, Linkbase.Core.Security.DirectoryViewerResolver>();
         services.AddScoped<IDbContextFactory<LinkbaseDbContext>, ModelDbContextFactory>();

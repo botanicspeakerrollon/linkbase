@@ -1,0 +1,93 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scanner
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: scanner
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: scanner
+    spec:
+      # No runAsUser, so OpenShift picks its own. The Python image's own user is root, so a cluster that doesn't pick one
+      # refuses to start this.
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      automountServiceAccountToken: false
+      # Python as the container's first process ignores SIGTERM, and there's nothing to finish.
+      terminationGracePeriodSeconds: 2
+      containers:
+        - name: scanner
+          image: python
+          command: [python, /scanner/server.py]
+          ports:
+            - name: http
+              containerPort: 8082
+          env:
+            - name: SCANNER_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: linkbase-secrets
+                  key: Refresh__Sources__scanner__ClientSecret
+            # How fast the script plays: 1 is real time.
+            - name: SCANNER_SPEED
+              value: "1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: files
+              mountPath: /scanner
+              readOnly: true
+      volumes:
+        - name: files
+          configMap:
+            name: scanner-files
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scanner
+spec:
+  selector:
+    app.kubernetes.io/component: scanner
+  ports:
+    - name: http
+      port: 8082
+      targetPort: http
+---
+# Only Linkbase's own pods may ask it. It has no Route.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: scanner
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: scanner
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: web
+      ports:
+        - protocol: TCP
+          port: 8082

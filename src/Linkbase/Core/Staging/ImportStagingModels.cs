@@ -66,6 +66,9 @@ public sealed record StagedBatch(
 
     // How many of the records would update one that is already there. Counted when the import was staged.
     public int Updating { get; init; }
+
+    // The label everything the import adds is to take, or null for the deployment's defaults.
+    public Security.LabelValue? Label { get; init; }
 }
 
 // For a link, Type is its source's type and TargetType its target's.

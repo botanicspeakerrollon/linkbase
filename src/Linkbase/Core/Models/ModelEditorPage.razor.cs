@@ -219,12 +219,17 @@ public sealed partial class ModelEditorPage : ComponentBase
             await LoadAsync();
             return;
         }
-        catch (LinkbaseValidationException ex)
+        catch (LinkbaseValidationException ex) when (ex.CanDiscard)
         {
             if (await Dialogs.ShowMessageBoxAsync($"Delete {field.Key}?", ex.Message, yesText: "Delete anyway", cancelText: "Cancel") != true)
             {
                 return;
             }
+        }
+        catch (LinkbaseValidationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+            return;
         }
 
         try

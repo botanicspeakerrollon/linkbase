@@ -10,12 +10,12 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Linkbase.Tests;
 
-internal sealed class ModelFactory(string connectionString) : IDbContextFactory<LinkbaseDbContext>
+internal sealed class ModelFactory(string connectionString, params Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] interceptors) : IDbContextFactory<LinkbaseDbContext>
 {
     public string ConnectionString => connectionString;
 
     public LinkbaseDbContext CreateDbContext() =>
-        new(new DbContextOptionsBuilder<LinkbaseDbContext>().UseNpgsql(connectionString).Options);
+        new(new DbContextOptionsBuilder<LinkbaseDbContext>().UseNpgsql(connectionString).AddInterceptors(interceptors).Options);
 }
 
 [Trait("Category", "Database")]
@@ -321,8 +321,8 @@ public sealed class RecordRepositoryTests(PostgresFixture fixture) : IClassFixtu
         var key = await records.CreateAsync("Person", null, TestModels.Person("New starter"));
         var id = $"person:{key}";
 
-        Assert.Contains(new LinkOption("WORKS_ON", true, "Project"), await records.LinkOptionsAsync("Person"));
-        Assert.Contains(new LinkOption("WORKS_ON", false, "Person"), await records.LinkOptionsAsync("Project"));
+        Assert.Contains(new LinkOption("WORKS_ON", true, "Project") { Inverse = "STAFFED_BY" }, await records.LinkOptionsAsync("Person"));
+        Assert.Contains(new LinkOption("WORKS_ON", false, "Person") { Inverse = "STAFFED_BY" }, await records.LinkOptionsAsync("Project"));
         var project = (await records.FindAsync("Project", "portal", 10)).Single();
         Assert.Equal("Patient portal", project.Name);
         Assert.Single(await records.FindAsync("Project", project.Key, 10));
@@ -595,7 +595,7 @@ public sealed class RecordPageTests(PostgresFixture fixture) : UiTestBase(fixtur
     public async Task Links_are_added_from_the_models_relationships()
     {
         await UseExampleAsync();
-        // A client can only be linked one way, from a project, so that's chosen already. A project is for one client at most, so it
+        // A client can only be linked one way, to a project, so that's chosen already. A project is for one client at most, so it
         // has to be one without a client.
         var key = await Records.CreateAsync("Client", null, new RecordInput("New client", new Dictionary<string, string?>()));
         await Records.CreateAsync("Project", "fresh", new RecordInput("Fresh project", new Dictionary<string, string?> { ["status"] = "proposed" }));
@@ -603,13 +603,13 @@ public sealed class RecordPageTests(PostgresFixture fixture) : UiTestBase(fixtur
         Sees(cut, "No links yet.");
 
         Press(cut, "Add link");
-        Sees(Dialogs, "Project FOR Client");
+        Sees(Dialogs, "Client COMMISSIONED Project");
         Pick(Dialogs, "Project", "fresh", "Fresh project");
         Press(Dialogs, "Link");
 
         Told("Linked.");
         Sees(cut, "Fresh project");
-        Sees(cut, "← FOR");
+        Sees(cut, "COMMISSIONED →");
     }
 
     [Fact]

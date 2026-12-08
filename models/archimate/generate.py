@@ -19,7 +19,7 @@ TYPES = {
     "BusinessProcess": ("processes.csv", ["id", "name", "frequency", "owner_department"]),
     "BusinessService": ("business_services.csv", ["id", "name", "channel"]),
     "BusinessObject": ("business_objects.csv", ["id", "name", "retention_period"]),
-    "ApplicationComponent": ("app_components.csv", ["id", "name", "vendor", "lifecycle_status"]),
+    "ApplicationComponent": ("app_components.csv", ["id", "name", "vendor", "lifecycle_status", "monitored", "is_running"]),
     "ApplicationService": ("app_services.csv", ["id", "name", "availability"]),
     "DataObject": ("data_objects.csv", ["id", "name", "classification"]),
     "TechnologyNode": ("tech_nodes.csv", ["id", "name", "environment", "hosting"]),
@@ -447,6 +447,56 @@ for market, mname in MARKETS:
 unit_goals = [r[0] for r in rows["Goal"] if not r[0].startswith("grp-")]
 for i, g in enumerate(unit_goals):
     link("goal_aggregation.csv", G["Goal"][-10:][i % 10], g)
+
+# The monitoring demo (property refresh, INT-7): a fixed few components are watched by a made-up monitoring system, and a
+# script of its answers is written beside the model. A separate random generator keeps every other file as it was.
+MONITORED = 60
+DEMO_HOURS = 3
+M = random.Random(20261207)
+component_ids = [r[0] for r in rows["ApplicationComponent"]]
+watched = set(M.sample(component_ids, MONITORED))
+for r in rows["ApplicationComponent"]:
+    r[:] = list(r[:4]) + ["true" if r[0] in watched else "false", ""]
+watched = [c for c in component_ids if c in watched]
+
+
+def health(state):
+    return '{"status":"%s"}' % state
+
+
+def make_replay():
+    # Everything starts up. Then about every 10 seconds one service changes: mostly a few flaky ones bouncing, now and then
+    # one of the others going down for a while and coming back.
+    flaky = set(M.sample(watched, 6))
+    state = {c: "up" for c in watched}
+    script = [(0, c, "up") for c in watched]
+    returns = []
+    t = 0
+    while t < DEMO_HOURS * 3600:
+        t += M.randint(7, 13)
+        returns.sort()
+        if returns and returns[0][0] <= t:
+            _, c = returns.pop(0)
+            state[c] = "up"
+            script.append((t, c, "up"))
+            continue
+        c = M.choice([x for x in flaky] if M.random() < 0.6 else watched)
+        if state[c] == "up":
+            state[c] = "down"
+            script.append((t, c, "down"))
+            returns.append((t + M.randint(30, 600), c))
+        else:
+            state[c] = "up"
+            script.append((t, c, "up"))
+    return script
+
+
+os.makedirs(os.path.join(OUT, "apm"), exist_ok=True)
+with open(os.path.join(OUT, "apm", "replay.csv"), "w", newline="", encoding="utf-8") as f:
+    w = csv.writer(f, lineterminator="\n")
+    w.writerow(["at_seconds", "path", "body"])
+    for at, c, st in make_replay():
+        w.writerow([at, f"/v1/services/{c}/health", health(st)])
 
 os.makedirs(OUT, exist_ok=True)
 total = 0

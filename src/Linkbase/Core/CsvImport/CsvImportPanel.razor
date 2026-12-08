@@ -258,6 +258,7 @@
         {
             <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-1">@problem</MudAlert>
         }
+        <Linkbase.Core.Security.LabelFields @bind-Value="_label" />
         <MudButton OnClick="ImportAsync" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_plan.CanImport || _importing)" Class="mt-2">
             Import @Count(_plan.ToAdd + _plan.ToUpdate)
         </MudButton>

@@ -12,9 +12,14 @@ namespace Linkbase.Core.History;
 // link has gone, it stops and says what is different, so a revert never overwrites later work. A change that touched several
 // records can't be reverted this way. Imports are undone from the imports page, and a module's derived records follow from the
 // change that caused them. See docs/history/audit-history-plan.md.
-public sealed class ChangeReverter(IDbContextFactory<LinkbaseDbContext> contextFactory, IRecordRepository records)
+public sealed class ChangeReverter(IDbContextFactory<LinkbaseDbContext> contextFactory, IRecordRepository records, Security.FieldPolicy fieldPolicy)
 {
     private const int NoteShown = 400;
+
+    private const string Masked = "This change includes a value you can't see, so you can't revert it.";
+
+    // The trail keeps what was deleted but not the labels it had, so bringing it back could open it to more people.
+    private const string Labelled = "What was deleted had a security label, which the history doesn't keep, so it can't be brought back automatically. Add it again and label it.";
 
     // Returns notes about anything it couldn't put back, such as the ids a deleted record had in other systems.
     public async Task<IReadOnlyList<string>> RevertAsync(long changeSetId, string? note = null, CancellationToken cancellationToken = default)
@@ -29,6 +34,7 @@ public sealed class ChangeReverter(IDbContextFactory<LinkbaseDbContext> contextF
             {
                 JustificationKind.Import => "An import is undone from the imports page.",
                 JustificationKind.Derived => "A derived record follows from the change that caused it, so revert that change instead.",
+                JustificationKind.Refresh => "A refresh brought in what its source says, and the next refresh would put it back.",
                 _ => "A correction can't be reverted here.",
             });
         }
@@ -38,6 +44,11 @@ public sealed class ChangeReverter(IDbContextFactory<LinkbaseDbContext> contextF
         var nodes = changes.Where(c => c.EntityKind == ChangeEntityKind.Node).ToList();
         var links = changes.Where(c => c.EntityKind == ChangeEntityKind.Link).ToList();
         var refs = changes.Where(c => c.EntityKind == ChangeEntityKind.ExternalRef).ToList();
+        if (changes.Any(c => c.EntityKind == ChangeEntityKind.Label && c.Op == ChangeOp.Delete))
+        {
+            throw new LinkbaseValidationException(Labelled);
+        }
+
         if (changes.Count == 0 || changes.Any(c => c.EntityKind is ChangeEntityKind.Definition or ChangeEntityKind.ImportBatch or ChangeEntityKind.Label or ChangeEntityKind.PropertyLabel))
         {
             throw new LinkbaseValidationException("This change can't be reverted automatically.");
@@ -126,7 +137,14 @@ public sealed class ChangeReverter(IDbContextFactory<LinkbaseDbContext> contextF
     {
         var id = updates[0].EntityId;
         var node = await NodeAsync(db, id, cancellationToken) ?? throw new LinkbaseValidationException("This record no longer exists.");
-        var values = RecordRepository.Values(node.Props).ToDictionary(v => v.Key, v => (string?)v.Value);
+        // Checked before any value is compared, because a refusal says what a value is now.
+        var hidden = await (await fieldPolicy.HiddenAsync(db, cancellationToken)).ForRecordsAsync(db, [id], cancellationToken);
+        if (updates.Any(u => u.FieldKey is { } changedKey && hidden.IsHidden(node.Type, id, changedKey)))
+        {
+            throw new LinkbaseValidationException(Masked);
+        }
+
+        var values = hidden.Strip(node.Type, RecordRepository.Values(node.Props), id).ToDictionary(v => v.Key, v => (string?)v.Value);
         var name = node.Name;
         var changed = false;
         var conflicts = new List<string>();

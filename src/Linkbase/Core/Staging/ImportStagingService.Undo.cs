@@ -20,6 +20,11 @@ public sealed partial class ImportStagingService
     {
         await RequireAdminAsync(cancellationToken);
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
+        if (!await (await ImportAccess.ReadableAsync(db, users, cancellationToken)).AnyAsync(b => b.Id == batchId, cancellationToken))
+        {
+            throw new LinkbaseValidationException("There's no such import.");
+        }
+
         var batch = await db.ImportBatches.SingleOrDefaultAsync(b => b.Id == batchId && b.UserId == AppUser.DefaultId && GenericSources.Contains(b.Source), cancellationToken)
             ?? throw new LinkbaseValidationException("There's no such import.");
         if (batch.Status != ImportStatus.Committed)

@@ -48,6 +48,23 @@ public sealed class ClimbingHookTests(PostgresFixture fixture) : IDisposable, IC
         };
 
     [Fact]
+    public async Task Rebuilding_trips_keeps_the_labels_their_records_and_links_were_given()
+    {
+        var target = await MadeUpLogbook.CreateAsync(fixture);
+        await using (var before = target.CreateDbContext())
+        {
+            await before.Nodes.Where(n => n.Type == "Trip").ExecuteUpdateAsync(s => s.SetProperty(n => n.LabelLevel, (short)2));
+            await before.NodeLinks.Where(l => l.RelType == "ON_TRIP").ExecuteUpdateAsync(s => s.SetProperty(l => l.LabelAll, new[] { "Private" }));
+        }
+
+        await new GenericTripService(target).RebuildAsync([]);
+
+        await using var db = target.CreateDbContext();
+        Assert.All(await db.Nodes.AsNoTracking().Where(n => n.Type == "Trip").ToListAsync(), n => Assert.Equal(2, n.LabelLevel));
+        Assert.All(await db.NodeLinks.AsNoTracking().Where(l => l.RelType == "ON_TRIP").ToListAsync(), l => Assert.Equal(["Private"], l.LabelAll));
+    }
+
+    [Fact]
     public async Task Rebuilding_trips_keeps_their_keys_and_links()
     {
         var target = await MadeUpLogbook.CreateAsync(fixture);

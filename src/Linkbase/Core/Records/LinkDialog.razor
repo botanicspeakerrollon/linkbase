@@ -87,7 +87,7 @@
 
     private string Describe(LinkOption? option) => option is null
         ? ""
-        : option.Outgoing ? $"{Record.Type} {option.RelType} {option.OtherType}" : $"{option.OtherType} {option.RelType} {Record.Type}";
+        : option.Outgoing ? $"{Record.Type} {option.RelType} {option.OtherType}" : option.Inverse is { } inverse && inverse != option.RelType ? $"{Record.Type} {inverse} {option.OtherType}" : $"{option.OtherType} {option.RelType} {Record.Type}";
 
     private async Task<IEnumerable<RecordOption>> SearchAsync(string text, CancellationToken cancellationToken) =>
         await Records.FindAsync(_option!.OtherType, text, Suggestions, cancellationToken);

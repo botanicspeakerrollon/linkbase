@@ -30,8 +30,8 @@
   app's `model setup` creates them again and loads the current example data. Anything people changed in them is lost. Use it
   when a model's example file has changed, because setup never loads over a database that already has data.
 .PARAMETER ResetAllModels
-  The same as -ResetModel with all four example databases. Use it after the migrations were squashed, because a database
-  made before then has the old names in its migration history and the new app's setup fails on it.
+  The same as -ResetModel with all four example databases. Use it when a database was made before the current
+  migration, because the new app's setup fails on it.
 #>
 [CmdletBinding()]
 param(

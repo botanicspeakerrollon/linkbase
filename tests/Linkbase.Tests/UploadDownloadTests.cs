@@ -41,8 +41,14 @@ public sealed class UploadDownloadTests(PostgresFixture fixture) : IClassFixture
             var node = await owner.Nodes.Where(n => n.Name.ToLower().Contains("greenleaf")).Select(n => n.Id).SingleAsync();
             var row = new UploadLog
             {
-                FileName = "notes.txt", SizeBytes = 5, ContentType = "text/plain", SentBy = "sam.partner", LabelLevel = "confidential",
-                Succeeded = true, NodeId = node, StoredInDatabase = true,
+                FileName = "notes.txt",
+                SizeBytes = 5,
+                ContentType = "text/plain",
+                SentBy = "sam.partner",
+                LabelLevel = "confidential",
+                Succeeded = true,
+                NodeId = node,
+                StoredInDatabase = true,
             };
             owner.UploadLogs.Add(row);
             await owner.SaveChangesAsync();

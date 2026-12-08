@@ -77,6 +77,16 @@ dotnet ef database update --project src/Linkbase --connection "Host=127.0.0.1;Po
 dotnet run --project src/Linkbase --launch-profile http -- model load models/archimate/model.json archimate
 ```
 
+The model also shows [refreshing a field](#refreshing-a-field-from-a-source). `ApplicationComponent` has `monitored` and
+`is_running`; for the 60 monitored components, `is_running` is asked of a pretend Elastic APM service every minute at
+`/v1/services/{key}/health`. `models/archimate/apm/replay.csv` is a three-hour script of `up` and `down` events (about one
+every 10 seconds, looping), which `generate.py` writes with its own seed so the rest of the model is unchanged. The demo
+configuration plays it inside the app (`Refresh:Sources:apm:Mode` is `replay`), so there is nothing else to run and no network
+is used. To see real calls instead, `docker-compose.demo.yml` has an `apm` profile that serves the same file over HTTP:
+`$env:APM_MODE="http"; docker compose -f docker-compose.demo.yml --profile apm up --build`. The replay file and server are in
+`models/archimate/apm/`, not a separate `demo/` folder, because the Docker image copies only the example models. The same demo
+runs on OpenShift with that server: see [deploy](../deploy/README.md#the-demo-on-openshift).
+
 ## The model of this code base
 
 `models/linkbase-code/` maps Linkbase itself: folders, source files, C# types (and Razor components) and docs, with who is
@@ -152,7 +162,9 @@ JSON, with comments allowed. Paths are relative to the model file.
 | `fields[].description` | Optional, up to 300 characters. Shown beside the field on its form and on the record page, so people know what to put in it |
 | `fields[].group` | Optional, up to 40 characters. Fields of a type with the same group are shown together under its heading, such as `Name` over a first and last name. Shown as a heading with its fields indented beneath, on the record page, the form and Explore's side panel. Display only: each stays a separate field in the CSV, filters and history. Not for a relationship's fields |
 | `fields[].multiple` | Optional. The field holds several values of its type, such as a list of dates. In a CSV they're split by `\|`, on a form they're one per line (or a multi-select for a choice), and each is checked on its own. A filter matches when any value does. `"type": "list"` is the same as a text field with `multiple`. Not for booleans |
+| `fields[].refresh` | Optional. The field's value is fetched from an outside source on a schedule, so people can't edit it by hand. See [refreshing a field from a source](#refreshing-a-field-from-a-source) |
 | `types[].nameTemplate` | Optional. Makes each record's name from its fields, such as `"{name_first} {name_last}"`. A field with no value drops out and so does the space around it. People then aren't asked for a name, and it follows the fields when they're edited. Each `{field}` must be a field of the type with one value that people fill in. The source's `name` can hold the template instead, if it has braces |
+| `relationships[].inverse` | Optional. What the relationship is called read from the `to` end, such as `EMPLOYS` for `WORKS_FOR`. Capitals, digits and underscores. The same as `type` means it reads alike both ways. Every relationship with the same `type` shares one inverse, and a relationship that leaves it out takes the others'. It can't be another relationship's name or inverse. Links are still stored once; this only names the other end's reading. The consultancy and ArchiMate examples use it |
 | `relationships[].max` | Optional. The most links of this kind one record of the `from` type may have, such as `1` for a person's team. With `required: true` that means exactly one. The load stops at a record over it, and the Add link and new record forms refuse a link over it |
 | `types[].owner`, `types[].fields[].owner` | Optional. The domain module that writes these records or keeps this value, by its key, such as `Climbing`. See [owned by a module](#owned-by-a-module) |
 | `security` | Optional. Which of three kinds of visibility part the model uses, what it calls them, and where people's grants come from. See [security](#security) |
@@ -174,6 +186,59 @@ link, once every link is in. Both say which rows or records.
 
 While loading, a row with an empty key is skipped, a repeated key keeps its first row, and a link whose ends aren't both
 loaded is left out. A value that doesn't fit its field's type stops the load and says which field.
+
+A file only has to have the columns something depends on: the key, the `name` column, a link's two ends, each required
+field's, and any `label` names (see [security](#security)). A load stops if one of those is missing. Any other field the file
+has no column for is left empty, and the load says which, so a mistyped column name shows. Such a field can be filled in
+later by hand, by a CSV import or by a [refresh](#refreshing-a-field-from-a-source).
+
+### Refreshing a field from a source
+
+A field can be kept up to date from an outside source, such as whether a service is running or the worst vulnerability open
+against it. The model file says **which source and request** give the value, **what of the record** to ask about and **how
+often**. How the request is made and its answer read belongs to the source: its configuration, or code. So the same model file
+works against a real system, a test one or a file, and holds no address or key. The field becomes read-only: the record page
+and forms show it as fetched, and changes are written to the audit trail with the reason "refresh".
+[Refresh sources](refresh-sources.md) covers the other half, including how to write one in code.
+
+```json
+{ "key": "is_running", "type": "boolean", "refresh": {
+    "source": "apm", "request": "health", "with": { "id": "{key}" },
+    "every": "1m", "select": { "field": "monitored", "equals": "true" } } }
+```
+
+| Setting | Means |
+| --- | --- |
+| `source` | The name of a source under `Refresh:Sources` in configuration. Calls go only to that source's address |
+| `request` | The name of one of that source's requests: under its `Requests` for `http-json`, or built into its code |
+| `with` | The request's parameters, each from the record: `{key}` its key, `{id}` its internal id, `{name}` its name, `{field}` any other field of the type. Not the field itself |
+| `every` | How often each record is asked: a number and `m`, `h` or `d`, at least `1m`. Records are spread evenly over the period, in a stable order, so the source isn't hit all at once |
+| `window` | Optional `{ "from": "22:00", "to": "06:00" }`, in the app's time zone (`Time:Zone`). Asking is spread through those hours. With a window, `every` must be whole days |
+| `select` | Optional `{ "field": "monitored", "equals": "true" }`. Only records whose own field has that value are asked |
+
+Anything else under `refresh` is refused. A model file written before requests moved to the source (with `kind`, a path or a
+`response`) has to move those to the source's configuration and be loaded again.
+
+The model load checks the definition and says what is wrong (a bad `every`, a token that isn't a field, a setting that isn't
+one of these). It does not check the source: a source that isn't configured, has no such request or isn't given a parameter it
+needs shows as a warning on the Refresh page, `refresh status` and in the log, and its records are skipped.
+
+How it behaves:
+
+- **Spread, not bursts.** Each record has a stable slot in the period, so a million records at `1d` is a steady trickle, not a
+  midnight spike. A source's `PerSecond` limits how many records are asked about a second and its `Concurrency` how many at once, and the Refresh page warns when the period is too short for the number of
+  records at that rate.
+- **Changes of definition.** Editing a field's `refresh` in the model file and reloading, or changing the source's kind,
+  settings or that request in configuration and restarting, moves each record to its next slot, rather than asking them all at once.
+- **Failures.** A timeout, 429 or 5xx backs the record off (its period doubled per failure, to a day; `Retry-After` is honoured).
+  An answer that is wrong keeps the record's slot and shows the reason. When 20 or more records of a field fail the same way and
+  none has worked, the whole field is blocked until the definition or the source's request changes; this is per field, not per host.
+- **Not built.** Filling several fields from one request, day-of-week windows, one budget shared by every field on a host,
+  proposing changes for approval and webhooks. Signing in for a token, paging and answers that aren't JSON need a
+  [source written in code](refresh-sources.md).
+
+`refresh status [model]`, `refresh run <model> <field>` and `refresh test <model> <field> <record key>` show the state, ask
+now, and ask for one record and show what came back ([commands](#commands)). The Refresh page (`/refresh`, for administrators where `Auth:Admin` is set) shows the state and asks now.
 
 ### History
 
@@ -204,6 +269,22 @@ A model can say who may see what. Run `model security on [model]` as the databas
 security hides records and links, and a field policy masks values (see [design](history/security-design.md) and
 [architecture](architecture.md#where-access-control-lives)). A model with no `security` section, or with security off,
 behaves exactly as it always has.
+
+**What someone may see comes only from the labels and their grants.** Being an administrator (`Auth:Admin`) says what a
+person may do, never what they may see: counts, history, imports, notifications and every other page show an administrator
+no more than their own grants allow. So with row security on:
+
+- Counts of records and links cover only what you can see.
+- History and Home show only changes to things you can see, and mask values and label names you can't.
+- Your imports are yours alone: others don't see them, and you don't see theirs.
+- A CSV or text update neither shows nor changes a value that is masked from you.
+- A [model edit](#editing-a-model-in-the-app) that reaches records or links needs you to see every one of them.
+
+Three things can still show that something hidden exists: deleting or merging a record fails while something hidden links
+to it, a model edit is refused when it would reach a hidden record or link, and an import skips a key that a hidden record
+already has. Change hooks receive every change, so trust a hook's
+destination as you would the database. How each table is protected is listed in `RowSecurity.Tables`, and
+[the read-path audit](history/read-path-audit.md) records the gaps found and closed.
 
 A model chooses which of three **kinds** of part it uses, and names each in its own words. Any one is optional.
 
@@ -266,21 +347,21 @@ Every node and link carries a label: `label_level` (the level's position, 0 bein
 The defaults are the lowest level, no restriction (stored as `'*'`) and no requirement, so existing data is public. A model
 that uses security also keeps its `security` section in the database (`model_setting.security`), so the app can validate edits.
 
-A record type says how its records are labelled, and a CSV can override it per row:
+The model file says which CSV columns hold each record's label:
 
 ```json
-"types": {
-  "project": {
+"types": [
+  {
+    "name": "Project",
     "source": { "file": "projects.csv", "key": "id", "name": "name",
-                "label": { "level": "sensitivity", "anyOf": "practice", "allOf": "nda" } },
-    "label": { "level": "internal" }
+                "label": { "level": "sensitivity", "anyOf": "practice", "allOf": "nda" } }
   }
-}
+]
 ```
 
 - `source.label` names the CSV columns holding each part. Set columns list values separated by `|`. A blank cell takes the
-  type's default; the type's `label` is the default for rows that say nothing (`level`, `anyOf` and `allOf`).
-- A relationship has the same two keys, for the labels of its links.
+  [default label](#default-labels) your installation configures, if it has one.
+- A relationship has the same key, for the labels of its links.
 - In the app, a record's page shows its label and a **Label…** button. A list has tick boxes with **Label (n)…** for the
   ticked rows and **Label all n…** for every row the search and filters match. Each part can be left as it is, replaced,
   added to or removed from, so a bulk change touches only what it names, and it is one change in the history with one reason.
@@ -292,7 +373,7 @@ A record type says how its records are labelled, and a CSV can override it per r
   other change and appears in the record's history.
 - Loading stops, naming the value, if a label isn't one of the model's values, or if a label is given in a model with no
   `security` section.
-- Reloading a model rebuilds its records, so labels come from the model and CSVs, not from hand edits.
+- Reloading a model rebuilds its records, so labels come from the CSVs and the configured defaults, not from hand edits.
 
 A field can carry a label too, which hides its value from viewers who fail it, on records they can otherwise see:
 
@@ -308,10 +389,50 @@ when the viewer saves the record. Masking is done by the application, not the da
 A batch is one transaction and one history change set (needing a reason where the model asks for one). Items the edit leaves as
 they were aren't counted or logged. Label changes can't be reverted from history yet.
 
+#### Default labels
+
+A default label is what a new record or link takes when nothing else labels it. Defaults are **configuration, not part of the
+model file**: the values a label asks for belong to the installation, and may come from its directory, API or sign-in claims.
+A model file that gives a type or relationship a `label` is refused.
+
+```json
+"Security": {
+  "DefaultLabels": {
+    "consultancy": {
+      "Fallback":      { "Level": "internal" },
+      "Types":         { "Project": { "AllOf": [ "Greenleaf" ] } },
+      "Relationships": { "Person.WORKS_ON.Project": { "AnyOf": [ "Delivery" ] } }
+    }
+  }
+}
+```
+
+- The key under `DefaultLabels` is the model's key under `Models`. `Fallback` covers every record and link, `Types` the
+  records of a type, and `Relationships` links, by `From.TYPE.To` or by `TYPE` alone.
+- `Level`, `AnyOf` and `AllOf` each come from the most specific entry that gives them. In the example a project is internal
+  and needs Greenleaf.
+- They apply to records and links however they are added: the model load, every import, by hand, and records the app derives
+  such as trips. A CSV label column wins over them.
+- They apply when something is added. Changing the setting relabels nothing; use **Label…** for what is already there.
+- A setting that is misspelt, or names a type, relationship, level or value the model doesn't have, stops every write to that
+  model with the reason, because a default that was ignored would leave records open. So a type that only a later import will
+  create can't have its own entry yet; use `Fallback`.
+- With row security on, nobody can add what they couldn't then see. Someone who doesn't hold a default label is told so,
+  and nothing is written.
+- A variable sets one value, with `__` for `:`, such as `Security__DefaultLabels__consultancy__Fallback__Level`.
+
+#### One label for a whole import
+
+On the CSV tab and on any staged review, **Label what is added** gives every record and link that import adds the same label.
+Each part you set wins over the default above; a part you leave empty still takes the default. Records and links the import
+only updates keep their labels, and you can choose only values you hold. `model load` has no such choice (label with the
+files' columns or the defaults), and neither does the climbing ascent import.
+
 #### Security in the consultancy example
 
 [`models/consultancy`](../models/consultancy/model.json) uses all three parts. Its project budgets and each client's work are
-commercially sensitive, so each project in `projects.csv` carries a label. Its made-up people hold:
+commercially sensitive, so each project in `projects.csv` carries a label. The development and demo settings also make
+`internal` the default level of a project; an installation without that setting gets no default. Its made-up people hold:
 
 | Person | Sensitivity | Practice | NDA |
 | --- | --- | --- | --- |
@@ -425,7 +546,8 @@ The rules, wherever a record or a link is made:
 
 Not covered: climbing's UKC and Mountain Project importers write their areas themselves and aren't checked. They build
 country, region, then area, which the demo's levels allow. The real climbing model (`models/climbing/model.json`) has no
-hierarchy defined yet. Hierarchies are set in the model file only, never by an import.
+hierarchy defined yet. Hierarchies are set in the model file or the [model editor](#editing-a-model-in-the-app),
+never by an import.
 
 ## Configuring models
 
@@ -456,10 +578,11 @@ The choice is kept in a cookie for a year, and switching reloads the page. `/mod
 | Command | Does |
 | --- | --- |
 | `model list` | Lists the configured models |
-| `model migrate` | Applies migrations to every configured and app-made model's database, **including your real one** |
+| `model migrate` | Applies migrations to every configured and app-made model's database, **including your real one**, and re-applies row security's grants and policies where it is on |
 | `model setup` | Creates, migrates and fills the models that name a `Seed` file ([above](#setting-up-the-example-models)) |
 | `model load <file> [model]` | Loads a model file into a model, the first one if none is named |
 | `model security on\|off [model]` | Turns Postgres row security on or off for a model that has a `security` section (see [security-design](history/security-design.md)) |
+| `refresh status [model]`, `refresh run <model> <field>`, `refresh test <model> <field> <record key>` | Show each refreshed field's counts and warnings, ask every record of a field now ignoring its window, or ask for one record and show the answer (see [refreshing a field](#refreshing-a-field-from-a-source)) |
 | `climbing import <model> ukc\|mp\|all [--fresh] [--same-database]` | Loads the UKC and Mountain Project exports into `<model>`, one undoable batch per file, and rebuilds the trips. `--fresh` first reloads the model file, which empties the model's records, and needs `--same-database` for the climbing model's own database |
 | `api-key create <user> <name> [days]`, `api-key list`, `api-key revoke <key id>` | Keys for the [HTTP API](operations.md#http-api) |
 
@@ -544,7 +667,7 @@ files, and it guesses from their names and headers:
 - A column holding another file's type, such as `client_id` in `projects.csv`, is a link from each project to its client, named
   `HAS_CLIENT`, not a field. A second column to the same type is named after its header.
 - A file with columns for two types and no key of its own, such as `assignments.csv` with `person` and `project`, is links
-  between them. Its other columns aren't kept, since link values are defined in a model file only.
+  between them. Its other columns aren't kept: add link values afterwards in the model editor, or use a model file.
 
 Each new type also gets a colour no other type in the model has, and an icon chosen from its name (`Customer` gets a person,
 `Account` a bank, `Trade` arrows), or a plain shape if no word fits. Change them afterwards in the model editor.
@@ -575,17 +698,36 @@ already there, which a model file never has to be, because loading one replaces 
   follow a field it uses when that field is renamed.
 - A type or field a domain module derives or keeps can't be changed here. One a module only reads or writes — such as a
   relationship it expects every record to have — can be added to (another field, say) but not renamed, retyped, deleted,
-  or have its required or max rules changed.
+  or have its required or max rules changed. Its inverse name can still be set.
+- A relationship's inverse name applies to every relationship with the same name, and clearing it clears it from all of
+  them. A rename takes it along, unless other relationships still use the old name.
 - Every change is one transaction, and writes the [history](history/audit-history-plan.md) the same way a hand edit does, under a
-  `type:`, `field:`, `relationship:` or `attribute:` entry, so it can be reverted the same way.
+  `type:`, `field:`, `relationship:` or `attribute:` entry. A model edit can't be reverted from history.
+
+**With row security on**, an edit that rewrites or checks records or links is refused unless you can see every record of
+the type, or every link of the relationship, because it could only reach the ones you can see. That covers renaming,
+retyping and deleting a field or link value, removing a choice option, making a field or relationship required (or adding it
+so), lowering a `max`, setting a hierarchy, renaming or deleting a relationship and deleting a type. It applies even where
+no hidden record holds the value concerned, and the refusal doesn't say how many are hidden. Someone whose grants cover all
+of them has to make the edit. Adding an optional field or relationship, changing how a type looks, descriptions and groups,
+and loosening a rule work from any view.
+
+A field can also be masked from someone who sees every record, by its own label or a lock on one record's value. Renaming,
+retyping or deleting it, removing an option or making it required is then refused too. A rename keeps those locks. So that
+history and "as of" go on masking old values, renaming or deleting a labelled field puts its label on each record of the
+type under the old name; a later field with that name starts out locked on those records, and undoing the deletion of one is
+refused, as for any labelled record.
+
+A record's name is never masked, so a name template can't use a field with a label or one that any record has a lock on, and
+a field the template uses can't be locked on the record page. The same goes for the field a hierarchy is by, because a
+refused link says what level each record is at.
 
 A type's hierarchy is set from its required choice field (the level) and a non-required relationship from the type to
 itself (the parent): both need to exist first. The levels always cover the field's options exactly, with one at the top and
 every other reachable from it, the same rules [a model file's hierarchy](#hierarchies) follows.
 
 **Not built.** Renaming a type: its records' ids embed it (`route:stanage-millstone-edge`), so renaming would mean rewriting
-every one and everything that refers to it. Bulk-editing many records' values at once. Groups, descriptions and a
-relationship's own limits beyond required and max.
+every one and everything that refers to it. Bulk-editing many records' values at once.
 
 ## Reading text
 
@@ -679,8 +821,7 @@ model's data in the app, the app is where it lives, so don't load into that mode
 ## Limits
 - Every model's database has the same tables, whether it uses them or not.
 - Values are stored as JSON, so the rule about keeping sensitive fields in typed columns doesn't hold for generic models yet.
-  See [security](history/security-roadmap.md).
+  Per-field protection is the [field policy](#security) instead.
 - Climbing's rule that an ascent's name is its route's applies to any type called `Ascent`.
-- Link attributes are defined in the model file, not by an import or by reading text. See
-  [relationship attributes](history/relationship-attributes.md).
+- Link attributes are defined in the model file or the model editor, not by an import or by reading text.
 - A name longer than about 2,000 characters can't be stored, because names are indexed for the list's order.

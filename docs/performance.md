@@ -327,3 +327,44 @@ page returns: about 1 ms for 100 rows, and 9 to 26 ms for a 5,000-row read. A mo
 filtering and search stayed within noise. Only while overrides exist, SQL that reads values uses a derived table with the hidden
 keys removed (`props - failing keys`) and the stored search column is bypassed for a secured viewer, so those queries lose their
 text index until the overrides are removed.
+
+## Property refresh
+
+Measured on 7 December 2026 by hand in `psql`, in a scratch database of the `linkbase-samples` container (since dropped), with
+`node`, `refresh_state` and its `next_due_at` index shaped like the real ones: 1,000,000 records of one type with one refreshed
+field, half of them due. The runner's claim (take the 25 oldest due rows, push each out by the two-minute lease, in one
+transaction) ran in about 1 ms, using the `next_due_at` index and primary-key lookups, and stayed that fast with 500,000 rows due,
+because it reads 25 rows in index order and never the table. Making the million rows took about 2.5 s for `node`, about 4 s for
+`refresh_state` and 0.3 s for the index. This is the due query alone, not a full pass: the cost of a pass is the calls to the source,
+which `PerSecond` limits (2 a second by default, so a million records at `1d` needs about 12 a second, and the Refresh page warns
+when the rate is too low for the period). The Refresh page's counts group `refresh_state` by field, which reads every row of it, so
+it takes a second or so at a million rows; it is read when the page opens, not on a timer.
+
+### Calling a source
+
+Measured on 7 December 2026 with the ArchiMate demo in Docker (14 CPUs and about 7.5 GB, with Postgres, the app and the source all on
+one PC): all 4,552 application components of `archimate` refreshed by `refresh run`, with `PerSecond` 1000, from a small threaded
+stand-in server that waits a set time before answering. The time is the stand-in's, from the first call to the last answer. One run
+of each, so read them as sizes, not exact figures.
+
+| Source takes | `Concurrency` | Values | Time | Calls a second |
+| --- | --- | --- | --- | --- |
+| 50 ms | 4 | unchanged | 117 s | 39 |
+| 50 ms | 16 | unchanged | 29 s | 156 |
+| 50 ms | 50 | unchanged | 11 s | 424 |
+| 50 ms | 100 | unchanged | 7 s | 629 |
+| 50 ms | 100 | all changed | 9 s | 538 |
+| 500 ms | 4 | unchanged | 691 s | 7 |
+| 500 ms | 16 | unchanged | 158 s | 29 |
+| 500 ms | 100 | unchanged | 27 s | 170 |
+| none | 100 | unchanged | 6 s | 712 |
+
+- Asking about all 4,552 once a minute needs 76 calls a second. The default `Concurrency` of 4 doesn't reach it (39 a second at
+  50 ms); 16 does at 50 ms, and a source taking 500 ms needs more than 16.
+- With few calls at once the rate is about half of `Concurrency` divided by the source's time (39 against 80 at 4 and 50 ms): rows are
+  claimed and written a batch at a time, and no call is in flight while that happens.
+- The app and database topped out around 700 calls a second here.
+- The HTTP client logs four lines at Information for every call, about 18,000 lines for one pass of this size. Turning them down
+  (`Logging:LogLevel:System.Net.Http.HttpClient` = `Warning`) made little difference to the time (7.2 s to 6.8 s).
+- This measured `refresh run`, which asks everything in one go. The scheduled pass uses the same code every 30 seconds, but wasn't
+  measured on its own.

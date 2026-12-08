@@ -1,4 +1,4 @@
-﻿using Bunit;
+using Bunit;
 using Linkbase.Core;
 using Linkbase.Core.Graph;
 using Linkbase.Core.Records;

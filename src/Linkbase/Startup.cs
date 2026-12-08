@@ -101,6 +101,7 @@ public static class Startup
         services.AddSingleton(RegisteredDomains.Registry);
         services.AddSingleton<Linkbase.Core.Explore.GraphStyles>();
         services.AddSingleton<ModelCatalog>();
+        services.AddSingleton<Core.Security.DefaultLabels>();
         services.AddSingleton<ModelCreator>();
         // Docs:Pages names repo documents to show in the app (the demo shows the requirements). None by default.
         services.AddSingleton(sp => Core.Docs.DocsService.FromConfiguration(sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<IHostEnvironment>()));
@@ -134,6 +135,7 @@ public static class Startup
         services.AddScoped<ExternalRefRepository>();
         services.AddScoped<Core.Home.HomeRepository>();
         services.AddScoped<Core.Cleanup.CleanupRepository>();
+        services.AddScoped<Core.Refresh.RefreshRepository>();
         services.AddScoped<Core.Watching.WatchRepository>();
         services.AddScoped<Core.Watching.WatchBadge>();
         services.AddScoped<Core.Paths.PathRepository>();
@@ -147,6 +149,25 @@ public static class Startup
 
         // Hooks that are told of committed changes, when the Hooks section names any (INT-1).
         Core.Hooks.ChangeHookKinds.AddChangeHooks(services, configuration);
+
+        // Fields that refresh from an outside source (INT-7): the sources named under Refresh:Sources, how they are asked (over
+        // HTTP, or replayed from a file for a demo), and the code that asks each kind of source. A kind of your own is added with
+        // another AddSingleton<IRefreshSourceKind, T>() (docs/refresh-sources.md).
+        services.AddSingleton(new Core.Refresh.RefreshSources(configuration));
+        services.AddHttpClient(Core.Refresh.HttpTransport.ClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => Core.Refresh.HttpTransport.Handler(allowPrivate: false));
+        services.AddHttpClient(Core.Refresh.HttpTransport.InsecureClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => Core.Refresh.HttpTransport.Handler(allowPrivate: true));
+        services.AddSingleton<Core.Refresh.HttpTransport>();
+        services.AddSingleton(sp => new Core.Refresh.ReplayTransport(TimeProvider.System, file => RepoPaths.Find(file)));
+        services.AddSingleton<Core.Refresh.IRefreshSourceKind, Core.Refresh.HttpJsonSourceKind>();
+        // The worked example of a kind written in code. It only does anything for a source whose Kind names it.
+        services.AddSingleton<Core.Refresh.IRefreshSourceKind, Core.Refresh.Examples.VulnerabilityScannerSourceKind>();
+        services.AddSingleton<Core.Refresh.RefreshCoordinator>();
+        if (configuration.GetValue("Refresh:Enabled", true))
+        {
+            services.AddHostedService<Core.Refresh.PropertyRefreshService>();
+        }
 
         // Sending a file to a destination of the client's own, with an optional label (INT-6). The example HTTP destination is added
         // when Upload:Url is set; a client adds its own with services.AddFileDestination<T>().

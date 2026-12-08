@@ -32,7 +32,7 @@ public sealed class EverydayUseTests(PostgresFixture fixture) : IClassFixture<Po
         public PathRepository Paths => new(Factory);
         public TraceRepository Trace => new(Factory);
         public TimelineRepository Timeline => new(Factory, Linkbase.Core.Security.FieldPolicy.Unrestricted, Utc);
-        public HomeRepository Home => new(Factory, Utc);
+        public HomeRepository Home => new(Factory, Utc, Linkbase.Core.Security.FieldPolicy.Unrestricted);
         private static TimeProvider Utc => new Linkbase.Core.Time.AppTimeProvider(TimeZoneInfo.Utc);
     }
 

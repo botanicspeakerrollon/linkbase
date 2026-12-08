@@ -24,6 +24,7 @@ public sealed partial class ModelEditor
 
             if (spec.Required)
             {
+                await RequireWholeViewAsync(db, home, cancellationToken);
                 await RequireFilledAsync(db, home, spec, cancellationToken);
             }
 
@@ -57,6 +58,12 @@ public sealed partial class ModelEditor
 
             var scope = new Scope(home);
             var removed = oldOptions.Where(o => !newOptions.Contains(o)).ToList();
+            if (removed.Count > 0 || (spec.Required && !old.Required))
+            {
+                await RequireWholeViewAsync(db, home, cancellationToken);
+                await RequireFieldInViewAsync(db, home, spec.Key, cancellationToken);
+            }
+
             if (removed.Count > 0)
             {
                 var inUse = spec.Multiple
@@ -115,6 +122,8 @@ public sealed partial class ModelEditor
                 throw new LinkbaseValidationException($"{Title(key)} can't go straight from {Describe(old.Type)} to {Describe(to)}. Make it text first, then {Describe(to)}.");
             }
 
+            await RequireWholeViewAsync(db, home, cancellationToken);
+            await RequireFieldInViewAsync(db, home, key, cancellationToken);
             var scope = new Scope(home);
             var value = $"({scope.P} ->> @key)";
             var has = "jsonb_exists(" + scope.P + ", @key)";
@@ -192,6 +201,13 @@ public sealed partial class ModelEditor
                 throw new LinkbaseValidationException($"{home.Label} already has a {home.Noun} called {newKey}.");
             }
 
+            await RequireWholeViewAsync(db, home, cancellationToken);
+            await RequireFieldInViewAsync(db, home, key, cancellationToken);
+            if (!home.IsLink)
+            {
+                await KeepLabelsAsync(db, home.Type, key, newKey, cancellationToken);
+            }
+
             var scope = new Scope(home);
             await scope.UpdateAsync(db, $"({scope.P} - @key) || jsonb_build_object(@new, {scope.P} -> @key)", $"jsonb_exists({scope.P}, @key)", cancellationToken,
                 Text("key", key), Text("new", newKey));
@@ -230,18 +246,26 @@ public sealed partial class ModelEditor
                 }
             }
 
+            await RequireWholeViewAsync(db, home, cancellationToken);
+            await RequireFieldInViewAsync(db, home, key, cancellationToken);
             var scope = new Scope(home);
             var has = $"jsonb_exists({scope.P}, @key)";
             var held = await scope.CountAsync(db, has, cancellationToken, Text("key", key));
             if (held > 0 && !discardValues)
             {
                 throw new LinkbaseValidationException(
-                    $"{held:N0} {Plural(home)} have a value for {key}, and deleting it loses them. Delete it anyway to discard them.");
+                    $"{held:N0} {Plural(home)} have a value for {key}, and deleting it loses them. Delete it anyway to discard them.")
+                { CanDiscard = true };
             }
 
             if (held > 0)
             {
                 await scope.UpdateAsync(db, $"{scope.P} - @key", has, cancellationToken, Text("key", key));
+            }
+
+            if (!home.IsLink)
+            {
+                await KeepLabelsAsync(db, home.Type, key, null, cancellationToken);
             }
 
             await RemoveAsync(db, home, key, cancellationToken);

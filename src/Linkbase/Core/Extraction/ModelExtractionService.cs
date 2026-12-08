@@ -17,6 +17,7 @@ public sealed class ModelExtractionService(
     IDbContextFactory<LinkbaseDbContext> contextFactory,
     ImportStagingService staging,
     RecordHooks? hooks = null,
+    Security.FieldPolicy? fields = null,
     IConfiguration? configuration = null)
 {
     private readonly bool _keepWording = configuration?.GetValue("Extraction:KeepWording", false) ?? false;
@@ -249,6 +250,8 @@ public sealed class ModelExtractionService(
             : (await db.Nodes.AsNoTracking().Where(n => ids.Contains(n.Id)).Select(n => new { n.Id, n.Key, n.Name, n.Props }).ToListAsync(cancellationToken))
                 .ToDictionary(n => n.Id);
 
+        var hidden = await (await (fields ?? Security.FieldPolicy.Unrestricted).HiddenAsync(db, cancellationToken))
+            .ForRecordsAsync(db, ids, cancellationToken);
         var updates = new List<StagedRecord>();
         var done = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (record, id) in matched)
@@ -264,14 +267,20 @@ public sealed class ModelExtractionService(
                 continue;
             }
 
+            // A value masked on the record is neither compared nor added to, so nothing of it reaches the review.
+            var masked = hidden.For(record.Type, node.Id);
             var now = RecordRepository.Values(node.Props);
-            var changed = RecordRepository.Values(record.Props).Where(v => now.GetValueOrDefault(v.Key) != v.Value).Select(v => v.Key).ToHashSet();
+            var changed = RecordRepository.Values(record.Props).Where(v => !masked.Contains(v.Key) && now.GetValueOrDefault(v.Key) != v.Value).Select(v => v.Key).ToHashSet();
             if (changed.Count == 0)
             {
                 continue;
             }
 
             var props = JsonNode.Parse(record.Props) as JsonObject ?? [];
+            foreach (var key in masked)
+            {
+                props.Remove(key);
+            }
 
             // Notes are added to, not replaced, so what is already written stays. Text already there is not added again.
             if (changed.Contains("notes") && now.GetValueOrDefault("notes") is { Length: > 0 } written && (string?)props["notes"] is { } extra)

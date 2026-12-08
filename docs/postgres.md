@@ -80,6 +80,7 @@ Every database has the same tables, because there's one schema. A model only fil
 | `node` | The records. `id` is the type in lower case, a colon and the key, such as `stop:8503000`. Field values are JSON in `props` |
 | `node_link` | The links, from `source_id` to `target_id`, with `rel_type` and any values in `props` |
 | `external_ref` | Ids in other systems such as UKC, for a node (`node_id`, `node_type`). It has no foreign key, so what deletes the node deletes its refs |
+| `node_property_label` | A security label on one value of one record |
 
 **Around it:**
 
@@ -89,7 +90,12 @@ Every database has the same tables, because there's one schema. A model only fil
 | `saved_view` | Named states of Explore and record lists, some pinned to Home; an Explore view can also pin its canvas positions |
 | `import_batch` | Each import, so it can be undone. A CSV import's file name and counts are in `raw_payload` |
 | `app_user` | The one owner of the stored data, not a list of the people who sign in |
+| `staged_item` | What an import is holding for review |
 | `justification`, `change_set`, `change` | The history: why, what was saved together, and each thing that changed |
+| `change_event`, `hook_position` | What change hooks are told, and how far each has got |
+| `refresh_state`, `refresh_definition_state` | When each refreshed value is next due, and how the last check went |
+| `model_setting`, `user_model` | The model's history and security settings, and the models made in the app |
+| `data_protection_key` | The keys that sign cookies |
 | `watch`, `watch_notification` | Who watches which record, and what they've been told |
 | `upload_log`, `upload_content` | Attached files, and the bytes of those kept in the database |
 | `api_key` | Keys for the HTTP API, in the default database |

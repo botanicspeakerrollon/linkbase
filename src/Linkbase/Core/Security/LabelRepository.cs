@@ -1,3 +1,4 @@
+using Linkbase.Core.Models;
 using Linkbase.Core.History;
 using Linkbase.Data;
 using Microsoft.EntityFrameworkCore;
@@ -148,6 +149,21 @@ public sealed class LabelRepository(IDbContextFactory<LinkbaseDbContext> context
         }
 
         var unrestricted = after.Level == 0 && after.AnyOf.Count == 0 && after.AllOf.Count == 0;
+        if (!unrestricted)
+        {
+            var type = await db.Nodes.AsNoTracking().Where(n => n.Id == nodeId)
+                .Select(n => new { n.NodeType.NameTemplate, n.NodeType.HierarchyField }).SingleAsync(cancellationToken);
+            if (type.HierarchyField == key)
+            {
+                throw new LinkbaseValidationException($"{key} sets the record's level in its hierarchy, whose refusals say it, so locking it would hide nothing. Label the record instead.");
+            }
+
+            if (type.NameTemplate is { } template && NameTemplates.Tokens(template).Contains(key))
+            {
+                throw new LinkbaseValidationException($"{key} is part of the record's name, which isn't masked, so locking it would hide nothing. Label the record instead.");
+            }
+        }
+
         if (unrestricted)
         {
             db.NodePropertyLabels.Remove(row!);

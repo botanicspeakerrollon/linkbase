@@ -26,6 +26,11 @@ again keeps what's there, and `docker compose -f docker-compose.demo.yml down -v
 of its own, so it never touches the database the Prerequisites below set up. Reading text with AI is off, as there's no key.
 You can attach a file to any record (open the record, then **Attach a file** or `u`); it is kept in the demo's database.
 The requirements specification is in the demo's rail, under Requirements, so you can read what the app is meant to do.
+In the ArchiMate model, 60 application components have an `is_running` value that the app refreshes every minute from a pretend
+monitoring service, and a `worst_open_finding` refreshed every five minutes from a pretend vulnerability scanner, both played
+from files inside the app; see the **Refresh** page. The scanner is read by [code](docs/refresh-sources.md) rather than
+settings. To make real HTTP calls to two small stand-in
+servers instead, run `$env:APM_MODE="http"; docker compose -f docker-compose.demo.yml --profile apm up --build`.
 
 ## Prerequisites
 
@@ -54,6 +59,8 @@ dotnet user-secrets set Anthropic:ApiKey "<your key>" --project src/Linkbase
 To use an OpenAI-compatible server instead (including a local one), set the `Llm:*` keys; see [Configuration](#configuration).
 
 ## Everyday commands
+
+New to the stack? See [learning](docs/learning.md). Before changing the schema, see [migrations](docs/migrations.md).
 
 | Task | Command |
 | --- | --- |
@@ -187,7 +194,7 @@ fcose needs layout-base and cose-base at the versions its own package names.
 | `Api:Enabled` | Set to `false` to turn off the read-only HTTP API (`/api/v1/...`). Keys are made with `api-key create`; see [operations](docs/operations.md#http-api) | `appsettings.json` or environment variable |
 | `Api:Scheme` | The authentication scheme the API requires, so another (such as OpenID Connect bearer tokens) can replace API keys | `appsettings.json` or environment variable |
 | `Security:Identity` | Where the current user comes from: `configured` (the default), `oidc`, `principal` or `demo`. `oidc` signs people in through your identity provider; needs `Auth:Oidc:Authority` and `Auth:Oidc:ClientId` (and `Auth:Oidc:ClientSecret` for a confidential client). See [operations](docs/operations.md#sign-in-openid-connect) | `appsettings.json` or environment variable |
-| `Auth:Admin:Claim`, `Auth:Admin:Values` | Who may label records and import, by a claim they hold. Unset, everyone may | `appsettings.json` or environment variable |
+| `Auth:Admin:Claim`, `Auth:Admin:Values` | Who may label records, import and use the Refresh page, by a claim they hold. Unset, everyone may. It says nothing about what anyone sees | `appsettings.json` or environment variable |
 | `Auth:Jwt:Audience` | Also accept the provider's bearer tokens on `/api`, beside API keys | `appsettings.json` or environment variable |
 | `Auth:ClaimPaths` | Nested claims to read by path, such as `realm_access.roles` | `appsettings.json` or environment variable |
 | `Extraction:Enabled` | Set to `false` to hide every import, and Explore's Ask box, that sends text to the model provider | `appsettings.json` or environment variable |
@@ -200,6 +207,7 @@ fcose needs layout-base and cose-base at the versions its own package names.
 | `Models:<key>:*` | The models and their databases; see [models](docs/models.md#configuring-models) | `appsettings.json` or environment variable |
 | `Time:Zone` | The zone times are shown in and days start in, as an IANA name such as `Europe/London`. Defaults to UTC. Stored times stay UTC, so changing it only changes what people see. An unknown name stops startup | `appsettings.json` or environment variable (`Time__Zone`) |
 | `Extraction:Fixture` | Canned extraction from a file, instead of calling the API | `linkbase-fixture-extraction` launch config or environment variable |
+| `Refresh:Enabled`, `Refresh:Sources:<name>:*` | Fields a model fetches from outside sources on a schedule: whether the runner is on, and each source's kind, requests, mode (`http` or `replay`), address, rate and key; see [refresh sources](docs/refresh-sources.md) and [operations](docs/operations.md#property-refresh) | `appsettings.json` or environment variable |
 | `Upload:Url` and `Upload:*` | Attach a file to a record, kept in the database (`Upload:Store:Database`), sent to an address, or both, with an optional security label; see [operations](docs/operations.md#configuration). Or register your own destination with `services.AddFileDestination<T>()` | `appsettings.json` or environment variable |
 
 Environment variables use a double underscore, for example `ConnectionStrings__Linkbase`. See

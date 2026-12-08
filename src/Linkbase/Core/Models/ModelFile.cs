@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Linkbase.Core.Refresh;
 using Linkbase.Core.Security;
 using Linkbase.Data;
 
@@ -106,9 +107,10 @@ public sealed partial class ModelFile
             }
 
             ValidateFields($"Type '{type.Name}'", type.Fields, problems);
+            ValidateRefresh(type, problems);
             ValidateTemplate(type, problems);
             ValidateOwner(registry, $"Type '{type.Name}'", type.Owner, problems);
-            ValidateLabel($"Type '{type.Name}'", type.Label, type.Source?.Label, problems);
+            ValidateRowLabels($"Type '{type.Name}'", type.Label, type.Source?.Label, problems);
             foreach (var field in type.Fields)
             {
                 ValidateOwner(registry, $"Field '{field.Key}' of type '{type.Name}'", field.Owner, problems);
@@ -136,7 +138,11 @@ public sealed partial class ModelFile
             }
 
             ValidateFields(what, relationship.Fields, problems);
-            ValidateLabel(what, relationship.Label, relationship.Source?.Label, problems);
+            foreach (var refreshed in relationship.Fields.Where(f => f.Refresh is not null))
+            {
+                problems.Add($"{what}'s field '{refreshed.Key}' has a refresh, which only a type's fields can have.");
+            }
+            ValidateRowLabels(what, relationship.Label, relationship.Source?.Label, problems);
             foreach (var field in relationship.Fields.Where(f => f.Owner is not null))
             {
                 problems.Add($"{what}'s field '{field.Key}' has an owner, which only a type's fields can have.");
@@ -165,6 +171,8 @@ public sealed partial class ModelFile
             }
         }
 
+        ValidateInverses(problems);
+
         foreach (var type in Types.Where(t => t.Hierarchy is not null))
         {
             ValidateHierarchy(type, problems);
@@ -174,6 +182,53 @@ public sealed partial class ModelFile
         {
             throw new LinkbaseValidationException(string.Join(Environment.NewLine, problems));
         }
+    }
+
+    // A relationship's inverse is one name per relationship name, so it reads the same wherever it's shown. It can't be
+    // another relationship's name or inverse, or the two would read alike.
+    private void ValidateInverses(List<string> problems)
+    {
+        foreach (var relationship in Relationships.Where(r => r.Inverse is not null && !RelType().IsMatch(r.Inverse)))
+        {
+            problems.Add($"Relationship {relationship.From} {relationship.Type} {relationship.To} needs an inverse in capitals, digits and underscores, such as EMPLOYS.");
+        }
+
+        var valid = Relationships.Where(r => r.Type is not null && (r.Inverse is null || RelType().IsMatch(r.Inverse))).ToList();
+        foreach (var group in valid.GroupBy(r => r.Type))
+        {
+            if (group.Where(r => r.Inverse is not null).Select(r => r.Inverse).Distinct().Count() > 1)
+            {
+                problems.Add($"Relationships named {group.Key} give different inverses; each name takes one, and a relationship that gives none takes the others'.");
+            }
+        }
+
+        var inverses = valid.Where(r => r.Inverse is not null && r.Inverse != r.Type)
+            .GroupBy(r => r.Type).ToDictionary(g => g.Key, g => g.First().Inverse!);
+        var types = valid.Select(r => r.Type).ToHashSet();
+        foreach (var (type, inverse) in inverses)
+        {
+            if (types.Contains(inverse))
+            {
+                problems.Add($"The inverse {inverse} of {type} is also a relationship name.");
+            }
+        }
+
+        foreach (var clash in inverses.GroupBy(i => i.Value).Where(g => g.Count() > 1))
+        {
+            problems.Add($"The inverse {clash.Key} is given for more than one relationship: {string.Join(", ", clash.Select(c => c.Key))}.");
+        }
+    }
+
+    // A type or relationship names the columns of its file that hold each row's label. What a row that says nothing takes is the
+    // deployment's, so a default written here is refused rather than ignored.
+    private void ValidateRowLabels(string what, ModelLabel? label, ModelLabelColumns? columns, List<string> problems)
+    {
+        if (label is not null)
+        {
+            problems.Add($"{what} has a default 'label'. Default labels are set in configuration, as {Linkbase.Core.Security.DefaultLabels.Section}:<model key>, not in the model file.");
+        }
+
+        ValidateLabel(what, null, columns, problems);
     }
 
     // A label, or a CSV column for one, only means something if the model has security, and has to use that model's own values.
@@ -207,6 +262,11 @@ public sealed partial class ModelFile
         else if (!by.Required)
         {
             problems.Add($"{what} is by '{hierarchy.By}', which needs to be required, so every record has a level.");
+        }
+
+        if (by?.Label is not null)
+        {
+            problems.Add($"{what} is by '{hierarchy.By}', which has a label. A refusal to link two records would say their levels to people who can't see them.");
         }
 
         var via = Relationships.FirstOrDefault(r => r.From == type.Name && r.To == type.Name && r.Type == hierarchy.Via);
@@ -324,6 +384,25 @@ public sealed partial class ModelFile
         if (!NameTemplates.IsBalanced(template))
         {
             problems.Add($"{what} has a stray brace. Write each field as {{key}}.");
+        }
+    }
+
+    // A refreshed field is kept by the refresh, so people don't fill it in and a name can't be made from it.
+    private static void ValidateRefresh(ModelType type, List<string> problems)
+    {
+        foreach (var field in type.Fields.Where(f => f.Refresh is not null))
+        {
+            var what = $"Field '{field.Key}' of type '{type.Name}'";
+            problems.AddRange(field.Refresh!.Problems(what, field, type.Fields));
+            if (field.Required)
+            {
+                problems.Add($"{what} is refreshed, so it can't be required: a new record has no value until the first answer.");
+            }
+
+            if (type.Template is { } template && NameTemplates.Tokens(template).Contains(field.Key))
+            {
+                problems.Add($"{what} is refreshed, so the type's name template can't use it.");
+            }
         }
     }
 
@@ -505,6 +584,10 @@ public sealed class ModelField
     // Who may see this field's value. A type's fields only. Anything left out asks for nothing, so the record's own label rules.
     public ModelLabel? Label { get; init; }
 
+    // Asks a configured source for this field's value now and then, instead of people filling it in. A type's fields only.
+    // See docs/models.md, "Refreshing a field from a source".
+    public ModelRefresh? Refresh { get; init; }
+
     [JsonIgnore] public bool IsMany => Multiple || Type == FieldType.List;
 
     // The type of one of the values: a list's are text.
@@ -528,6 +611,10 @@ public sealed class ModelRelationship
 
     // The most links of this kind one record of the From type may have, such as 1 for a person's team. No limit if left out.
     public int? Max { get; init; }
+
+    // What the relationship is called read from the To end, such as EMPLOYS for WORKS_FOR. The same name as Type means it
+    // reads the same both ways. Every relationship with this Type must give the same name.
+    public string? Inverse { get; init; }
 }
 
 public sealed class ModelRelationshipSource

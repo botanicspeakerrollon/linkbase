@@ -15,11 +15,34 @@ public sealed partial class ImportStagingService
     // Adds what's still included, in one transaction. The model's new types, fields and relationships come first. A record
     // whose key is already there, or a link whose ends have gone or that already exists, is skipped, because things may have
     // changed since it was staged. A link with no values counts as there when the two are linked that way at all, so an import
-    // that has no values to give doesn't repeat links that have some. The staged items go once they're in.
+    // that has no values to give doesn't repeat links that have some. The staged items go once they're in. What is added takes
+    // the label set on the batch (SetLabelAsync), over the deployment's defaults; what is updated keeps the label it has.
     public async Task<StagedCommit> CommitAsync(long batchId, CancellationToken cancellationToken = default)
     {
         await RequireAdminAsync(cancellationToken);
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
+        try
+        {
+            return await CommitAsync(db, batchId, cancellationToken);
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.InsufficientPrivilege)
+        {
+            if (await LabelOfAsync(batchId, cancellationToken) is not null)
+            {
+                throw new LinkbaseValidationException(LabelRefusedMessage);
+            }
+
+            if (db.DefaultLabels.Refused(ex))
+            {
+                throw new LinkbaseValidationException(Linkbase.Core.Security.ModelDefaultLabels.RefusedMessage);
+            }
+
+            throw;
+        }
+    }
+
+    private async Task<StagedCommit> CommitAsync(LinkbaseDbContext db, long batchId, CancellationToken cancellationToken)
+    {
         var batch = await EnsureStagedAsync(db, batchId, cancellationToken);
         var summary = JsonNode.Parse(batch.RawPayload ?? "{}") as JsonObject ?? [];
         var model = summary["model"] is { } node ? node.Deserialize<ModelChanges>(Json) ?? ModelChanges.None : ModelChanges.None;
@@ -29,8 +52,9 @@ public sealed partial class ImportStagingService
         var takenColors = taken.Select(t => t.Color).ToList();
         var takenIcons = taken.Select(t => t.Icon).ToList();
 
+        // Opened through Entity Framework, which is what puts the connection under the viewer's row security.
+        await db.Database.OpenConnectionAsync(cancellationToken);
         var connection = (NpgsqlConnection)db.Database.GetDbConnection();
-        await connection.OpenAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await db.Database.UseTransactionAsync(transaction, cancellationToken);
 
@@ -80,23 +104,34 @@ public sealed partial class ImportStagingService
 
         // Records already there that the import has new values for, read before the insert so it can't see its own. A staged
         // record whose key is there is updated only when the import was staged to update, else it is skipped as before.
-        var updates = (bool?)summary["update"] == true ? await PlanUpdatesAsync(connection, transaction, batchId, cancellationToken) : [];
+        var updates = (bool?)summary["update"] == true ? await PlanUpdatesAsync(db, connection, transaction, batchId, cancellationToken) : [];
 
         // Likewise, links already there, linked this way exactly once, that the import has different values for. Excluded
         // from the insert below so they don't become a second link; applied once the insert has run.
         var linkUpdates = (bool?)summary["update"] == true && (bool?)summary["updateLinks"] != false ? await PlanLinkUpdatesAsync(connection, transaction, batchId, cancellationToken) : [];
         var updatingIds = linkUpdates.Select(u => u.StagedItemId).ToArray();
 
+        // The batch's label and the deployment's defaults, checked against the model as it now is, with this import's own
+        // types in it.
+        var chosen = Chosen(LabelIn(summary));
+        var labels = await db.DefaultLabels.RowsAsync(db, chosen, cancellationToken);
         var records = await ExecuteAsync(connection, transaction,
             """
-            INSERT INTO node (id, user_id, type, key, name, props, import_batch_id)
-            SELECT source_id, @user, type, key, name, props, @batch FROM staged_item
-            WHERE import_batch_id = @batch AND kind = 'record' AND included
-            ORDER BY id
+            INSERT INTO node (id, user_id, type, key, name, props, import_batch_id, label_level, label_any, label_all)
+            SELECT s.source_id, @user, s.type, s.key, s.name, s.props, @batch,
+                   coalesce(d.level, @level), coalesce(d.any_values, @any), coalesce(d.all_values, @all)
+            FROM staged_item s
+            LEFT JOIN jsonb_to_recordset(@labels) AS d(type text, level smallint, any_values text[], all_values text[]) ON d.type = s.type
+            WHERE s.import_batch_id = @batch AND s.kind = 'record' AND s.included
+            ORDER BY s.id
             ON CONFLICT DO NOTHING
             """,
             ("user", AppUser.DefaultId, NpgsqlDbType.Bigint),
-            ("batch", batchId, NpgsqlDbType.Bigint));
+            ("batch", batchId, NpgsqlDbType.Bigint),
+            ("labels", labels.Types, NpgsqlDbType.Jsonb),
+            ("level", labels.Other.Level, NpgsqlDbType.Smallint),
+            ("any", labels.Other.Any, NpgsqlDbType.Array | NpgsqlDbType.Text),
+            ("all", labels.Other.All, NpgsqlDbType.Array | NpgsqlDbType.Text));
 
         // One pass: add the links that can be added, and count them by relationship from what was really inserted.
         var counts = new List<(string Source, string Rel, string Target, int Count)>();
@@ -110,8 +145,12 @@ public sealed partial class ImportStagingService
                   AND NOT EXISTS (SELECT 1 FROM node_link l WHERE l.source_id = s.source_id AND l.rel_type = s.rel_type AND l.target_id = s.target_id AND (coalesce(s.props, '{}'::jsonb) = '{}'::jsonb OR l.props = s.props))
             ),
             added AS (
-                INSERT INTO node_link (source_id, rel_type, target_id, props, import_batch_id)
-                SELECT DISTINCT source_id, rel_type, target_id, props, @batch FROM eligible
+                INSERT INTO node_link (source_id, rel_type, target_id, props, import_batch_id, label_level, label_any, label_all)
+                SELECT DISTINCT e.source_id, e.rel_type, e.target_id, e.props, @batch,
+                       coalesce(d.level, @level), coalesce(d.any_values, @any), coalesce(d.all_values, @all)
+                FROM eligible e
+                LEFT JOIN jsonb_to_recordset(@labels) AS d(source_type text, rel_type text, target_type text, level smallint, any_values text[], all_values text[])
+                  ON d.source_type = e.type AND d.rel_type = e.rel_type AND d.target_type = e.target_type
                 RETURNING source_id, rel_type, target_id, props
             )
             SELECT e.type, e.rel_type, e.target_type, count(*)::int
@@ -122,6 +161,10 @@ public sealed partial class ImportStagingService
         {
             command.Parameters.Add(new NpgsqlParameter("batch", NpgsqlDbType.Bigint) { Value = batchId });
             command.Parameters.Add(new NpgsqlParameter("updating", NpgsqlDbType.Array | NpgsqlDbType.Bigint) { Value = updatingIds });
+            command.Parameters.Add(new NpgsqlParameter("labels", NpgsqlDbType.Jsonb) { Value = labels.Links });
+            command.Parameters.Add(new NpgsqlParameter("level", NpgsqlDbType.Smallint) { Value = labels.Other.Level });
+            command.Parameters.Add(new NpgsqlParameter("any", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = labels.Other.Any });
+            command.Parameters.Add(new NpgsqlParameter("all", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = labels.Other.All });
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
             {
@@ -268,22 +311,37 @@ public sealed partial class ImportStagingService
 
     // The staged records whose key is already there, with what each would become: the staged name, and the record's values with
     // the staged ones laid over them. Those that would come out the same aren't included.
-    private static async Task<List<PlannedUpdate>> PlanUpdatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long batchId, CancellationToken cancellationToken)
+    private async Task<List<PlannedUpdate>> PlanUpdatesAsync(LinkbaseDbContext db, NpgsqlConnection connection, NpgsqlTransaction transaction, long batchId, CancellationToken cancellationToken)
     {
-        var found = new List<PlannedUpdate>();
+        var rows = new List<(PlannedUpdate Update, string Staged)>();
         await using var command = new NpgsqlCommand(
             """
-            SELECT n.id, n.type, n.name, n.props::text, s.name, (n.props || coalesce(s.props, '{}'::jsonb))::text
+            SELECT n.id, n.type, n.name, n.props::text, s.name, coalesce(s.props, '{}'::jsonb)::text
             FROM staged_item s JOIN node n ON n.id = s.source_id
             WHERE s.import_batch_id = @batch AND s.kind = 'record' AND s.included
             ORDER BY s.id
             """, connection, transaction)
         { CommandTimeout = 0 };
         command.Parameters.Add(new NpgsqlParameter("batch", NpgsqlDbType.Bigint) { Value = batchId });
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        while (await reader.ReadAsync(cancellationToken))
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
-            var update = new PlannedUpdate(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.IsDBNull(4) ? reader.GetString(2) : reader.GetString(4), reader.GetString(5));
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                rows.Add((new PlannedUpdate(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.IsDBNull(4) ? reader.GetString(2) : reader.GetString(4), reader.GetString(3)), reader.GetString(5)));
+            }
+        }
+
+        var hidden = await HiddenAsync(db, rows.Select(r => r.Update.Id), cancellationToken);
+        var found = new List<PlannedUpdate>();
+        foreach (var (current, staged) in rows)
+        {
+            var props = JsonNode.Parse(current.OldProps) as JsonObject ?? [];
+            foreach (var (key, value) in JsonNode.Parse(Unmasked(hidden, current.Type, current.Id, staged)) as JsonObject ?? [])
+            {
+                props[key] = value?.DeepClone();
+            }
+
+            var update = current with { NewProps = props.ToJsonString() };
             if (update.NewName != update.OldName || !RecordRepository.Values(update.OldProps).OrderBy(v => v.Key).SequenceEqual(RecordRepository.Values(update.NewProps).OrderBy(v => v.Key)))
             {
                 found.Add(update);

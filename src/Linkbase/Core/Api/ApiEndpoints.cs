@@ -67,6 +67,7 @@ public static class ApiEndpoints
                 {
                     rel = g.RelType,
                     direction = g.Outgoing ? "out" : "in",
+                    name = Linkbase.Core.Graph.RelationshipNames.Name(g.RelType, g.Outgoing, g.Inverse),
                     total = g.Total,
                     links = g.Links.Select(l => new { id = l.OtherId, type = l.OtherType, key = l.OtherKey, name = l.OtherName, values = l.Values }),
                 }),

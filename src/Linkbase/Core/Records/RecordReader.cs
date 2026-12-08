@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Linkbase.Core.Graph;
 using Linkbase.Core.Models;
 using Linkbase.Data;
 using Microsoft.EntityFrameworkCore;
@@ -31,7 +32,7 @@ public sealed class RecordReader(IDbContextFactory<LinkbaseDbContext> contextFac
                 t.HierarchyField,
                 t.HierarchyRel,
                 t.NameTemplate,
-                Fields = t.Fields.OrderBy(f => f.Id).Select(f => new { f.Key, f.Type, f.Options, f.Required, f.Owner, f.Description, f.GroupName, f.Multiple }).ToList(),
+                Fields = t.Fields.OrderBy(f => f.Id).Select(f => new { f.Key, f.Type, f.Options, f.Required, f.Owner, f.Description, f.GroupName, f.Multiple, Refreshed = f.Refresh != null }).ToList(),
                 Levels = t.HierarchyLevels.OrderBy(l => l.Id).Select(l => new { l.Kind, l.IsRoot, l.Under }).ToList(),
             })
             .ToListAsync(cancellationToken);
@@ -52,6 +53,7 @@ public sealed class RecordReader(IDbContextFactory<LinkbaseDbContext> contextFac
                 Description = f.Description,
                 Group = f.GroupName,
                 Multiple = f.Multiple,
+                Refreshed = f.Refreshed,
             }).ToList(), t.Owner)
         {
             NameTemplate = t.NameTemplate,
@@ -238,6 +240,7 @@ public sealed class RecordReader(IDbContextFactory<LinkbaseDbContext> contextFac
         var incoming = await db.NodeLinks.AsNoTracking().Where(l => l.TargetId == id)
             .GroupBy(l => l.RelType).Select(g => new { RelType = g.Key, Total = g.Count() }).ToListAsync(cancellationToken);
 
+        var inverses = await InversesAsync(db, cancellationToken);
         var groups = new List<RecordLinkGroup>();
         foreach (var group in outgoing.OrderBy(g => g.RelType))
         {
@@ -248,7 +251,8 @@ public sealed class RecordReader(IDbContextFactory<LinkbaseDbContext> contextFac
                 .Select(l => new { l.Id, l.TargetId, l.Target.Type, l.Target.Key, l.Target.Name, l.Props })
                 .ToListAsync(cancellationToken);
             groups.Add(new RecordLinkGroup(group.RelType, true, group.Total,
-                links.Select(l => new RecordLink(l.Id, l.TargetId, l.Type, l.Key, l.Name) { Values = RecordRepository.Values(l.Props) }).ToList()));
+                links.Select(l => new RecordLink(l.Id, l.TargetId, l.Type, l.Key, l.Name) { Values = RecordRepository.Values(l.Props) }).ToList())
+            { Inverse = RelationshipNames.InverseOf(inverses, group.RelType) });
         }
 
         foreach (var group in incoming.OrderBy(g => g.RelType))
@@ -260,10 +264,22 @@ public sealed class RecordReader(IDbContextFactory<LinkbaseDbContext> contextFac
                 .Select(l => new { l.Id, l.SourceId, l.Source.Type, l.Source.Key, l.Source.Name, l.Props })
                 .ToListAsync(cancellationToken);
             groups.Add(new RecordLinkGroup(group.RelType, false, group.Total,
-                links.Select(l => new RecordLink(l.Id, l.SourceId, l.Type, l.Key, l.Name) { Values = RecordRepository.Values(l.Props) }).ToList()));
+                links.Select(l => new RecordLink(l.Id, l.SourceId, l.Type, l.Key, l.Name) { Values = RecordRepository.Values(l.Props) }).ToList())
+            { Inverse = RelationshipNames.InverseOf(inverses, group.RelType) });
         }
 
         return groups;
+    }
+
+    // Each relationship's name read from the other end, for the ones the model names.
+    private static async Task<Dictionary<string, string>> InversesAsync(LinkbaseDbContext db, CancellationToken cancellationToken)
+    {
+        var rows = await db.LinkDefinitions.AsNoTracking()
+            .Where(l => l.Inverse != null)
+            .Select(l => new { l.RelType, l.Inverse })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return rows.GroupBy(r => r.RelType).ToDictionary(g => g.Key, g => g.First().Inverse!);
     }
 
     // The values a link of this kind can carry, in the order the model gives them.
@@ -292,19 +308,19 @@ public sealed class RecordReader(IDbContextFactory<LinkbaseDbContext> contextFac
         var definitions = await db.LinkDefinitions.AsNoTracking()
             .Where(l => (l.SourceType == type || l.TargetType == type) && l.Source.Owner == null && l.Target.Owner == null)
             .OrderBy(l => l.RelType)
-            .Select(l => new { l.SourceType, l.RelType, l.TargetType })
+            .Select(l => new { l.SourceType, l.RelType, l.TargetType, l.Inverse })
             .ToListAsync(cancellationToken);
         var options = new List<LinkOption>();
         foreach (var definition in definitions)
         {
             if (definition.SourceType == type)
             {
-                options.Add(new LinkOption(definition.RelType, true, definition.TargetType));
+                options.Add(new LinkOption(definition.RelType, true, definition.TargetType) { Inverse = definition.Inverse });
             }
 
             if (definition.TargetType == type)
             {
-                options.Add(new LinkOption(definition.RelType, false, definition.SourceType));
+                options.Add(new LinkOption(definition.RelType, false, definition.SourceType) { Inverse = definition.Inverse });
             }
         }
 

@@ -70,7 +70,7 @@
                         <span class="trace-type">@item.Label</span>
                         @if (item.RelType is not null)
                         {
-                            <span class="trace-rel">@(item.Outgoing ? $"{item.RelType} →" : $"← {item.RelType}")</span>
+                            <span class="trace-rel">@RelationshipNames.Text(item.RelType, item.Outgoing, Schema is { } schema ? RelationshipNames.InverseOf(schema.Inverses, item.RelType) : null)</span>
                         }
                         <span class="trace-count">@(item.Further > 0 && !item.Open ? item.FurtherText : "")</span>
                         @if (item.Parent is not null)

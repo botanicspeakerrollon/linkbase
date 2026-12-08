@@ -19,9 +19,12 @@ public sealed class CurrentModel(ModelCatalog catalog, DomainRegistry registry)
     public void Select(string? key) => Info = catalog.Find(key) ?? catalog.Default;
 }
 
-public sealed class ModelDbContextFactory(ModelCatalog catalog, CurrentModel current, ViewerConnectionInterceptor viewer) : IDbContextFactory<LinkbaseDbContext>
+public sealed class ModelDbContextFactory(ModelCatalog catalog, CurrentModel current, ViewerConnectionInterceptor viewer, DefaultLabels defaultLabels) : IDbContextFactory<LinkbaseDbContext>
 {
     // The interceptor tells the database who is asking when the model has row security on, and does nothing otherwise.
     public LinkbaseDbContext CreateDbContext() =>
-        new(new DbContextOptionsBuilder<LinkbaseDbContext>().UseNpgsql(catalog.ConnectionString(current.Info)).AddInterceptors(viewer).Options);
+        new(new DbContextOptionsBuilder<LinkbaseDbContext>().UseNpgsql(catalog.ConnectionString(current.Info)).AddInterceptors(viewer).Options)
+        {
+            DefaultLabels = defaultLabels.For(current.Info.Key),
+        };
 }

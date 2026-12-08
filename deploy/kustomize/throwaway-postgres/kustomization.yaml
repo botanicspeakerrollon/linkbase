@@ -1,0 +1,7 @@
+# A Postgres to try things against, shared by the dev and openshift-demo overlays, which supply its `postgres` Secret.
+# Never for real data.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - postgres.yaml

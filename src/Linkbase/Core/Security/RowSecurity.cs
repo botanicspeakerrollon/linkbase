@@ -7,6 +7,28 @@ using Npgsql;
 
 namespace Linkbase.Core.Security;
 
+// What the viewers' role may do with a table, and why that is safe.
+public enum ViewerAccess
+{
+    // A row policy decides which rows each viewer reaches.
+    Policy,
+
+    // Says how the model is shaped and nothing about its records.
+    Definitions,
+
+    // Holds record data or facts about records and has no policy, so every repository that reads it must filter
+    // (docs/history/read-path-audit.md).
+    FilteredInCode,
+
+    // Written while a viewer saves, and read only by the owner.
+    AddOnly,
+
+    ReadOnly,
+
+    // Only the owner touches it.
+    None,
+}
+
 // Turns Postgres row-level security on or off for one model's database. It has to run as the database owner, so callers pass
 // a context they made themselves (as `model` commands do), never one from the circuit's factory. Everything is in one
 // transaction, so a failed step can't leave security on with no policy. See docs/history/security-design.md, "Postgres mechanics".
@@ -15,8 +37,63 @@ public static class RowSecurity
     // The role viewers' queries run as. It's a plain role that can't bypass policies; the connection sets it per query.
     public const string AppRole = "linkbase_app";
 
-    // Tables with a label of their own, and the views over them that must run with the caller's rights.
-    private static readonly string[] Views = ["graph_nodes", "graph_edges"];
+    // Every table and view, and what the viewers' role gets. The role is given nothing else, so a table added later is
+    // closed until it is listed here, and RowSecurityTableTests fails until it is.
+    public static readonly IReadOnlyDictionary<string, ViewerAccess> Tables = new Dictionary<string, ViewerAccess>(StringComparer.Ordinal)
+    {
+        ["node"] = ViewerAccess.Policy,
+        ["node_link"] = ViewerAccess.Policy,
+        ["external_ref"] = ViewerAccess.Policy,
+        ["node_property_label"] = ViewerAccess.Policy,
+        ["refresh_state"] = ViewerAccess.Policy,
+        ["upload_log"] = ViewerAccess.Policy,
+        ["upload_content"] = ViewerAccess.Policy,
+        ["graph_nodes"] = ViewerAccess.Policy,
+        ["graph_edges"] = ViewerAccess.Policy,
+
+        ["node_type"] = ViewerAccess.Definitions,
+        ["field_definition"] = ViewerAccess.Definitions,
+        ["hierarchy_level"] = ViewerAccess.Definitions,
+        ["link_attribute"] = ViewerAccess.Definitions,
+        ["link_definition"] = ViewerAccess.Definitions, // its link counts cover every link: filtered in code
+        ["model_setting"] = ViewerAccess.Definitions,
+
+        ["change"] = ViewerAccess.FilteredInCode,
+        ["change_set"] = ViewerAccess.FilteredInCode,
+        ["justification"] = ViewerAccess.FilteredInCode,
+        ["import_batch"] = ViewerAccess.FilteredInCode,
+        ["staged_item"] = ViewerAccess.FilteredInCode,
+        ["saved_view"] = ViewerAccess.FilteredInCode,
+        ["watch"] = ViewerAccess.FilteredInCode,
+        ["watch_notification"] = ViewerAccess.FilteredInCode,
+
+        ["change_event"] = ViewerAccess.AddOnly,
+        ["__EFMigrationsHistory"] = ViewerAccess.ReadOnly,
+
+        ["api_key"] = ViewerAccess.None,
+        ["app_user"] = ViewerAccess.None,
+        ["data_protection_key"] = ViewerAccess.None,
+        ["hook_position"] = ViewerAccess.None,
+        ["refresh_definition_state"] = ViewerAccess.None,
+        ["user_model"] = ViewerAccess.None,
+    };
+
+    // Takes everything back first, so a database secured before a table was listed as closed ends up the same as a new one.
+    private static string GrantScript => string.Join('\n', new[]
+    {
+        $"alter default privileges in schema public revoke select, insert, update, delete on tables from {AppRole};",
+        $"revoke all on all tables in schema public from {AppRole};",
+    }.Concat(Tables.Where(t => t.Value != ViewerAccess.None).Select(t =>
+        $"grant {t.Value switch { ViewerAccess.ReadOnly => "select", ViewerAccess.AddOnly => "select, insert", _ => "select, insert, update, delete" }} on \"{t.Key}\" to {AppRole};")));
+
+    // Brings a database that already has row security up to what this version asks for. Run after migrating.
+    public static async Task UpgradeAsync(LinkbaseDbContext db, CancellationToken cancellationToken = default)
+    {
+        if (await IsEnabledAsync(db, cancellationToken))
+        {
+            await EnableAsync(db, cancellationToken);
+        }
+    }
 
     public static async Task<bool> IsEnabledAsync(LinkbaseDbContext db, CancellationToken cancellationToken = default) =>
         await db.Database.SqlQuery<bool>($"select coalesce((select relrowsecurity from pg_class where oid = 'public.node'::regclass), false) as \"Value\"")
@@ -48,7 +125,6 @@ public static class RowSecurity
     // label arrays: with most rows unrestricted they aren't selective, and the planner scanned them whole (docs/performance.md).
     // A property's label on one record is visible with its record. Changing or removing one needs the viewer to pass it too, or a
     // viewer who is kept from a value could lift the restriction. The test is written out, for the same reason as the node policy.
-    // Used by the enable script and by the migration that adds the table to a database that already has security on.
     public static readonly string PropertyLabelPolicies = $$"""
         grant select, insert, update, delete on node_property_label to {{AppRole}};
         drop policy if exists linkbase_npl_select on node_property_label;
@@ -86,7 +162,7 @@ public static class RowSecurity
         grant {{role}} to current_user;
         """;
 
-    private static readonly string EnableScript = $$"""
+    private static string EnableScript => $$"""
         create schema if not exists linkbase_sec;
 
         {{RoleScript(AppRole)}}
@@ -99,9 +175,8 @@ public static class RowSecurity
           $f$ select coalesce(nullif(current_setting('linkbase.all', true), '')::text[], '{}') $f$;
         grant usage on schema linkbase_sec to {{AppRole}};
         grant usage on schema public to {{AppRole}};
-        grant select, insert, update, delete on all tables in schema public to {{AppRole}};
+        {{GrantScript}}
         grant usage, select on all sequences in schema public to {{AppRole}};
-        alter default privileges in schema public grant select, insert, update, delete on tables to {{AppRole}};
         alter default privileges in schema public grant usage, select on sequences to {{AppRole}};
 
         -- Not wrapped in (select ...), unlike the link policy below: the planner reads a stable function's value while planning,
@@ -128,6 +203,21 @@ public static class RowSecurity
           using (exists (select 1 from node n where n.id = node_id))
           with check (exists (select 1 from node n where n.id = node_id));
 
+        -- How a record's refreshed values stand, and the files attached to it, are visible only with the record. A file's
+        -- own label is checked in code as well (UploadService).
+        drop policy if exists linkbase_refresh_state on refresh_state;
+        create policy linkbase_refresh_state on refresh_state for all to {{AppRole}}
+          using (exists (select 1 from node n where n.id = node_id))
+          with check (exists (select 1 from node n where n.id = node_id));
+        drop policy if exists linkbase_upload_log on upload_log;
+        create policy linkbase_upload_log on upload_log for all to {{AppRole}}
+          using (exists (select 1 from node n where n.id = node_id))
+          with check (exists (select 1 from node n where n.id = node_id));
+        drop policy if exists linkbase_upload_content on upload_content;
+        create policy linkbase_upload_content on upload_content for all to {{AppRole}}
+          using (exists (select 1 from upload_log l where l.id = upload_id))
+          with check (exists (select 1 from upload_log l where l.id = upload_id));
+
         {{PropertyLabelPolicies}}
 
         alter view graph_nodes set (security_invoker = true);
@@ -136,9 +226,18 @@ public static class RowSecurity
         alter table node enable row level security;
         alter table node_link enable row level security;
         alter table external_ref enable row level security;
+        alter table refresh_state enable row level security;
+        alter table upload_log enable row level security;
+        alter table upload_content enable row level security;
         """;
 
     private static readonly string DisableScript = """
+        alter table upload_content disable row level security;
+        alter table upload_log disable row level security;
+        alter table refresh_state disable row level security;
+        drop policy if exists linkbase_upload_content on upload_content;
+        drop policy if exists linkbase_upload_log on upload_log;
+        drop policy if exists linkbase_refresh_state on refresh_state;
         alter table node_property_label disable row level security;
         drop policy if exists linkbase_npl_select on node_property_label;
         drop policy if exists linkbase_npl_insert on node_property_label;

@@ -18,8 +18,8 @@ else
         <MudText data-testid="account-user">@(_view.UserId ?? "Not signed in")</MudText>
         <MudText Class="mud-text-secondary">
             @(_view.AdminRestricted
-                ? (_view.IsAdmin ? "Administrator: you may label records and import." : "Not an administrator: you can't label records or import.")
-                : "Everyone who can sign in may label records and import (Auth:Admin isn't set).")
+                ? (_view.IsAdmin ? "Administrator: you may label records, import and use the Refresh page." : "Not an administrator: you can't label records, import or use the Refresh page.")
+                : "Everyone who can sign in may label records, import and use the Refresh page (Auth:Admin isn't set).")
         </MudText>
     </MudPaper>
 

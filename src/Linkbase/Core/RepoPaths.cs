@@ -4,6 +4,19 @@ public static class RepoPaths
 {
     public const string Corrections = "data/corrections.json";
 
+    // For a file that ships with the app: as given, then beside the app (where the image, which has no solution file,
+    // keeps its models folder), then from the repo root.
+    public static string Find(string relativePath, string? appDirectory = null)
+    {
+        if (File.Exists(relativePath))
+        {
+            return relativePath;
+        }
+
+        var besideApp = Path.Combine(appDirectory ?? AppContext.BaseDirectory, relativePath);
+        return File.Exists(besideApp) ? besideApp : Resolve(relativePath);
+    }
+
     // Default paths are relative to the repo root, wherever the app was started from.
     public static string Resolve(string relativePath, string? startDirectory = null)
     {

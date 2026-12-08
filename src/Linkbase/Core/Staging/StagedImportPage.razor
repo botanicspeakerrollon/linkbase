@@ -67,6 +67,7 @@ else if (_batch is not null)
             <MudButton OnClick="DiscardAsync" Variant="Variant.Text" Color="Color.Error">Discard</MudButton>
             <MudButton OnClick="CommitAsync" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_batch.Included == 0 || _busy)">Commit @Count(_batch.Included)</MudButton>
         </MudStack>
+        <Linkbase.Core.Security.LabelFields @ref="_labelFields" Value="_batch.Label" ValueChanged="SetLabelAsync" />
     }
 
     <MudDataGrid @ref="_grid" T="StagedRow" ServerData="LoadAsync" Dense="true" Hover="true" RowsPerPage="50" Filterable="false" SortMode="SortMode.None">
@@ -110,6 +111,7 @@ else if (_batch is not null)
     private Dictionary<string, RecordType> _types = [];
     private bool _missing;
     private bool _busy;
+    private Linkbase.Core.Security.LabelFields? _labelFields;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -153,11 +155,17 @@ else if (_batch is not null)
 
     private async Task CommitAsync()
     {
+        var what = _batch!.Updating > 0
+            ? "They are added and updated together. Undoing the import afterwards removes what it added and puts back the values it changed."
+            : "They are added together. Undoing the import afterwards removes them again.";
+        if (_labelFields?.Describe(_batch.Label) is { } label)
+        {
+            what += $" What is added is labelled {label}.";
+        }
+
         var confirmed = await Dialogs.ShowMessageBoxAsync(
-            $"Commit {Count(_batch!.Included)} item(s)?",
-            _batch.Updating > 0
-                ? "They are added and updated together. Undoing the import afterwards removes what it added and puts back the values it changed."
-                : "They are added together. Undoing the import afterwards removes them again.",
+            $"Commit {Count(_batch.Included)} item(s)?",
+            what,
             yesText: "Commit", cancelText: "Cancel");
         if (confirmed != true)
         {
@@ -181,6 +189,9 @@ else if (_batch is not null)
             _busy = false;
         }
     }
+
+    private async Task SetLabelAsync(Linkbase.Core.Security.LabelValue? label) =>
+        await Run(async () => await Staging.SetLabelAsync(BatchId, label));
 
     private async Task DiscardAsync()
     {

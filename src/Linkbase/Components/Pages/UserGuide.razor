@@ -98,10 +98,10 @@
 
         <GuideSection Id="around" Title="Getting around" Icon="@Icons.Material.Filled.Navigation">
             <ul class="guide-list">
-                <li><strong>The rail</strong> on the left has Home, Explore, a list for each type of record, Import, Timeline, Cleanup, Model, this guide, Notifications and New model, along with any pages the model adds. Hover over it to read the names. When there is more than one model, the name at the top switches between them.</li>
+                <li><strong>The rail</strong> on the left has Home, Explore, a list for each type of record, Import, Timeline, Cleanup, Refresh (when a field is fetched from a source, for administrators), Model, this guide, Notifications and New model, along with any pages the model adds. Hover over it to read the names. When there is more than one model, the name at the top switches between them.</li>
                 <li><strong>Quick-find</strong> is <kbd>Ctrl</kbd> <kbd>K</kbd>, from any page, even while typing in a box. Type part of a name to jump to that record, or the name of a page, or <em>Add</em> and a type to start a new record. <kbd>↑</kbd> <kbd>↓</kbd> choose and <kbd>Enter</kbd> goes.</li>
                 <li><strong>Every page has an address you can share.</strong> Explore and the record lists keep their state in the address bar, so copying it, or pressing <em>Copy link</em>, opens the same view for anyone who can use this model. Back leaves the page rather than undoing each click.</li>
-                <li><strong>Signing in</strong>: where your installation asks you to, the rail also has <em>Account</em>, which shows what your sign-in told the app and what you may see in each model, and <em>Sign out</em>. You may then be shown only some records or fields, and importing may be limited to administrators.</li>
+                <li><strong>Signing in</strong>: where your installation asks you to, the rail also has <em>Account</em>, which shows what your sign-in told the app and what you may see in each model, and <em>Sign out</em>. You may then be shown only some records or fields, and importing and the Refresh page may be limited to administrators.</li>
             </ul>
         </GuideSection>
 
@@ -122,7 +122,7 @@
             <ul class="guide-list">
                 <li>A <strong>type</strong> first, such as Person, or plain text to search every record for a word.</li>
                 <li>Then a <strong>property</strong>, how to compare it (<code>=</code>, <code>contains</code>, <code>starts with</code>, <code>&gt;</code> and so on, depending on the field) and a value. Values are suggested from your data.</li>
-                <li>Or a <strong>relationship</strong>, written <code>WORKS_ON →</code> when it leaves the record and <code>← WORKS_ON</code> when it arrives. That adds the next step.</li>
+                <li>Or a <strong>relationship</strong>, written <code>WORKS_ON →</code> when it leaves the record and <code>← WORKS_ON</code> when it arrives. If the model names the relationship's inverse, the arriving form uses that instead, such as <code>EMPLOYS →</code> from a company to the people who <code>WORKS_FOR</code> it. That adds the next step.</li>
                 <li>Press <kbd>Enter</kbd> to search. Press <kbd>←</kbd> and <kbd>→</kbd>, or click a step, to add a condition to an earlier step.</li>
                 <li>Type <code>graph</code> to see the model itself: every type, and how they are linked. Click a type there, then <em>Show all</em>, to bring in its records.</li>
             </ul>
@@ -183,6 +183,7 @@
                 <li><strong>Home</strong> shows your pinned views, what is in the model, what was added or edited lately, the latest changes and imports, and how many records were added each month. A review waiting to be committed has a link there.</li>
                 <li><strong>Timeline</strong> lays the records of a type out by one of its dates, newest first, with a bar for each month. Click a month to look closer.</li>
                 <li><strong>Cleanup</strong> finds records whose names match apart from capitals and spacing, records with no links, and records missing a required value. Records the app works out for itself, such as trips, are left out.</li>
+                <li><strong>Refresh</strong> appears in the rail when a field of the model is fetched from an outside source on a schedule, such as whether a service is running. Those fields can't be edited by hand; the record page says when each was last checked and why a check failed. The Refresh page, which may be limited to administrators, shows how each field is doing and has a <em>Refresh now</em> button (or press <kbd>n</kbd> when there is one field). It asks about every record and carries on if you leave; <kbd>r</kbd> looks again. How often a field is asked is set in the model file, not here.</li>
                 <li><strong>Attaching a file</strong>: where your installation allows it, a record's page has an <em>Attach a file</em> button (or press <kbd>u</kbd>). Choose a file, give it a security label if you like (you can only pick values you hold) and press <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. The record then lists its <strong>Attachments</strong>; click a name to download it. You only see files whose label you could see.</li>
                 <li><strong>Watching</strong>: press <em>Watch</em> (or <kbd>w</kbd>) on a record to be told when it, or one of its links, changes. What changed shows on <strong>Notifications</strong> (<kbd>g</kbd> <kbd>n</kbd>), with a count in the rail until you mark it read. You are told only about records you may see, the list is your own, and you are told of your own edits too.</li>
                 <li>To <strong>merge</strong> duplicates, choose the record to keep and press <em>Merge</em>. It keeps its own values, gains any it lacked, and takes over the others' links and ids. The others are deleted, and the history says what went where. If the merged record would break a limit, such as being in two teams, nothing changes and you are told why.</li>
@@ -215,7 +216,7 @@
             <ul class="guide-list">
                 <li>When you save, delete or link something, you are asked for a <strong>reason</strong>: a line in your own words. You can also say where the information came from, such as a web address. A model can make the reason optional.</li>
                 <li>A record's page lists its <strong>history</strong>, newest first: each edit with the old and new value, when it was made, by whom (when people sign in) and why. A record that came from an import says so at the start.</li>
-                <li><strong>Revert</strong> beside an edit puts it back, as an edit of its own with its own entry. It only goes ahead if nothing has changed since: if the value was edited again, the link has gone or the record has moved on, you are told, and nothing happens. It can undo a field edit, a link added, removed or edited, a record you created, and a record you deleted, which returns with its values and the links it needs.</li>
+                <li><strong>Revert</strong> beside an edit puts it back, as an edit of its own with its own entry. It only goes ahead if nothing has changed since: if the value was edited again, the link has gone or the record has moved on, you are told, and nothing happens. It can undo a field edit, a link added, removed or edited, a record you created, and a record you deleted, which returns with its values and the links it needs, unless it had a security label.</li>
                 <li>To go back further, use <em>As of</em> in Explore to see the whole graph on an earlier day, or <em>What changed nearby</em> to see what has happened around one record.</li>
             </ul>
             <MudAlert Severity="Severity.Info" Dense="true">An import, or a change the app made by itself, cannot be reverted from a record page. Undo an import from the Import page.</MudAlert>
@@ -244,6 +245,12 @@
             <p>
                 <em>Review first</em> stages the rows instead of writing them. You look through what would be added or changed, untick what you do not
                 want, and commit when you are happy, or discard the lot. A review waits for you, so you can come back to it from Recent imports.
+                Where a model has row security, your imports are yours alone: nobody else sees them, and you don't see theirs.
+            </p>
+            <p>
+                Where a model has labels, <em>Label what is added</em> gives everything the import adds one label, such as a classification or a client's
+                NDA, so it is never open to people who shouldn't see it. You can choose only values you hold. Leave a part empty for your installation's
+                default. Records and links already here keep their labels. A review shows the label and lets you change it before you commit.
             </p>
             <MudText Typo="Typo.h6" HtmlTag="h3" Class="mt-3">New model from CSV files</MudText>
             <p>
@@ -288,9 +295,11 @@
             </p>
             <ul class="guide-list">
                 <li><strong>Types</strong> (<kbd>t</kbd>): add, edit or delete a type, arrange a type in levels, and add, edit, rename, delete or change the kind of its fields.</li>
-                <li><strong>Relationships</strong> (<kbd>r</kbd>): add, edit, rename or delete a relationship, say whether it is required or how many links it allows, and give its links values of their own.</li>
+                <li><strong>Relationships</strong> (<kbd>r</kbd>): add, edit, rename or delete a relationship, say whether it is required or how many links it allows, name what it is called from the other end, and give its links values of their own.</li>
                 <li><strong>Security</strong> (<kbd>s</kbd>), on a model that has it, shows how records are labelled and who may see them. It can't be changed on this page.</li>
                 <li>Parts a model's own pages rely on say so, and can't be changed or can only be added to.</li>
+                <li>If some records, links or values of a field are hidden from you, a change that would reach them, such as a rename or a delete, is refused. Someone who can see all of them has to make it.</li>
+                <li>Names are shown to everyone who can see a record, so a field that is hidden from anyone can't be part of one, and a field that is part of one can't be locked. The same goes for the field that gives a record's level in a hierarchy.</li>
             </ul>
         </GuideSection>
 

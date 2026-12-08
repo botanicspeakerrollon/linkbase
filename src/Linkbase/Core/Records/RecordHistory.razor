@@ -163,6 +163,8 @@
                     ChangeOp.Delete => $"Unlinked: {link}",
                     _ => $"{link}, {RecordRepository.Title(change.FieldKey ?? "")}: {Show(change.OldValue)} → {Show(change.NewValue)}",
                 };
+            case ChangeEntityKind.Label when change.Op == ChangeOp.Delete:
+                return "It had a security label.";
             case ChangeEntityKind.Label:
                 var labelled = change.RelType is null ? "" : (mine ? $"{change.RelType} → {change.OtherName}" : $"{change.OtherName} {change.RelType} →") + ", ";
                 return $"{labelled}{change.FieldKey}: {Show(change.OldValue)} → {Show(change.NewValue)}";

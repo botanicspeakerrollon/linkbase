@@ -26,6 +26,8 @@
             {
                 <MudText Class="mb-3">@Existing.Label</MudText>
             }
+            <MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_inverse" Label="Inverse name (optional)"
+                          HelperText="@($"What the other end calls it, such as EMPLOYS for WORKS_FOR. The same as the name if it reads alike both ways.")" />
             <MudCheckBox T="bool" @bind-Value="_required" Label="@($"Required: a {FromType} needs at least one")" />
             <MudNumericField T="int?" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_max" Label="Max links (optional)" Min="1"
                               HelperText="@($"The most of these one {FromType} record may have. Leave empty for no limit.")" />
@@ -53,6 +55,7 @@
     private string _to = "";
     private bool _required;
     private int? _max;
+    private string? _inverse;
     private readonly ReasonDraft _reason = new();
     private bool _busy;
 
@@ -69,6 +72,7 @@
             _to = rel.To;
             _required = rel.Required;
             _max = rel.Max;
+            _inverse = rel.Inverse;
         }
     }
 
@@ -85,11 +89,11 @@
         {
             if (Existing is null)
             {
-                await Editor.AddRelationshipAsync(_from, _rel, _to, _required, _max, _reason.ToReason());
+                await Editor.AddRelationshipAsync(_from, _rel, _to, _required, _max, _reason.ToReason(), inverse: _inverse);
             }
             else
             {
-                await Editor.SetRelationshipRulesAsync(Existing.From, Existing.Rel, Existing.To, _required, _max, _reason.ToReason());
+                await Editor.SetRelationshipRulesAsync(Existing.From, Existing.Rel, Existing.To, _required, _max, _reason.ToReason(), inverse: _inverse);
             }
 
             Instance.Close(DialogResult.Ok(true));

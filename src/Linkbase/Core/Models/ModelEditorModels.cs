@@ -49,6 +49,8 @@ public sealed record TypeOutline(
 public sealed record RelationshipOutline(
     string From, string Rel, string To, bool Required, int? Max, long Links, bool Watched, IReadOnlyList<FieldSpec> Attributes)
 {
+    public string? Inverse { get; init; }
+
     public string Label => $"{From} {Rel} {To}";
 }
 

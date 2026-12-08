@@ -264,7 +264,7 @@ public sealed class UpdateAndRevertTests(PostgresFixture fixture) : IDisposable,
         await TestModels.LoadAsync(factory, RepoPaths.Resolve("models/consultancy/model.json"), TextWriter.Null);
         var records = new RecordRepository(factory, Linkbase.Core.Records.RecordHooks.None, Linkbase.Core.Security.FieldPolicy.Unrestricted);
         await records.CreateAsync("Person", "z1", TestModels.Person("Zoe Adams", new() { ["title"] = "Designer" }), new ChangeReason("Added"));
-        return (factory, records, new ChangeReverter(factory, records));
+        return (factory, records, new ChangeReverter(factory, records, Linkbase.Core.Security.FieldPolicy.Unrestricted));
     }
 
     private static async Task<long> LatestAsync(ModelFactory factory, string id) =>

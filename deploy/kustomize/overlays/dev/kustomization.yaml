@@ -10,7 +10,7 @@ namespace: linkbase-dev
 resources:
   - namespace.yaml
   - ../../base
-  - postgres.yaml
+  - ../../throwaway-postgres
 
 secretGenerator:
   - name: linkbase-secrets

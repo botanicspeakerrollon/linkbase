@@ -1,5 +1,7 @@
 # What's next
 
+> **Design record.** Written to decide how to build this, and not kept up to date. For how it works now, read [the reference](../reference.md).
+
 Linkbase aims to become a hosted product for small companies that want to see how their customers, suppliers, projects and
 people connect, without buying a graph database or employing someone to model the data. The pitch isn't a cheaper Neo4j: what
 these companies lack is the skill to use one. Market claims are unresearched, and any customer's data needs UK GDPR advice first.

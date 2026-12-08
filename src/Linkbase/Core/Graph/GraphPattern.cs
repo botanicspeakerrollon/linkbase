@@ -51,6 +51,9 @@ public sealed record GraphSchema(IReadOnlyList<GraphConnection> Connections, IRe
 
     public IReadOnlyList<string> RelTypes { get; } = Connections.Select(c => c.RelType).Distinct().OrderBy(r => r, StringComparer.Ordinal).ToList();
 
+    // What each relationship is called from its target's end, where the model says so, such as EMPLOYS for WORKS_FOR.
+    public IReadOnlyDictionary<string, string> Inverses { get; init; } = new Dictionary<string, string>();
+
     // Types that take their name from another node, from the domain modules in use, so free text skips their name.
     public string[] LabelsNamedAfterParent { get; init; } = [];
 

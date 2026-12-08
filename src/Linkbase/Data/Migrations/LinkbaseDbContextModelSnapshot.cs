@@ -385,6 +385,10 @@ namespace Linkbase.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("owner");
 
+                    b.Property<string>("Refresh")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("refresh");
+
                     b.Property<bool>("Required")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -703,6 +707,10 @@ namespace Linkbase.Data.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Inverse")
+                        .HasColumnType("text")
+                        .HasColumnName("inverse");
 
                     b.Property<long>("Links")
                         .ValueGeneratedOnAdd()
@@ -1033,6 +1041,81 @@ namespace Linkbase.Data.Migrations
                         .HasName("pk_node_type");
 
                     b.ToTable("node_type");
+                });
+
+            modelBuilder.Entity("Linkbase.Data.RefreshDefinitionState", b =>
+                {
+                    b.Property<string>("NodeTypeName")
+                        .HasColumnType("text")
+                        .HasColumnName("node_type_name");
+
+                    b.Property<string>("FieldKey")
+                        .HasColumnType("text")
+                        .HasColumnName("field_key");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("hash");
+
+                    b.HasKey("NodeTypeName", "FieldKey")
+                        .HasName("pk_refresh_definition_state");
+
+                    b.ToTable("refresh_definition_state");
+                });
+
+            modelBuilder.Entity("Linkbase.Data.RefreshState", b =>
+                {
+                    b.Property<string>("NodeId")
+                        .HasColumnType("text")
+                        .HasColumnName("node_id");
+
+                    b.Property<string>("FieldKey")
+                        .HasColumnType("text")
+                        .HasColumnName("field_key");
+
+                    b.Property<string>("Detail")
+                        .HasColumnType("text")
+                        .HasColumnName("detail");
+
+                    b.Property<int>("Failures")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("failures");
+
+                    b.Property<DateTimeOffset?>("LastChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_changed_at");
+
+                    b.Property<DateTimeOffset?>("LastCheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_checked_at");
+
+                    b.Property<DateTimeOffset>("NextDueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_due_at");
+
+                    b.Property<string>("SourceUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("source_url");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.HasKey("NodeId", "FieldKey")
+                        .HasName("pk_refresh_state");
+
+                    b.HasIndex("NextDueAt")
+                        .HasDatabaseName("ix_refresh_state_next_due_at");
+
+                    b.ToTable("refresh_state");
                 });
 
             modelBuilder.Entity("Linkbase.Data.SavedView", b =>

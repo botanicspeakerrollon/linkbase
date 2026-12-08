@@ -1,5 +1,8 @@
 # Watching records plan
 
+> **Design record.** Written to decide how to build this, and not kept up to date. For how it works now, read [the reference](../reference.md#10a-watching-records) and
+> [operations](../operations.md#change-hooks).
+
 Status: built. Built on [change hooks](change-hooks-plan.md). A person can **watch** a record and is told, inside the app, when it or one of its
 links changes. This is requirement INT-5 in [requirements](../requirements.md#311-integration-int).
 

@@ -18,6 +18,8 @@ public class LinkbaseDbContext(DbContextOptions<LinkbaseDbContext> options) : Db
     public DbSet<UserModel> UserModels => Set<UserModel>();
     public DbSet<NodeType> NodeTypes => Set<NodeType>();
     public DbSet<FieldDefinition> FieldDefinitions => Set<FieldDefinition>();
+    public DbSet<RefreshState> RefreshStates => Set<RefreshState>();
+    public DbSet<RefreshDefinitionState> RefreshDefinitionStates => Set<RefreshDefinitionState>();
     public DbSet<LinkDefinition> LinkDefinitions => Set<LinkDefinition>();
     public DbSet<LinkAttribute> LinkAttributes => Set<LinkAttribute>();
     public DbSet<HierarchyLevel> HierarchyLevels => Set<HierarchyLevel>();
@@ -38,16 +40,34 @@ public class LinkbaseDbContext(DbContextOptions<LinkbaseDbContext> options) : Db
     public DbSet<GraphNodeRow> GraphNodes => Set<GraphNodeRow>();
     public DbSet<GraphEdgeRow> GraphEdges => Set<GraphEdgeRow>();
 
+    // The deployment's default labels for this model, which the factory sets. See Core/Security/DefaultLabels.cs.
+    public Linkbase.Core.Security.ModelDefaultLabels DefaultLabels { get; init; } = Linkbase.Core.Security.ModelDefaultLabels.None;
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
+        // Labelling reads the database, which this way can't do. Better to refuse than to insert something unlabelled.
+        if (!DefaultLabels.IsEmpty && ChangeTracker.Entries().Any(e => e.State == EntityState.Added && e.Entity is Node or NodeLink))
+        {
+            throw new InvalidOperationException("Save records and links with SaveChangesAsync, so that they get their default labels.");
+        }
+
         StampTimestamps();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
+        await DefaultLabels.StampAsync(this, cancellationToken);
+        var adds = ChangeTracker.Entries().Any(e => e.State == EntityState.Added && e.Entity is Node or NodeLink);
         StampTimestamps();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateException ex) when (adds && DefaultLabels.Refused(ex))
+        {
+            throw new LinkbaseValidationException(Linkbase.Core.Security.ModelDefaultLabels.RefusedMessage);
+        }
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -64,6 +84,7 @@ public class LinkbaseDbContext(DbContextOptions<LinkbaseDbContext> options) : Db
         configurationBuilder.Properties<FieldType>().HaveConversion<SnakeCaseEnumConverter<FieldType>>();
         configurationBuilder.Properties<JustificationKind>().HaveConversion<SnakeCaseEnumConverter<JustificationKind>>();
         configurationBuilder.Properties<ChangeEntityKind>().HaveConversion<SnakeCaseEnumConverter<ChangeEntityKind>>();
+        configurationBuilder.Properties<RefreshStatus>().HaveConversion<SnakeCaseEnumConverter<RefreshStatus>>();
         configurationBuilder.Properties<ChangeOp>().HaveConversion<SnakeCaseEnumConverter<ChangeOp>>();
     }
 
@@ -82,6 +103,17 @@ public class LinkbaseDbContext(DbContextOptions<LinkbaseDbContext> options) : Db
 
             // No foreign key to node: a model reload truncates node, and that would have to truncate the refs too.
         });
+
+        // Like external_ref, no foreign key to node: the runner removes the rows of a record that has gone, and code that deletes
+        // records removes theirs in the same transaction (ExternalRefRepository.RemoveForNodesAsync).
+        modelBuilder.Entity<RefreshState>(state =>
+        {
+            state.HasKey(r => new { r.NodeId, r.FieldKey });
+            state.HasIndex(r => r.NextDueAt);
+            state.Property(r => r.Failures).HasDefaultValue(0);
+        });
+
+        modelBuilder.Entity<RefreshDefinitionState>(state => state.HasKey(r => new { r.NodeTypeName, r.FieldKey }));
 
         modelBuilder.Entity<NodePropertyLabel>(label =>
         {
@@ -119,6 +151,7 @@ public class LinkbaseDbContext(DbContextOptions<LinkbaseDbContext> options) : Db
             field.HasIndex(f => new { f.NodeTypeName, f.Key }).IsUnique();
             field.Property(f => f.Required).HasDefaultValue(false);
             field.Property(f => f.Multiple).HasDefaultValue(false);
+            field.Property(f => f.Refresh).HasColumnType("jsonb");
             field.Property(f => f.LabelLevel).HasDefaultValue((short)0);
             field.Property(f => f.LabelAny).HasDefaultValueSql("'{*}'");
             field.Property(f => f.LabelAll).HasDefaultValueSql("'{}'");

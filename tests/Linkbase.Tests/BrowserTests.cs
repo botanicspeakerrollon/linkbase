@@ -236,6 +236,11 @@ public sealed class BrowserTests(PostgresFixture fixture) : IAsyncLifetime, ICla
         await search.PressAsync("Enter");
     }
 
+    // A prerendered page looks ready before the circuit has attached any handler, and a click made then is lost. The layout
+    // asks for hotkeys.js only after its first interactive render, so once that has arrived the page responds.
+    private async Task WaitUntilInteractiveAsync() =>
+        await _page.WaitForFunctionAsync("() => performance.getEntriesByType('resource').some(e => e.name.includes('/js/hotkeys'))");
+
     private async Task OpenExploreAsync()
     {
         await _page.GotoAsync($"{_url}/explore");
@@ -546,6 +551,8 @@ public sealed class BrowserTests(PostgresFixture fixture) : IAsyncLifetime, ICla
         await Assertions.Expect(_page.GetByText("What's in this model")).ToBeVisibleAsync();
         await Assertions.Expect(_page.Locator(".mud-chip").GetByText(new System.Text.RegularExpressions.Regex("^Ascent "))).ToBeVisibleAsync();
 
+        // Everything above is in the prerendered page, where the switcher doesn't work yet.
+        await WaitUntilInteractiveAsync();
         await _page.Locator(".app-rail").HoverAsync();
         // The real button, because MudMenu's wrapper has the button role too and takes its name from what's inside.
         await _page.Locator("button[aria-label='Switch model']").ClickAsync();
@@ -555,7 +562,9 @@ public sealed class BrowserTests(PostgresFixture fixture) : IAsyncLifetime, ICla
         await Assertions.Expect(_page.GetByText("Station 2")).ToBeVisibleAsync();
         await Assertions.Expect(_page.Locator(".app-rail a[href='logbook']")).ToHaveCountAsync(0);
 
-        // Its types are in the rail, each with a generated list and record pages.
+        // Its types are in the rail, each with a generated list and record pages. Switching loaded the page afresh, so wait
+        // again, or the click can be lost while it starts.
+        await WaitUntilInteractiveAsync();
         await _page.Locator(".app-rail a[href='data/Station']").ClickAsync();
         await Assertions.Expect(_page.Locator("h1")).ToHaveTextAsync("Station");
         await _page.GetByRole(AriaRole.Link, new() { Name = "Zurich HB" }).ClickAsync();

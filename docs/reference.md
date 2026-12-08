@@ -45,6 +45,7 @@ Everything is a **record** (a row in `node`) or a **link** (a row in `node_link`
   (several texts) or `image` (an address drawn as a picture on the record page and in Explore). A field may be `required`, may hold `multiple` values, and may carry a description and a group.
 - A link joins two records and has a **relationship** name such as `WORKS_ON`. The model says which types a relationship may join,
   which way it points, whether every record of the source type needs one (`required`), and how many one record may have (`max`).
+  A relationship may also name its **inverse**, what the other end calls it (`EMPLOYS` for `WORKS_FOR`).
 - A link may carry **values of its own** (a person's `role` on a project). Two records may then be linked the same way twice, if
   the values differ.
 - Values live in a `props` JSON column; names are indexed for search and sorting.
@@ -82,7 +83,7 @@ links between them. The rail's switcher moves between them; one model alone hide
 **Description.** Explore draws the result of a search as a graph, and grows it from there.
 
 *Search.* The search bar builds a **pattern**: a chain of steps, each a type with conditions,
-joined by relationships written `REL →` or `← REL`. Conditions are a property, an operator and a value:
+joined by relationships written `REL →` or `← REL`, or `INVERSE →` when the model names the relationship's inverse (for example `EMPLOYS →` from a company to its people, for `WORKS_FOR`). Conditions are a property, an operator and a value:
 
 | Field type | Operators |
 | --- | --- |
@@ -185,7 +186,8 @@ Totals cannot be saved apart from their search. No chart views.
 heading (blank values last) and a filter per field: contains for text and lists, one value for choices and booleans, from/to for
 numbers and dates. State is in the address, so it can be saved and shared.
 
-*The record page* shows every value, every link grouped by relationship in either direction (25 shown, with a count), the
+*The record page* shows every value, every link grouped by relationship in either direction (25 shown, with a count; incoming
+groups are headed by the inverse name where there is one), the
 record's ids in other systems, and its [history](#11-history-and-revert).
 
 *Forms* have a box per field checked against its type. Lists and multiple values take one per line. A new record's key is made
@@ -206,7 +208,7 @@ links, level edits, loading and import commits. To move a record, remove its lin
 
 **Limits.** A name over about 2,000 characters cannot be stored. A reason note is 500 characters.
 
-**Not yet.** No bulk edit. Phone-width layouts have not been checked. A model's types, fields and relationships are edited in
+**Not yet.** No bulk edit of values (labels can be changed in bulk). Phone-width layouts have not been checked. A model's types, fields and relationships are edited in
 the model editor, not here.
 
 **See also.** [models](models.md#lists-and-records), [hierarchies](models.md#hierarchies), `Core/Records`.
@@ -240,7 +242,13 @@ one history entry per field, so the values can be put back. It needs history on,
 only when the two records are linked that way exactly once; an ambiguous pair (none yet, or more than one already) is left
 alone and the row becomes a further link, same as unticked.
 
+**Label what is added** (on a model with [labels](models.md#security)) gives every record and link the import adds one
+label, chosen from the values you hold. A part left empty takes the installation's default. What is already there keeps its
+label. The choice stays with a staged batch, and the review shows it and lets you change it.
+
 *Review first* stages the batch (`staged_item`); the batch survives a reload, and is listed under Recent imports and on Home.
+With row security on, only the person who made an import can see it there, open it, commit it or undo it, because its rows
+have no labels of their own.
 Untick items, then Commit or Discard. Commit is one transaction and skips anything that became a duplicate or lost an end.
 
 *Undo* (Recent imports) removes what the import added and puts back values it changed, records and links alike. It leaves,
@@ -278,7 +286,10 @@ in use can't be taken away, a field or relationship can't be made required until
 relationship with records or links in it can't be deleted — and is refused with the reason when it wouldn't fit. Each is one
 transaction that also writes the [history](#11-history-and-revert), so it can be read back under a `type:`, `field:`,
 `relationship:` or `attribute:` entry. A type or field a domain module derives can't be touched at all; one it only reads or
-writes, such as a required link a module relies on, can be added to but not taken away or changed underneath it.
+writes, such as a required link a module relies on, can be added to but not taken away or changed underneath it. With row
+security on, a change that rewrites or checks records or links is also refused unless you can see every one of them, and
+all of the field concerned. A name template or hierarchy can't use a field that is hidden from anyone
+([models.md](models.md#editing-a-model-in-the-app)).
 
 *Types* tab. **Add type** names a new type, with an optional colour and icon. Each type lists its fields, with buttons to add
 one, edit it (description, group, required, a choice's options), rename it (its values move with it), change its type (Text
@@ -288,14 +299,13 @@ a required choice field says the level, and a non-required relationship from the
 always cover the field's options exactly, with one at the top and a way down to every other. Deleting a type only works
 once it has no records and is in no relationship.
 
-*Relationships* tab. **Add relationship** names two types and a relationship between them, with required and a max optional.
+*Relationships* tab. **Add relationship** names two types and a relationship between them, with required, a max and an inverse name optional.
 Required and max are checked against the links already there, the same way [a model file's are](models.md#the-model-file).
 Each relationship lists its values ([link attributes](models.md#link-attributes)), edited the same way as a type's fields. A
 relationship can be renamed (its links keep their ends and values) or deleted, which only works with no links in it.
 
 **Not yet.** Renaming a type: a node's id embeds its type in lower case, so every record and reference to it would need
-rewriting. Bulk-editing many records' values at once, beyond what a CSV update does. Groups, descriptions and limits for a
-relationship's values only come through here or a model file, same as a type's fields.
+rewriting. Bulk-editing many records' values at once, beyond what a CSV update does. Reverting a model edit from history.
 
 **See also.** [models](models.md#editing-a-model-in-the-app), `Core/Models/ModelEditor.cs`.
 
@@ -350,7 +360,8 @@ a rule (a `max`, a hierarchy).
 **Description.** A signed-in person can watch a record from its page and is
 told, on the Notifications page and by a count in the rail, when it changes, when a link to it is added or removed, or when it is
 deleted. A notification says what happened (the changed fields by name, never their values) and links to the record. Watches
-are the person's own, kept per model, and a person is only told about records they can see. Mark one or all read, or show only
+are the person's own, kept per model, and a person is only told about records they can see (with row security on, not of a link
+being removed, because it can no longer be checked). Mark one or all read, or show only
 unread; the page also lists what you watch, with an Unwatch button. The newest 200 are shown. Whoever you are, you are also told of your own edits.
 
 **Limits.** `Watch:Enabled: false` turns watching off.
@@ -367,6 +378,18 @@ unread; the page also lists what you watch, with an Unwatch button. The newest 2
 **Description.** Choose a file (up to `Upload:MaxMegabytes`), a security label (only values you hold) and, when both are set up, where it goes: the destination, or *Nowhere, only keep it here*. Ctrl+Enter attaches, Esc cancels. Labels are checked against the model and your own grants. The record lists its **Attachments**; each name downloads the file, from the database, or fetched from its destination when you click (a destination that can't give a file back is shown as *Can't be fetched*). You only see files whose label you could see. Destinations are code (`IFileDestination`); the built-in one posts to `Upload:Url`.
 
 **See also.** [operations](operations.md#configuration), `Core/Upload`.
+
+## 10c. Refreshing fields from a source
+
+**Partial:** see Not yet. Needs a configured source ([operations](operations.md#property-refresh)); the demo ArchiMate model has one.
+
+**Synopsis.** **Refresh** in the rail (`/refresh`, for administrators), keys `r` to look again and `n` to refresh now when there is one field.
+
+**Description.** A model file can make a field fetched from an outside source on a schedule (INT-7): it names the source, the request and what of the record to ask about, while the source's configuration, or code, says how to ask and read the answer ([refresh sources](refresh-sources.md)). The page lists each such field with how often and when, how many records are ok, skipped, failed, blocked or not yet asked, how many are due, and the oldest check and next due time, with warnings (a source that isn't configured, a rate too low for the number of records, records blocked after repeated failures). **Refresh now** starts asking about every record of the field, ignoring its window, and carries on if you leave the page; press `r` to see how far it has got. Where `Auth:Admin` is set, only an administrator can open the page. That decides who may use it, not what they see: its counts cover only records the person can see, and a field masked from them is left out. A refreshed field is read-only on the record page and its form, with a note of when it was last checked and whether it failed (no note where the field is masked from you). Changes are written to the audit trail with the reason "refresh". The runner is a background service that asks about at most the source's `PerSecond` records a second, `Concurrency` of them at once, spreads records evenly through the period, backs off on temporary failures and blocks a field after 20 identical permanent failures.
+
+**Not yet.** One request filling several fields, day-of-week windows, one budget shared by all fields on a host, proposing changes for approval and webhooks. Token sign-in, paging and answers that aren't JSON need a source written in code.
+
+**See also.** [refresh sources](refresh-sources.md), [models](models.md#refreshing-a-field-from-a-source), [operations](operations.md#property-refresh), `Core/Refresh`.
 
 ## 11. History and revert
 
@@ -391,7 +414,8 @@ the source kinds on offer (`history.sourceKinds`, `Internet` if left out).
 *Revert.* Each manual edit in a record's History has **Revert**. It reverts a field edit, a link added, removed or edited, a record
 created (if it was not edited since; the links it was created with go with it, but a link added since stops the revert) and a record deleted (with its values and the links its type requires). It is itself an edit,
 logged as "Reverted change #n", and runs the module's hooks. It refuses, with the reason, if the value changed again, the link is
-gone or the record was edited since.
+gone or the record was edited since. It also refuses to bring back a record or link that had a security label, because the
+history doesn't keep labels, and to revert a value that is masked from you.
 
 *Derived changes.* A module rebuilding derived records (climbing's trips) logs one `derived` change set pointing at its cause.
 
@@ -445,7 +469,7 @@ reads as the key's user, so row and field security apply as on the pages. Errors
 | Call | Answers |
 | --- | --- |
 | `GET /api/v1/{model}/search?q=…&type=…` | Up to 20 matches as Quick-find finds them: `results[]` of `id`, `type`, `key`, `name`, `properties`. `q` is required; `type` may repeat |
-| `GET /api/v1/{model}/records/{type}/{key}` | The record's `values`, the keys of fields hidden from the caller (`maskedFields`), and its `links` by relationship and direction, each with a `total` and the first few records. 404 if it doesn't exist or the caller can't see it |
+| `GET /api/v1/{model}/records/{type}/{key}` | The record's `values`, the keys of fields hidden from the caller (`maskedFields`), and its `links` by relationship and direction, each with a `name` (the relationship as read from this record, so the inverse for an incoming link that has one), a `total` and the first few records. 404 if it doesn't exist or the caller can't see it |
 
 Make keys with the [`api-key` commands](#18-command-line). Another scheme, such as OpenID Connect, can replace keys: see
 [operations](operations.md#http-api). Design: [api-plan](history/api-plan.md).
@@ -482,11 +506,14 @@ themselves and are not checked against hierarchy rules. Phone-width Logbook and 
 | Command | Does |
 | --- | --- |
 | `model list` | Lists the configured models |
-| `model migrate` | Applies migrations to every configured model's database, including the real one |
+| `model migrate` | Applies migrations to every configured model's database, including the real one, and re-applies row security's grants and policies where it is on |
 | `model setup` | Creates, migrates and fills the models that name a `Seed` file |
 | `model load <file> [model]` | Loads a model file, replacing everything generic in that model in one transaction |
 | `model security on\|off [model]` | Turns row security on or off, as the database owner. `on` needs a `security` section |
 | `climbing import <model> ukc\|mp\|all [--fresh] [--same-database]` | Loads the export files, one batch each, and rebuilds trips |
+| `refresh status [model]` | Shows each refreshed field's counts, due records and warnings |
+| `refresh run <model> <field>` | Asks every record of the field now, ignoring its window |
+| `refresh test <model> <field> <record key>` | Asks for one record and shows what came back, without waiting for its slot |
 | `api-key create <user> <name> [days]` | Makes an API key that reads as `<user>`, and prints it once. It expires after `days` if given |
 | `api-key list` | Lists keys (never their secrets) with whether each is active, revoked or expired, and when it was last used |
 | `api-key revoke <key id>` | Stops a key working |
@@ -505,8 +532,8 @@ model
 ├── name, folder, history { record, requireReason, sourceKinds }
 ├── security  (off if left out; see models)
 ├── types[]  name, color, icon, owner, nameTemplate, source { file, key, name }, hierarchy { by, via, levels[] }
-│   └── fields[]  key, type, column, required, options, multiple, description, group, owner
-└── relationships[]  from, type, to, required, max, source { file, fromColumn, toColumn }
+│   └── fields[]  key, type, column, required, options, multiple, description, group, owner, refresh { source, request, with, every, window, select }
+└── relationships[]  from, type, to, inverse, required, max, source { file, fromColumn, toColumn }
     └── fields[]  (link values) key, type, column, required, options
 ```
 
@@ -534,7 +561,8 @@ Models are listed under `Models` in configuration: `Name`, `ConnectionString` (n
   OpenID Connect provider), `principal` (an authentication scheme the deployment adds) or `demo` (click to sign in, for made-up
   data only). See [operations](operations.md#sign-in-openid-connect). Without sign-in, run it only where everyone who can
   reach it is trusted.
-- **Security.** Row security and field masking are built and off by default (see [models](models.md#security)).
+- **Security.** Row security and field masking are built and off by default (see [models](models.md#security)). What a new
+  record or link is labelled by default is [configuration](models.md#default-labels).
 - **Change hooks.** Each committed change can be passed to hooks named under `Hooks` in configuration. Only console hooks and
   watching exist; see [operations](operations.md#change-hooks).
 - **What leaves the app.** Reading text and Ask send text to the configured model provider: Ask never sends records or
@@ -552,6 +580,7 @@ The `?` dialog is the source of truth; this is its content.
 | Search box, empty | `← →` move between steps · `Backspace` take off the last condition · `Enter` search · `Esc` close suggestions, then leave |
 | Explore | `t` graph, table, cards · `x` export nodes · `s` totals · `v` views · `a` Ask · `f` fit · `c` clear · `n` `p` next or previous node · `e` expand · `w` path · `r` trace · `d` changes nearby · `o` open record (`Ctrl O` in a new tab) · `Delete` remove node · `Esc` close menu or selection |
 | Cleanup | `d` `u` `m` pick a finder · `r` look again |
+| Refresh | `r` look again · `n` refresh now, when there is one field |
 | A record | `w` watch or unwatch it · `u` attach a file |
 | Model | `t` types · `r` relationships · `s` security, where the model has it |
 | Notifications | `m` mark all read · `u` unread only |
@@ -577,13 +606,15 @@ The `?` dialog is the source of truth; this is its content.
 | Revert | Partial | One record's manual edits only |
 | Home, Timeline, Cleanup, Merge | Built | No fuzzy duplicates; phone untested |
 | Watching and notifications | Built | |
+| Refresh fields from a source | Partial | JSON over HTTP from configuration, anything else in code; no multi-field fill, day-of-week windows or shared per-host budget |
 | Attaching files | Built | Off until a destination or database storage is set up |
 | Guide | Built | |
 | HTTP API | Partial | Read only; no listing or paging |
 | Change hooks | Partial | Console and watching only |
 | Command line | Built | |
 | Climbing: Logbook, Insights, trips, importers | Built | Phone logging |
-| Security parts, the visibility rule, grant sources (model file or API), label columns, labels from CSV, bulk label edits, row policies, field labels and masking, per-record property labels | Built | [security-design](history/security-design.md), [models](models.md#security) |
+| Security parts, the visibility rule, grant sources (model file or API), label columns, labels from CSV, bulk label edits, row policies, field labels and masking, per-record property labels | Partial | A refused delete, model edit or key can show that something hidden exists; labels can't be reverted ([models](models.md#security)) |
+| One label for a whole import | Partial | Not on `model load` or the climbing import |
 | Sign-in: OpenID Connect | Built | Off by default |
 | Off-site backups, per-customer hosting | Not built | [operations](operations.md#still-to-do) |
 | Phone layouts | Not built | |
@@ -602,6 +633,7 @@ The `?` dialog is the source of truth; this is its content.
 | Record list | 50 per page; 25 links per group on a record page |
 | Timeline | 300 entries; 600 months |
 | Cleanup | 50 groups; 200 items |
+| Refresh | 25 records per claim, or 4 x `Concurrency` if more; `Concurrency` 1 to 100 (4 by default); `PerSecond` x 30 records in a scheduled pass; 10 seconds a call; 1 minute at the shortest period; back-off to 1 day; field blocked after 20 identical permanent failures |
 | Choice options | 50 per field |
 | Reason or source note | 500 characters |
 | Field description | 300 characters; group name 40 |
@@ -640,8 +672,8 @@ canvas's node positions.
 | Security, sign-in | `Core/Security` |
 | Watching, change hooks | `Core/Watching`, `Core/Hooks` |
 | Attaching files | `Core/Upload` |
+| Refresh from a source | `Core/Refresh` |
 | HTTP API | `Core/Api` |
 | Language-model providers | `Core/Llm` |
-| Climbing | `Domains/Climbing` |
 | Climbing | `Domains/Climbing` |
 | Schema and migration | `Data`, [schema](schema.md) |

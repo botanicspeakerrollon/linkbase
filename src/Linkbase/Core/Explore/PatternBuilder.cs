@@ -66,7 +66,7 @@ public sealed class PatternBuilder(GraphSchema schema)
             node.Label,
             node.Filters.Select(FilterText).ToList(),
             i == FocusIndex ? PendingText() : null,
-            i > 0 ? RelText(_rels[i - 1].RelType, _rels[i - 1].Outgoing) : null,
+            i > 0 ? RelText(_rels[i - 1]) : null,
             !AtEnd && i == FocusIndex))
         .ToList();
 
@@ -410,7 +410,9 @@ public sealed class PatternBuilder(GraphSchema schema)
         }
     }
 
-    public static string RelText(string relType, bool outgoing) => outgoing ? $"{relType} →" : $"← {relType}";
+    public static string RelText(string relType, bool outgoing, string? inverse = null) => RelationshipNames.Text(relType, outgoing, inverse);
+
+    private string RelText(PatternRel rel) => RelText(rel.RelType, rel.Outgoing, RelationshipNames.InverseOf(schema.Inverses, rel.RelType));
 
     public static string OperatorText(FilterOperator op) => op switch
     {
@@ -459,9 +461,11 @@ public sealed class PatternBuilder(GraphSchema schema)
 
         var linked = (IsEmpty ? outgoing : outgoing.Concat(incoming)).Distinct();
         return linked
-            .Where(c => Matches(c.RelType, term) || (!IsEmpty && Matches(c.Target, term)))
+            .Where(c => Matches(c.RelType, term) || (!c.Outgoing && RelationshipNames.InverseOf(schema.Inverses, c.RelType) is { } inverse && Matches(inverse, term))
+                || (!IsEmpty && Matches(c.Target, term)))
             .OrderBy(c => c.Target)
-            .Select(c => new PatternSuggestion(SuggestionKind.Relationship, $"{RelText(c.RelType, c.Outgoing)} {c.Target}", "Relationship")
+            .Select(c => new PatternSuggestion(SuggestionKind.Relationship,
+                $"{RelText(c.RelType, c.Outgoing, RelationshipNames.InverseOf(schema.Inverses, c.RelType))} {c.Target}", "Relationship")
             {
                 RelType = c.RelType,
                 Outgoing = c.Outgoing,

@@ -32,6 +32,8 @@ public sealed class GenericAscentImportService(IDbContextFactory<LinkbaseDbConte
         DataSource source, string? sourceUrl, IReadOnlyList<ParsedAscent> rows, CancellationToken cancellationToken = default)
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
+        // Deliberately opened directly, so as the database owner, outside row security: only the command line reaches this,
+        // and it needs the owner's rights. Nothing a web request can reach may do this (RowSecurityConnectionTests).
         var connection = (NpgsqlConnection)db.Database.GetDbConnection();
         await connection.OpenAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -56,7 +58,16 @@ public sealed class GenericAscentImportService(IDbContextFactory<LinkbaseDbConte
             run.ImportRow(row);
         }
 
-        await run.WriteAsync(connection, transaction, batch, cancellationToken);
+        try
+        {
+            await run.WriteAsync(connection, transaction, batch, cancellationToken);
+            await db.DefaultLabels.ApplyToBatchAsync(db, connection, transaction, batch, cancellationToken);
+        }
+        catch (PostgresException ex) when (db.DefaultLabels.Refused(ex))
+        {
+            throw new LinkbaseValidationException(Linkbase.Core.Security.ModelDefaultLabels.RefusedMessage);
+        }
+
         await transaction.CommitAsync(cancellationToken);
         return new ImportSummary(
             batch,

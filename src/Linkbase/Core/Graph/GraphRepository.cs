@@ -299,8 +299,13 @@ public sealed class GraphRepository(IDbContextFactory<LinkbaseDbContext> context
             .Select(g => new GraphLinkPropertyInfo(g.Key.RelType, g.Key.Key, TypeOf(g.First().Type)) { Options = g.First().Options ?? [] })
             .ToList();
 
+        var inverses = (await db.LinkDefinitions.AsNoTracking().Where(l => l.Inverse != null)
+                .Select(l => new { l.RelType, Inverse = l.Inverse! }).Distinct().ToListAsync(cancellationToken))
+            .GroupBy(l => l.RelType).ToDictionary(g => g.Key, g => g.First().Inverse);
+
         return new GraphSchema(links.Concat(connections.Select(c => new GraphConnection(c.SourceLabel, c.RelType, c.TargetLabel))).ToList(), infos)
         {
+            Inverses = inverses,
             Types = defined.Select(t => new GraphTypeInfo(t.Name, t.Color, t.Icon)).ToList(),
             LinkProperties = linkInfos,
             HiddenKeys = hidden.AnyType.ToList(),

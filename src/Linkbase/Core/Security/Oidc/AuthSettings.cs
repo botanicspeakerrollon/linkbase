@@ -12,7 +12,7 @@ namespace Linkbase.Core.Security.Oidc;
 //   Auth:Oidc:SessionMinutes how long a sign-in lasts (default 480); the app doesn't extend it
 //   Auth:ClaimPaths          dotted paths into the token to copy to claims, such as realm_access.roles
 //   Auth:Jwt:Audience        turns on bearer tokens for /api; Auth:Jwt:Authority defaults to the Oidc one
-//   Auth:Admin:Claim/Values  who may label records and import, by claim; unset means everyone who can sign in
+//   Auth:Admin:Claim/Values  who may label, import and refresh, by claim; unset means everyone who can sign in
 public sealed record AuthSettings(
     string Authority,
     string ClientId,

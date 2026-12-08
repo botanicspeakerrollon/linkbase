@@ -93,6 +93,20 @@ public sealed class DerivedRecordWriter(IDbContextFactory<LinkbaseDbContext> con
         logged.AddRange(existing.Values.Select(gone => ChangeRecorder.NodeDeleted(gone.Id, gone.Name, RecordRepository.Values(gone.Props))));
 
         var old = db.NodeLinks.Where(l => l.Source.Type == type || l.Target.Type == type);
+
+        // The rows are replaced, but their labels are not the module's to change: what comes back keeps the label it had.
+        var nodeLabels = await db.Nodes.AsNoTracking().Where(n => n.Type == type)
+            .Select(n => new { n.Id, n.LabelLevel, n.LabelAny, n.LabelAll }).ToDictionaryAsync(n => n.Id, cancellationToken);
+        var linkLabels = (await old.Select(l => new { l.SourceId, l.RelType, l.TargetId, l.LabelLevel, l.LabelAny, l.LabelAll }).ToListAsync(cancellationToken))
+            .GroupBy(l => (l.SourceId, l.RelType, l.TargetId))
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(l => l.LabelLevel).ThenByDescending(l => l.LabelAll.Length).First());
+        foreach (var node in nodes)
+        {
+            if (nodeLabels.TryGetValue(node.Id, out var label))
+            {
+                (node.LabelLevel, node.LabelAny, node.LabelAll) = (label.LabelLevel, label.LabelAny, label.LabelAll);
+            }
+        }
         foreach (var group in await old.GroupBy(l => new { SourceType = l.Source.Type, l.RelType, TargetType = l.Target.Type })
                      .Select(g => new { g.Key.SourceType, g.Key.RelType, g.Key.TargetType, Count = g.Count() })
                      .ToListAsync(cancellationToken))
@@ -107,12 +121,21 @@ public sealed class DerivedRecordWriter(IDbContextFactory<LinkbaseDbContext> con
         await ExternalRefRepository.RemoveForNodesAsync(db, db.Nodes.Where(n => n.Type == type && !kept.Contains(n.Id)).Select(n => n.Id), cancellationToken);
         await db.Nodes.Where(n => n.Type == type).ExecuteDeleteAsync(cancellationToken);
         db.Nodes.AddRange(nodes);
-        db.NodeLinks.AddRange(links.Distinct().Select(l => new NodeLink
+        db.NodeLinks.AddRange(links.Distinct().Select(l =>
         {
-            SourceId = l.SourceId,
-            RelType = l.RelType,
-            TargetId = l.TargetId,
-            Props = l.Props?.ToJsonString() ?? "{}",
+            var link = new NodeLink
+            {
+                SourceId = l.SourceId,
+                RelType = l.RelType,
+                TargetId = l.TargetId,
+                Props = l.Props?.ToJsonString() ?? "{}",
+            };
+            if (linkLabels.TryGetValue((l.SourceId, l.RelType, l.TargetId), out var label))
+            {
+                (link.LabelLevel, link.LabelAny, link.LabelAll) = (label.LabelLevel, label.LabelAny, label.LabelAll);
+            }
+
+            return link;
         }));
         await db.SaveChangesAsync(cancellationToken);
         foreach (var group in links.Distinct().GroupBy(l => (From: types[l.SourceId], l.RelType, To: types[l.TargetId])))

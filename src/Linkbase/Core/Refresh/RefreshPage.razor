@@ -1,0 +1,126 @@
+@using Linkbase.Core.Time
+@page "/refresh"
+@inject TimeProvider Time
+@inject RefreshRepository Refresh
+@inject ISnackbar Snackbar
+
+<PageTitle>Refresh</PageTitle>
+<PageHotkeys Keys="Hotkeys" OnKey="OnHotkeyAsync" />
+
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-1">Refresh</MudText>
+<MudText Typo="Typo.body2" Class="mb-3" Style="color: var(--mud-palette-text-secondary)">
+    Fields whose value is fetched from an outside source on a schedule. The model file sets how often and when; nothing here changes that. The counts cover the records you can see. Refresh now asks for every record of a field, including any you can't, ignoring its window. It carries on if you leave the page; press r to see how far it has got.
+</MudText>
+
+@if (_refused is not null)
+{
+    <MudAlert Severity="Severity.Warning">@_refused</MudAlert>
+}
+else if (_busy)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else if (_definitions.Count == 0)
+{
+    <MudText Typo="Typo.body2">No field of this model that you can see refreshes from a source.</MudText>
+}
+else
+{
+    @foreach (var definition in _definitions)
+    {
+        <MudPaper Elevation="1" Class="pa-3 mb-3 refresh-definition">
+            <MudText Typo="Typo.subtitle1" HtmlTag="h2">@definition.Type.@definition.Field</MudText>
+            <MudText Typo="Typo.body2" Class="mb-2" Style="color: var(--mud-palette-text-secondary)">
+                Every @definition.Every@(definition.Window is null ? "" : $", between {definition.Window}") from @definition.Source.
+            </MudText>
+            @foreach (var warning in definition.Warnings)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">@warning</MudAlert>
+            }
+
+            <MudSimpleTable Dense="true" Elevation="0" Class="mb-2">
+                <thead><tr><th>Records</th><th>Ok</th><th>Skipped</th><th>Failed</th><th>Blocked</th><th>Not yet asked</th><th>Due now</th><th>Oldest check</th><th>Next due</th></tr></thead>
+                <tbody>
+                    <tr>
+                        <td>@definition.Records.ToString("N0")</td>
+                        <td>@definition.Ok.ToString("N0")</td>
+                        <td>@definition.Skipped.ToString("N0")</td>
+                        <td>@definition.Failed.ToString("N0")</td>
+                        <td>@definition.Blocked.ToString("N0")</td>
+                        <td>@definition.Pending.ToString("N0")</td>
+                        <td>@definition.Due.ToString("N0")</td>
+                        <td>@When(definition.OldestCheck)</td>
+                        <td>@When(definition.NextDue)</td>
+                    </tr>
+                </tbody>
+            </MudSimpleTable>
+            <MudButton OnClick="@(() => RefreshNowAsync(definition))" Variant="Variant.Outlined" Size="Size.Small" Disabled="@(!definition.SourceReady || Refresh.IsRefreshing(definition.Field))">
+                Refresh now
+            </MudButton>
+            @if (Refresh.IsRefreshing(definition.Field))
+            {
+                <MudText Typo="Typo.caption" Inline="true" Class="ml-2" Style="color: var(--mud-palette-text-secondary)">Asking now.</MudText>
+            }
+        </MudPaper>
+    }
+}
+
+@code {
+    private static readonly string[] Hotkeys = ["r", "n"];
+
+    private IReadOnlyList<RefreshDefinitionInfo> _definitions = [];
+    private bool _busy = true;
+    private string? _refused;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _busy = true;
+        StateHasChanged();
+        try
+        {
+            _definitions = await Refresh.DefinitionsAsync();
+        }
+        catch (LinkbaseValidationException ex)
+        {
+            _refused = ex.Message;
+        }
+
+        _busy = false;
+    }
+
+    private string When(DateTimeOffset? at) => at is null ? "never" : Time.Format(at.Value, "d MMM HH:mm:ss");
+
+    private async Task RefreshNowAsync(RefreshDefinitionInfo definition)
+    {
+        try
+        {
+            var started = await Refresh.RefreshNowAsync(definition.Field);
+            Snackbar.Add(started
+                ? $"Asking every record for {definition.Type}.{definition.Field}."
+                : $"{definition.Type}.{definition.Field} is already being asked for.", started ? Severity.Success : Severity.Info);
+        }
+        catch (LinkbaseValidationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task OnHotkeyAsync(string key)
+    {
+        switch (key)
+        {
+            case "r":
+                await LoadAsync();
+                break;
+            case "n" when _definitions.Count == 1 && _definitions[0].SourceReady:
+                await RefreshNowAsync(_definitions[0]);
+                break;
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+}

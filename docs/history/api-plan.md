@@ -1,5 +1,8 @@
 # Read API plan
 
+> **Design record.** Written to decide how to build this, and not kept up to date. For how it works now, read [the reference](../reference.md#16a-http-api) and
+> [operations](../operations.md#http-api).
+
 Plans INT-3 in [requirements](../requirements.md#311-integration-int): a read-only, versioned, authenticated HTTP API, so another
 program can search a model and read a record without the browser. Events ([change hooks](change-hooks-plan.md)) say *what*
 changed; this is how a consumer reads the values, as itself.

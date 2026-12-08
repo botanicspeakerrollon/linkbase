@@ -9,10 +9,6 @@ public sealed class HiddenFields
 {
     public static HiddenFields None { get; } = new(new Dictionary<string, IReadOnlySet<string>>());
 
-    // Row security is on but this viewer has no hidden fields. Readers that must also filter by what the viewer can see
-    // (history) check Secured; None means security is off and they change nothing.
-    public static HiddenFields Open { get; } = new(new Dictionary<string, IReadOnlySet<string>>(), secured: true);
-
     private static readonly IReadOnlySet<string> NoKeys = new HashSet<string>();
     private readonly IReadOnlyDictionary<string, IReadOnlySet<string>> _byType;
 
@@ -31,7 +27,10 @@ public sealed class HiddenFields
     {
     }
 
-    public bool Secured { get; }
+    public bool Secured { get; private init; }
+
+    // Who is looking, when row security is on, for readers that show label values.
+    public (ModelSecurity Security, Viewer Viewer)? Looking { get; private init; }
 
     // Some record has a label of its own on a property, so readers must ask about the records they return (ForRecordsAsync).
     // False for nearly every model, which then pays nothing.
@@ -79,7 +78,7 @@ public sealed class HiddenFields
             .Where(l => !VisibilityRule.CanSee(judge.Security, judge.Viewer, LabelCodec.ToLabel(l.LabelLevel, l.LabelAny, l.LabelAll)))
             .GroupBy(l => l.NodeId)
             .ToDictionary(g => g.Key, g => (IReadOnlySet<string>)g.Select(l => l.Key).ToHashSet());
-        return new HiddenFields(_byType, Secured) { _overrides = failed, _judge = judge };
+        return new HiddenFields(_byType, Secured) { _overrides = failed, _judge = judge, Looking = Looking };
     }
 
     internal HiddenFields WithJudge(ModelSecurity security, Viewer viewer)
@@ -87,6 +86,9 @@ public sealed class HiddenFields
         _judge = (security, viewer);
         return this;
     }
+
+    internal static HiddenFields For(IReadOnlyDictionary<string, IReadOnlySet<string>> byType, ModelSecurity security, Viewer viewer) =>
+        new(byType) { Secured = true, Looking = (security, viewer) };
 
     public bool IsHidden(string type, string key) => For(type).Contains(key);
 
@@ -135,22 +137,12 @@ public sealed class FieldPolicy(RowSecurityState? state, IViewerResolver? resolv
             .Where(f => f.LabelLevel > 0 || f.LabelAny.Length != 1 || f.LabelAny[0] != LabelCodec.Everyone || f.LabelAll.Length > 0)
             .Select(f => new { f.NodeTypeName, f.Key, f.LabelLevel, f.LabelAny, f.LabelAll })
             .ToListAsync(cancellationToken);
-        if (labelled.Count == 0 && !overrides)
-        {
-            return HiddenFields.Open;
-        }
-
         var viewer = await resolver.ResolveAsync(security, cancellationToken);
         var hidden = labelled
             .Where(f => !VisibilityRule.CanSee(security, viewer, LabelCodec.ToLabel(f.LabelLevel, f.LabelAny, f.LabelAll)))
             .GroupBy(f => f.NodeTypeName)
             .ToDictionary(g => g.Key, g => (IReadOnlySet<string>)g.Select(f => f.Key).ToHashSet());
-        // A new object whenever overrides exist, because the shared Open must stay without a judge.
-        if (overrides)
-        {
-            return new HiddenFields(hidden).WithJudge(security, viewer);
-        }
-
-        return hidden.Count == 0 ? HiddenFields.Open : new HiddenFields(hidden);
+        var result = HiddenFields.For(hidden, security, viewer);
+        return overrides ? result.WithJudge(security, viewer) : result;
     }
 }

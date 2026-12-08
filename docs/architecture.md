@@ -3,6 +3,33 @@
 A map of the code for anyone about to add a feature, a domain or a security rule. Rules for writing code are in `CLAUDE.md`;
 what a model is, is in [models](models.md).
 
+## Containers
+
+The C4 level 2 view. Each box outside the boundary is the general form of an interface; its amber panel says what the demo
+puts there. "Compose" is `docker-compose.demo.yml` and "Azure" is [deploy/azure](../deploy/azure/README.md).
+
+![Linkbase container diagram (C4 level 2): the web application, admin commands and databases, with every external interface and its demo footprint](diagrams/c4-containers.svg)
+
+Postgres is the only thing outside the app's own image that it needs. The background services run inside the web
+application, so they aren't containers of their own. Each interface is set up by these, described in
+[operations](operations.md#configuration):
+
+| Interface | Direction | Set up by |
+| --- | --- | --- |
+| API consumer | In | `Api:Enabled`, `Api:Scheme`, the `api-key` commands, `Auth:Jwt:*` |
+| Identity provider | In | `Security:Identity`, `Auth:Oidc:*` |
+| Grant directory | Out | A security part's `source` in the model file ([models](models.md#security)) |
+| Ingress and platform | In | Environment variables, `/health/*` ([deploy](../deploy/README.md)) |
+| Language model | Out | `Llm:*`, `Anthropic:*`, `Extraction:Enabled` |
+| Web pages | Out | `Extraction:Enabled`, `Extraction:AllowPrivateAddresses` |
+| Refresh source | Out | `Refresh:Sources:<name>`, and `refresh` on a field in the model file; [refresh sources](refresh-sources.md) |
+| File destination | Out | `Upload:*`, or `AddFileDestination<T>()` |
+| Telemetry collector | Out | `OTEL_EXPORTER_OTLP_*` |
+| Log collector | Out | Standard output; `Hooks` for change events |
+| Source files | In | The Import and New model pages, `model load`, and the climbing import commands |
+
+The diagram is a hand-maintained SVG. Update it, and this table, when an interface or a demo stand-in changes.
+
 ## Layout
 
 ```
@@ -27,6 +54,7 @@ src/Linkbase/
     Extraction/         Reading text with AI: the model call, the validator, matching to existing records
     Staging/            Stage, review, commit and undo for any import (ImportStagingService)
     Security/           Who is asking, row and field security, labels, sign-in (Oidc/) and the Account page
+    Refresh/            Fields fetched from outside sources on a schedule (INT-7): ModelRefresh (the model file's `refresh`), PropertyRefreshRunner (claims due rows from `refresh_state`, asks, writes changes through ChangeRecorder), PropertyRefreshService (the background tick), RefreshSources and transports (http, replay), source kinds (`http-json`, and the worked example in `Examples/`), RefreshRepository, the Refresh page and the `refresh` commands
     Upload/             Attaching files to records, and the IFileDestination they can be sent to
     Llm/                The language-model providers behind Read text and Ask (Anthropic, or any OpenAI-compatible server)
     Time/               The one place the app's time zone is decided (AppTime)
@@ -55,7 +83,7 @@ tests/Linkbase.Tests/   One project: unit, Postgres (Testcontainers), bUnit page
 5. Every write path calls `ChangeRecorder` in the same transaction, which writes the audit trail (when the model keeps history) and
    a `change_event` row (always) naming what changed but holding no values. The events are the outbox for change hooks;
    `ChangeRecorderCoverageTests` fails when a write path forgets it. A background dispatcher (`Core/Hooks`) hands the events to the
-   hooks named under `Hooks` in configuration, after commit ([change-hooks-plan](history/change-hooks-plan.md), INT-2).
+   hooks named under `Hooks` in configuration, after commit ([operations](operations.md#change-hooks), INT-2).
 
 Over HTTP the path differs only at the start: `/api/v1/{model}/...` authenticates with the scheme `Api:Scheme` names, selects the
 model from the route, and then uses the same repositories as the pages, so row and field security apply as that caller.
@@ -75,7 +103,7 @@ The one exception is a scoped `LinkbaseDbContext` registered in `Startup.cs` for
 | Somewhere to send attached files | An `IFileDestination`, registered with `services.AddFileDestination<T>()` ([operations](operations.md#configuration)) |
 | Another language-model provider | An `ILlmToolClient` and an entry in `LlmProvider` ([models](models.md#adding-a-language-model-provider)) |
 | A new importer | Work out records and links, then stage them with `ImportStagingService` so review, commit and undo come free |
-| A new table or column | Change the entities and add a migration; add a view to the migration's SQL if the graph needs it |
+| A new table or column | Change the entities and add a migration ([migrations](migrations.md)); add a view to the migration's SQL if the graph needs it. List a new table in `RowSecurity.Tables`, and read a new value through `FieldPolicy` |
 
 ## Where access control lives
 
@@ -93,10 +121,12 @@ what a model file says is in [models](models.md#security). Where each piece is:
   `ViewerConnectionInterceptor`, which tells the database the viewer each time a connection opens, so raw SQL, the graph views
   and free-text search are covered as well as LINQ. A model with security off pays nothing.
 - **Values.** Row security can't mask one field of a visible record, so `FieldPolicy` does it in code: a hidden value shows
-  as a mask and can't be filtered, sorted or searched on. The readers that do their own reads (`RecordRepository`,
-  `GraphRepository`, history, Insights) ask it. `PropertyLabelSql` covers the per-record locks in SQL.
+  as a mask and can't be filtered, sorted or searched on. Every reader of values has to ask it, which is why a new read joins
+  `RestrictedViewerTests`. `PropertyLabelSql` covers the per-record locks in SQL.
+- **Other tables.** History, imports, refresh state, notifications and counts hold copies of, or facts about, records.
+  `RowSecurity.Tables` says how each table is protected: by a policy, by code, or not given to viewers at all.
 - **Labels.** `LabelRepository` changes them, in bulk or one at a time, as one history change set. `LoaderLabels` reads them
-  from the model file and CSVs.
+  from the model file and CSVs, and `DefaultLabels` the installation's defaults.
 - **One rule.** `VisibilityRule` states it in C#; the policies and the field policy are tested against it.
 - **Writes.** Row policies apply to them too, so a viewer can't change what they can't see. Who may do administrators' work is set by `Auth:Admin`
   ([operations](operations.md#sign-in-openid-connect)). Writes still go through `RecordRepository.Writes`, `ImportStagingService` and the loader,

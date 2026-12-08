@@ -1,5 +1,8 @@
 # Change hooks plan
 
+> **Design record.** Written to decide how to build this, and not kept up to date. For how it works now, read [operations](../operations.md#change-hooks),
+> which also lists what is still not built.
+
 A built-in hook that tells people when records they watch change is described in [watch-notifications-plan](watch-notifications-plan.md) (INT-5).
 
 Steps 1 (the events) and 2 in part (a basic dispatcher with the `console` hook) are built; the HTTP hook, back-off, `hooks` commands, metrics and the rest are not. This plans INT-1 and INT-2 in [requirements](../requirements.md#311-integration-int): telling other systems,

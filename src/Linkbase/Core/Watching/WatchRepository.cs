@@ -85,9 +85,17 @@ public sealed class WatchRepository(IDbContextFactory<LinkbaseDbContext> context
 
     // The person's own notifications that they may see: those on records row security shows them, and a deleted record's own
     // deletion (which can't be checked, as it's gone, and was visible to them when they started watching).
-    private static IQueryable<WatchNotification> Visible(LinkbaseDbContext db, string user) =>
-        db.WatchNotifications.AsNoTracking().Where(n => n.UserId == user
+    // A notification about a link needs the link itself to be visible too, with both its ends. A removed link can't be checked,
+    // so with row security on it isn't told.
+    private static async Task<IQueryable<WatchNotification>> VisibleAsync(LinkbaseDbContext db, string user, CancellationToken cancellationToken)
+    {
+        var mine = db.WatchNotifications.AsNoTracking().Where(n => n.UserId == user
             && (db.Nodes.Any(x => x.Id == n.NodeId) || (n.Kind == "node" && n.Op == ChangeOp.Delete)));
+        return await RowSecurity.IsEnabledAsync(db, cancellationToken)
+            ? mine.Where(n => n.Kind != "link" || db.NodeLinks.Any(l => l.RelType == n.Rel
+                && ((l.SourceId == n.NodeId && l.TargetId == n.OtherId) || (l.SourceId == n.OtherId && l.TargetId == n.NodeId))))
+            : mine;
+    }
 
     public async Task<int> UnreadCountAsync(CancellationToken cancellationToken = default)
     {
@@ -97,7 +105,7 @@ public sealed class WatchRepository(IDbContextFactory<LinkbaseDbContext> context
         }
 
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
-        return await Visible(db, user).CountAsync(n => n.ReadAt == null, cancellationToken);
+        return await (await VisibleAsync(db, user, cancellationToken)).CountAsync(n => n.ReadAt == null, cancellationToken);
     }
 
     public async Task<IReadOnlyList<WatchNotice>> NoticesAsync(bool unreadOnly = false, CancellationToken cancellationToken = default)
@@ -108,8 +116,9 @@ public sealed class WatchRepository(IDbContextFactory<LinkbaseDbContext> context
         }
 
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var visible = await VisibleAsync(db, user, cancellationToken);
         var rows = await (
-            from n in Visible(db, user)
+            from n in visible
             where !unreadOnly || n.ReadAt == null
             join node in db.Nodes.AsNoTracking() on n.NodeId equals node.Id into nodes
             from node in nodes.DefaultIfEmpty()

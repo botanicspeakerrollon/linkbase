@@ -101,15 +101,15 @@ resources carry. Changing the name makes the next deploy create a new Container 
 - Postgres accepts connections from Azure services and requires a password and TLS. The connection skips checking the server's
   certificate chain (`Trust Server Certificate=true`), which is acceptable for made-up data and would not be for real data.
   Don't load anything real into this deployment.
-- `pg_trgm`, which the migrations need, is allowed through the server's `azure.extensions` setting by `main.bicep`.
+- `pg_trgm`, which the migration needs, is allowed through the server's `azure.extensions` setting by `main.bicep`.
 - Each start of the app runs `model setup` first, in an init container: it creates missing databases and loads example data
   only into an empty model, so restarts don't reset what people changed.
 - Setup never loads over a model that already has data, so a changed example file (such as the ArchiMate model growing from
   its small hand-written form to the large generated one) does not reach a deployed demo by itself. Run
   `./deploy/azure/deploy.ps1 -ResetModel archimate` to drop that database and have the new app load the current file (the
   large model takes several minutes). Anything people changed in it is lost.
-- `./deploy/azure/deploy.ps1 -ResetAllModels` does that for all four databases. Use it when the migrations were squashed (a
-  database made before then fails setup with "already exists") or when you want the demo back to its example data.
+- `./deploy/azure/deploy.ps1 -ResetAllModels` does that for all four databases. Use it when setup fails with "already exists",
+  which means a database was made before the current migration, or when you want the demo back to its example data.
 - To reset the whole demo, delete the databases (or the Postgres server and run the script again).
 - **Region.** Blazor Server sends every keystroke and click to the server and waits for the reply, so the app feels slow to
   anyone far from it (about 280 ms a round trip between New Zealand and the UK). Pick the region nearest the people using

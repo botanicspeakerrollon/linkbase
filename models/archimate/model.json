@@ -41,7 +41,23 @@
       "source": { "file": "app_components.csv", "key": "id", "name": "name" },
       "fields": [
         { "key": "vendor", "type": "choice", "options": [ "in_house", "third_party" ], "description": "Who built it." },
-        { "key": "lifecycle_status", "type": "choice", "options": [ "active", "legacy", "planned" ], "description": "Where it is in its lifecycle." }
+        { "key": "lifecycle_status", "type": "choice", "options": [ "active", "legacy", "planned" ], "description": "Where it is in its lifecycle." },
+        { "key": "monitored", "type": "boolean", "description": "Whether the monitoring system watches it." },
+        {
+          "key": "is_running", "type": "boolean", "description": "Whether the monitoring system says it is up. Refreshed from the monitoring system, not edited.",
+          "refresh": {
+            "source": "apm", "request": "health", "with": { "id": "{key}" }, "every": "1m",
+            "select": { "field": "monitored", "equals": "true" }
+          }
+        },
+        {
+          "key": "worst_open_finding", "type": "choice", "options": [ "none", "low", "medium", "high", "critical" ],
+          "description": "The worst vulnerability still open. Refreshed from the vulnerability scanner, not edited.",
+          "refresh": {
+            "source": "scanner", "request": "worst-open-severity", "with": { "app": "{key}" }, "every": "5m",
+            "select": { "field": "monitored", "equals": "true" }
+          }
+        }
       ]
     },
     {
@@ -150,16 +166,18 @@
     }
   ],
   "relationships": [
-    { "from": "BusinessActor", "type": "ASSIGNMENT", "to": "BusinessRole", "source": { "file": "actor_roles.csv", "fromColumn": "actor", "toColumn": "role" } },
+    // An "inverse" is what a relationship is called from the other end. One entry of each name sets it for all of them,
+    // and ASSOCIATION, which has no direction, is its own.
+    { "from": "BusinessActor", "type": "ASSIGNMENT", "inverse": "ASSIGNED_FROM", "to": "BusinessRole", "source": { "file": "actor_roles.csv", "fromColumn": "actor", "toColumn": "role" } },
     { "from": "BusinessRole", "type": "ASSIGNMENT", "to": "BusinessProcess", "source": { "file": "role_processes.csv", "fromColumn": "role", "toColumn": "process" } },
-    { "from": "BusinessProcess", "type": "REALIZATION", "to": "BusinessService", "source": { "file": "process_realizes_service.csv", "fromColumn": "process", "toColumn": "service" } },
-    { "from": "BusinessProcess", "type": "TRIGGERING", "to": "BusinessProcess", "source": { "file": "process_triggers.csv", "fromColumn": "from", "toColumn": "to" } },
+    { "from": "BusinessProcess", "type": "REALIZATION", "inverse": "REALIZED_BY", "to": "BusinessService", "source": { "file": "process_realizes_service.csv", "fromColumn": "process", "toColumn": "service" } },
+    { "from": "BusinessProcess", "type": "TRIGGERING", "inverse": "TRIGGERED_BY", "to": "BusinessProcess", "source": { "file": "process_triggers.csv", "fromColumn": "from", "toColumn": "to" } },
     {
-      "from": "BusinessProcess", "type": "ACCESS", "to": "BusinessObject",
+      "from": "BusinessProcess", "type": "ACCESS", "inverse": "ACCESSED_BY", "to": "BusinessObject",
       "source": { "file": "process_accesses_object.csv", "fromColumn": "process", "toColumn": "object" },
       "fields": [ { "key": "access_type", "type": "choice", "options": [ "read", "write", "read_write" ], "description": "How the process touches the object." } ]
     },
-    { "from": "ApplicationService", "type": "SERVING", "to": "BusinessProcess", "source": { "file": "app_service_serves_process.csv", "fromColumn": "service", "toColumn": "process" } },
+    { "from": "ApplicationService", "type": "SERVING", "inverse": "SERVED_BY", "to": "BusinessProcess", "source": { "file": "app_service_serves_process.csv", "fromColumn": "service", "toColumn": "process" } },
     { "from": "ApplicationComponent", "type": "REALIZATION", "to": "ApplicationService", "source": { "file": "component_realizes_service.csv", "fromColumn": "component", "toColumn": "service" } },
     {
       "from": "ApplicationComponent", "type": "ACCESS", "to": "DataObject",
@@ -171,21 +189,21 @@
     { "from": "TechnologyService", "type": "SERVING", "to": "ApplicationComponent", "source": { "file": "techservice_serves_component.csv", "fromColumn": "service", "toColumn": "component" } },
     { "from": "TechnologyNode", "type": "REALIZATION", "to": "TechnologyService", "source": { "file": "node_realizes_techservice.csv", "fromColumn": "node", "toColumn": "service" } },
     { "from": "BusinessService", "type": "SERVING", "to": "BusinessActor", "source": { "file": "business_service_serves_actor.csv", "fromColumn": "service", "toColumn": "actor" } },
-    { "from": "ApplicationComponent", "type": "FLOW", "to": "ApplicationComponent", "source": { "file": "component_flows_to_component.csv", "fromColumn": "from", "toColumn": "to" },
+    { "from": "ApplicationComponent", "type": "FLOW", "inverse": "FLOW_FROM", "to": "ApplicationComponent", "source": { "file": "component_flows_to_component.csv", "fromColumn": "from", "toColumn": "to" },
       "fields": [ { "key": "frequency", "type": "choice", "options": [ "realtime", "hourly", "daily", "batch" ], "description": "How often data moves." } ] },
-    { "from": "Capability", "type": "COMPOSITION", "to": "Capability", "source": { "file": "capability_composition.csv", "fromColumn": "parent", "toColumn": "child" } },
+    { "from": "Capability", "type": "COMPOSITION", "inverse": "COMPOSED_IN", "to": "Capability", "source": { "file": "capability_composition.csv", "fromColumn": "parent", "toColumn": "child" } },
     { "from": "BusinessProcess", "type": "REALIZATION", "to": "Capability", "source": { "file": "process_realizes_capability.csv", "fromColumn": "process", "toColumn": "capability" } },
     { "from": "ApplicationComponent", "type": "REALIZATION", "to": "Resource", "source": { "file": "component_realizes_resource.csv", "fromColumn": "component", "toColumn": "resource" } },
     { "from": "TechnologyNode", "type": "REALIZATION", "to": "Resource", "source": { "file": "node_realizes_resource.csv", "fromColumn": "node", "toColumn": "resource" } },
     { "from": "Resource", "type": "REALIZATION", "to": "Capability", "source": { "file": "resource_realizes_capability.csv", "fromColumn": "resource", "toColumn": "capability" } },
     { "from": "Capability", "type": "SERVING", "to": "ValueStream", "source": { "file": "capability_serves_value_stream.csv", "fromColumn": "capability", "toColumn": "stream" } },
     { "from": "ValueStream", "type": "SERVING", "to": "BusinessActor", "source": { "file": "value_stream_serves_actor.csv", "fromColumn": "stream", "toColumn": "actor" } },
-    { "from": "CourseOfAction", "type": "AGGREGATION", "to": "Capability", "source": { "file": "course_aggregates_capability.csv", "fromColumn": "course", "toColumn": "capability" } },
+    { "from": "CourseOfAction", "type": "AGGREGATION", "inverse": "AGGREGATED_BY", "to": "Capability", "source": { "file": "course_aggregates_capability.csv", "fromColumn": "course", "toColumn": "capability" } },
     { "from": "CourseOfAction", "type": "REALIZATION", "to": "Goal", "source": { "file": "course_realizes_goal.csv", "fromColumn": "course", "toColumn": "goal" } },
     { "from": "Capability", "type": "REALIZATION", "to": "Requirement", "source": { "file": "capability_realizes_requirement.csv", "fromColumn": "capability", "toColumn": "requirement" } },
-    { "from": "Stakeholder", "type": "ASSOCIATION", "to": "Driver", "source": { "file": "stakeholder_driver.csv", "fromColumn": "stakeholder", "toColumn": "driver" } },
+    { "from": "Stakeholder", "type": "ASSOCIATION", "inverse": "ASSOCIATION", "to": "Driver", "source": { "file": "stakeholder_driver.csv", "fromColumn": "stakeholder", "toColumn": "driver" } },
     { "from": "BusinessActor", "type": "ASSOCIATION", "to": "Stakeholder", "source": { "file": "actor_stakeholder.csv", "fromColumn": "actor", "toColumn": "stakeholder" } },
-    { "from": "Driver", "type": "INFLUENCE", "to": "Driver", "source": { "file": "driver_influences_driver.csv", "fromColumn": "from", "toColumn": "to" },
+    { "from": "Driver", "type": "INFLUENCE", "inverse": "INFLUENCED_BY", "to": "Driver", "source": { "file": "driver_influences_driver.csv", "fromColumn": "from", "toColumn": "to" },
       "fields": [ { "key": "strength", "type": "choice", "options": [ "strong_negative", "negative", "positive", "strong_positive" ], "description": "How strongly it pushes, and which way." } ] },
     { "from": "Driver", "type": "ASSOCIATION", "to": "Assessment", "source": { "file": "driver_assessment.csv", "fromColumn": "driver", "toColumn": "assessment" } },
     { "from": "Assessment", "type": "INFLUENCE", "to": "Goal", "source": { "file": "assessment_influences_goal.csv", "fromColumn": "assessment", "toColumn": "goal" },

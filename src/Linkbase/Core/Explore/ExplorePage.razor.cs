@@ -280,6 +280,10 @@ public partial class ExplorePage
             clock.ElapsedMilliseconds, schemaMs, historyMs, scriptsMs);
     }
 
+    // A link read from the clicked node's end, named by the relationship's inverse where it has one.
+    private string RelText(RelationshipCount count) =>
+        PatternBuilder.RelText(count.RelType, count.Outgoing, _schema is { } schema ? RelationshipNames.InverseOf(schema.Inverses, count.RelType) : null);
+
     // Replaces the canvas with the model itself: one node per type and one link per kind of relationship.
     private Task ShowModelAsync() => WithBusyAsync(ShowModelCoreAsync);
 
@@ -295,7 +299,9 @@ public partial class ExplorePage
             var fields = schema.Properties.Where(p => p.Label == label).Select(p => GraphStyle.PropertyTitle(p.Key).ToLowerInvariant()).Distinct();
             var links = schema.Connections
                 .Where(c => c.SourceLabel == label || c.TargetLabel == label)
-                .Select(c => (c.SourceLabel == label ? $"{PatternBuilder.RelText(c.RelType, true)} {c.TargetLabel}" : $"{PatternBuilder.RelText(c.RelType, false)} {c.SourceLabel}")
+                .Select(c => (c.SourceLabel == label
+                        ? $"{PatternBuilder.RelText(c.RelType, true, RelationshipNames.InverseOf(schema.Inverses, c.RelType))} {c.TargetLabel}"
+                        : $"{PatternBuilder.RelText(c.RelType, false, RelationshipNames.InverseOf(schema.Inverses, c.RelType))} {c.SourceLabel}")
                     + $" ({LinksOf(c).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)})");
             var id = GraphNode.ModelPrefix + label;
             _shown.Set(new GraphNode(id, label, label,

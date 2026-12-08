@@ -35,8 +35,8 @@
     {
       "name": "Project", "color": "#a16207", "icon": "Assignment",
       "source": { "file": "projects.csv", "key": "id", "name": "name", "label": { "level": "sensitivity", "anyOf": "practice", "allOf": "nda" } },
-      // Each project says in its row who may see it. A blank cell takes this: internal, any practice, no NDA needed.
-      "label": { "level": "internal" },
+      // Each project says in its row who may see it. What a blank cell takes is the deployment's choice, in app settings:
+      // Security:DefaultLabels:consultancy (see docs/models.md).
       "fields": [
         { "key": "started", "type": "date" },
         // Whoever may see a project may not see what it costs: a viewer below "confidential" sees this masked.
@@ -46,12 +46,13 @@
     }
   ],
   "relationships": [
+    // "inverse" is what a relationship is called from the other end: a team HAS_MEMBER a person.
     // Nobody is in two teams. (Add "required": true to make it exactly one, though then people can't be imported before their teams.)
-    { "from": "Person", "type": "MEMBER_OF", "to": "Team", "max": 1, "source": { "file": "people.csv", "fromColumn": "id", "toColumn": "team" } },
+    { "from": "Person", "type": "MEMBER_OF", "inverse": "HAS_MEMBER", "to": "Team", "max": 1, "source": { "file": "people.csv", "fromColumn": "id", "toColumn": "team" } },
     // A project is for at most one client.
-    { "from": "Project", "type": "FOR", "to": "Client", "max": 1, "source": { "file": "projects.csv", "fromColumn": "id", "toColumn": "client" } },
+    { "from": "Project", "type": "FOR", "inverse": "COMMISSIONED", "to": "Client", "max": 1, "source": { "file": "projects.csv", "fromColumn": "id", "toColumn": "client" } },
     {
-      "from": "Person", "type": "WORKS_ON", "to": "Project",
+      "from": "Person", "type": "WORKS_ON", "inverse": "STAFFED_BY", "to": "Project",
       "source": { "file": "assignments.csv", "fromColumn": "person", "toColumn": "project" },
       "fields": [
         { "key": "role", "description": "What they do on this project." },

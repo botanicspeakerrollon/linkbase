@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Linkbase.Core.History;
+using Linkbase.Core.Security;
 using Linkbase.Core.Models;
 using Linkbase.Data;
 using Microsoft.EntityFrameworkCore;
@@ -216,6 +217,12 @@ public sealed partial class RecordRepository
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         long? changeSet = null;
         var logged = new List<PendingChange> { ChangeRecorder.NodeDeleted(id, node.Name, Values(node.Props)) };
+        if (await db.Nodes.AnyAsync(n => n.Id == id && (n.LabelLevel > 0 || n.LabelAny.Length != 1 || n.LabelAny[0] != LabelCodec.Everyone || n.LabelAll.Length > 0), cancellationToken)
+            || await db.NodePropertyLabels.AnyAsync(l => l.NodeId == id, cancellationToken)
+            || await db.NodeLinks.AnyAsync(l => l.SourceId == id && (l.LabelLevel > 0 || l.LabelAny.Length != 1 || l.LabelAny[0] != LabelCodec.Everyone || l.LabelAll.Length > 0), cancellationToken))
+        {
+            logged.Add(ChangeRecorder.LabelGone(id));
+        }
         try
         {
             foreach (var (relType, targetType, _) in own)
@@ -414,11 +421,18 @@ public sealed partial class RecordRepository
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var labelled = await db.NodeLinks.AnyAsync(l => l.Id == linkId && (l.LabelLevel > 0 || l.LabelAny.Length != 1 || l.LabelAny[0] != LabelCodec.Everyone || l.LabelAll.Length > 0), cancellationToken);
         var removed = await db.NodeLinks.Where(l => l.Id == linkId).ExecuteDeleteAsync(cancellationToken);
         await CountAsync(db, link.SourceType, link.RelType, link.TargetType, -removed, cancellationToken);
+        List<PendingChange> gone = [ChangeRecorder.LinkDeleted(link.SourceId, link.RelType, link.TargetId, Values(link.Props))];
+        if (labelled)
+        {
+            gone.Add(ChangeRecorder.LabelGone(link.SourceId, link.RelType, link.TargetId));
+        }
+
         var changeSet = removed > 0
             ? await ChangeRecorder.WriteAsync(
-                db, settings, JustificationKind.Manual, kept, [ChangeRecorder.LinkDeleted(link.SourceId, link.RelType, link.TargetId, Values(link.Props))], actor: await users.IdAsync(cancellationToken), cancellationToken: cancellationToken)
+                db, settings, JustificationKind.Manual, kept, gone, actor: await users.IdAsync(cancellationToken), cancellationToken: cancellationToken)
             : null;
         await transaction.CommitAsync(cancellationToken);
         if (removed > 0)

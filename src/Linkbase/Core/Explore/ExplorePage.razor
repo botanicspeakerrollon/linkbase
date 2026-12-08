@@ -158,7 +158,7 @@
                 @foreach (var count in menu.Counts)
                 {
                     <MudButton OnClick="@(() => ExpandFromMenuAsync(count.RelType))" Variant="Variant.Text" Size="Size.Small" FullWidth="true">
-                        @PatternBuilder.RelText(count.RelType, count.Outgoing) @count.OtherLabel (@count.Count)
+                        @RelText(count) @count.OtherLabel (@count.Count)
                     </MudButton>
                 }
                 <MudDivider Class="my-1" />

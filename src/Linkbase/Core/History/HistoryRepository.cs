@@ -31,7 +31,7 @@ public sealed class HistoryRepository(IDbContextFactory<LinkbaseDbContext> conte
     // With row security on, a change is shown only if what it touched can still be seen: the record, or the link and both its
     // ends. Anything deleted can't be checked, so it's hidden (docs/history/security-design.md, "History"). Values of hidden fields are
     // masked, including inside the JSON of a create or delete. With security off this returns the changes as they were.
-    private static async Task<List<Change>> SecureAsync(LinkbaseDbContext db, HiddenFields hidden, List<Change> changes, CancellationToken cancellationToken)
+    internal static async Task<List<Change>> SecureAsync(LinkbaseDbContext db, HiddenFields hidden, List<Change> changes, CancellationToken cancellationToken)
     {
         if (!hidden.Secured || changes.Count == 0)
         {
@@ -61,15 +61,37 @@ public sealed class HistoryRepository(IDbContextFactory<LinkbaseDbContext> conte
                     continue;
                 }
 
-                kept.Add(change);
+                kept.Add(change.EntityKind == ChangeEntityKind.Label ? Held(change, hidden) : change);
             }
             else if (types.TryGetValue(change.EntityId, out var type))
             {
-                kept.Add(change.EntityKind is ChangeEntityKind.Node or ChangeEntityKind.PropertyLabel ? Masked(change, type, hidden) : change);
+                kept.Add(change.EntityKind switch
+                {
+                    ChangeEntityKind.Node or ChangeEntityKind.PropertyLabel => Masked(change, type, hidden),
+                    ChangeEntityKind.Label => Held(change, hidden),
+                    _ => change,
+                });
             }
         }
 
         return kept;
+    }
+
+    // A relabelled record's history names labels it had. One the viewer doesn't hold, such as a client's NDA, is masked.
+    private static Change Held(Change change, HiddenFields hidden)
+    {
+        if (hidden.Looking is not { } looking)
+        {
+            return change;
+        }
+
+        var (security, viewer) = looking;
+        bool Holds(string? value) => value is null || (change.FieldKey == security.Level?.Name
+            ? security.LevelRank(value) <= viewer.Level
+            : value.Split(", ").All(v => (change.FieldKey == security.AnyOf?.Name ? viewer.AnyOf : viewer.AllOf).Contains(v)));
+        change.OldValue = Holds(change.OldValue) ? change.OldValue : MaskText;
+        change.NewValue = Holds(change.NewValue) ? change.NewValue : MaskText;
+        return change;
     }
 
     private static Change Masked(Change change, string type, HiddenFields hidden)

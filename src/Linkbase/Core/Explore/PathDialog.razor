@@ -43,7 +43,7 @@
                         @if (i < result.Edges.Count)
                         {
                             var edge = result.Edges[i];
-                            <div class="path-link">@(edge.SourceId == result.NodeIds[i] ? $"{edge.RelType} →" : $"← {edge.RelType}")</div>
+                            <div class="path-link">@RelationshipNames.Text(edge.RelType, edge.SourceId == result.NodeIds[i], RelationshipNames.InverseOf(_inverses, edge.RelType))</div>
                         }
                     </li>
                 }
@@ -77,6 +77,8 @@
     private PathResult? _result;
     private Dictionary<string, GraphNode> _names = [];
 
+    private IReadOnlyDictionary<string, string> _inverses = new Dictionary<string, string>();
+
     protected override void OnInitialized() => _from = Start;
 
     private string? _error;
@@ -91,6 +93,8 @@
         _error = null;
         try
         {
+            // Read here, not as the dialog opens, so nothing re-renders it while a name is being typed.
+            _inverses = (await Graph.SchemaAsync()).Inverses;
             _result = await Paths.ShortestPathAsync(_from!.Id, _to!.Id, Math.Clamp(_maxHops, 1, 10));
             var subgraph = await Graph.SubgraphAsync(_result.NodeIds);
             _names = subgraph.Nodes.ToDictionary(n => n.Id);

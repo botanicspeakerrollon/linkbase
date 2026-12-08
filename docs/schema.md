@@ -1,6 +1,6 @@
 # Database schema
 
-The tables, views and indexes in every model's database, as left by all the migrations in
+The tables, views and indexes in every model's database, as left by the migrations in
 `src/Linkbase/Data/Migrations` ([listed below](#migration-history)). Names are snake_case. Enums are stored as snake_case text. No foreign key cascades:
 deleting something that is still referenced fails. All ids are `bigint` identity columns except `node.id`, which is text.
 
@@ -63,6 +63,7 @@ A property a node type has. Values live in `node.props`.
 | `label_level` | smallint | default 0; the field's own label, which can only restrict |
 | `label_any` | text[] | default `{*}` |
 | `label_all` | text[] | default empty |
+| `refresh` | jsonb | nullable; the field's refresh definition from the model file (INT-7), which makes it read-only and fetched from a source |
 
 Unique: (`node_type_name`, `key`).
 
@@ -77,6 +78,7 @@ A relationship the model allows: source type, relationship, target type.
 | `target_type` | text | FK to `node_type.name` |
 | `required` | boolean | default false |
 | `max_links` | integer | nullable; the most links of this kind one source record may have |
+| `inverse` | text | nullable; the relationship's name read from the target end, such as `EMPLOYS`. Shared by every definition with the same `rel_type`; equal to `rel_type` means it reads alike both ways |
 | `links` | bigint | default 0; count of `node_link` rows for this relationship, kept by the code that adds or removes links |
 
 Unique: (`source_type`, `rel_type`, `target_type`).
@@ -233,7 +235,7 @@ only the default model's is read.
 | `created_at` | timestamptz | |
 
 ### `model_setting`
-The model's history settings, from its model file. At most one row (`id = 1`); none means both are on.
+The model's history and security settings, from its model file. At most one row (`id = 1`); none means history and reasons are on.
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -279,7 +281,7 @@ and the history of what was there stays.
 | --- | --- | --- |
 | `id` | bigint | PK, identity |
 | `change_set_id` | bigint | FK to `change_set.id` |
-| `entity_kind` | text | `node`, `link`, `external_ref`, `definition` or `import_batch` |
+| `entity_kind` | text | `node`, `link`, `external_ref`, `definition`, `import_batch`, `label` or `property_label` |
 | `entity_id` | text | the record's id; for a link its source; for an `import_batch` the batch id; for a `definition` such as `type:Supplier` |
 | `op` | text | `create`, `update` or `delete` |
 | `field_key` | text | nullable. `name` or a field's key; for an `external_ref` its source |
@@ -290,7 +292,7 @@ and the history of what was there stays.
 Indexes: (`entity_kind`, `entity_id`, `id`), (`related_id`, `id`), `change_set_id`.
 
 ### `change_event`
-The outbox of [change hooks](history/change-hooks-plan.md): one row per committed change, written in the change's own
+The outbox of [change hooks](operations.md#change-hooks): one row per committed change, written in the change's own
 transaction whether or not the model records history. It names what changed and never holds values.
 
 | Column | Type | Notes |
@@ -307,7 +309,7 @@ transaction whether or not the model records history. It names what changed and 
 Each write also runs `pg_notify('linkbase_change_event', id)`, which Postgres delivers on commit.
 
 ### `hook_position`
-How far each [change hook](history/change-hooks-plan.md) has got through `change_event`. A hook's row is made the first time it
+How far each [change hook](operations.md#change-hooks) has got through `change_event`. A hook's row is made the first time it
 runs, at the newest event, so a new hook doesn't replay the past.
 
 | Column | Type | Notes |
@@ -317,7 +319,7 @@ runs, at the newest event, so a new hook doesn't replay the past.
 | `updated_at` | timestamptz | default `now()` |
 
 ### `watch`
-A person's watch on a record ([watch-notifications-plan](history/watch-notifications-plan.md)). In each model's own database.
+A person's watch on a record ([watching](reference.md#10a-watching-records)). In each model's own database.
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -373,8 +375,33 @@ The bytes of a file kept in the database (`Upload:Store:Database`), served on do
 | `upload_id` | bigint | PK, foreign key to `upload_log.id`, no cascade |
 | `content` | bytea | the file |
 
+### `refresh_state`
+When a refreshed field of a record is next due, and how the last check went (INT-7). One row per record and field, made by the runner the first time it sees the record, not when the model loads. It has no foreign key to `node`, like `external_ref`; code that deletes records removes their rows in the same transaction.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `node_id` | text | PK with `field_key` |
+| `field_key` | text | PK with `node_id` |
+| `next_due_at` | timestamptz | the next slot; pushed out by a lease of two minutes or more while a check runs; index |
+| `last_checked_at` | timestamptz | nullable |
+| `last_changed_at` | timestamptz | nullable; when the value last differed |
+| `status` | text | `pending`, `ok`, `skipped`, `failed` or `blocked` |
+| `detail` | text | nullable; a sentence on why a check failed or was skipped, never a secret or a body |
+| `failures` | integer | default 0; failures in a row, which set the back-off |
+| `source_url` | text | nullable; the address the last answer came from, without the query string |
+
+### `refresh_definition_state`
+The definition a field's rows were slotted for, as a hash. When the model file changes it, the runner moves each row to its next slot under the new definition and starts blocked rows again.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `node_type_name` | text | PK with `field_key` |
+| `field_key` | text | PK with `node_type_name` |
+| `hash` | text | of the definition |
+| `applied_at` | timestamptz | |
+
 ### `api_key`
-Keys for the [read API](history/api-plan.md), in the default model's database only. A key is shown once when made and only a
+Keys for the [read API](reference.md#16a-http-api), in the default model's database only. A key is shown once when made and only a
 SHA-256 of its secret is kept.
 
 | Column | Type | Notes |
@@ -429,6 +456,7 @@ plain indexes on their lookup columns; `LinkbaseDbContextModelSnapshot.cs` lists
 | `saved_view` | `ix_saved_view_user_id_name` | `user_id`, `name` | unique |
 | `import_batch` | `ix_import_batch_user_id` | `user_id` | |
 | `staged_item` | `ix_staged_item_import_batch_id_kind_id` | `import_batch_id`, `kind`, `id` | |
+| `refresh_state` | `ix_refresh_state_next_due_at` | `next_due_at` | the runner's due query |
 
 ## Function
 
@@ -450,16 +478,5 @@ Climbing's Insights shapes (`climbing_ascent_facts`, `climbing_trip` and the oth
 
 ## Migration history
 
-`__EFMigrationsHistory` lists these, in order:
-
-| Migration | What it did |
-| --- | --- |
-| `20261115053007_InitialCreate` | the one baseline: every table not named below |
-| `20261115234803_AddChangeEvent` | `change_event` |
-| `20261116000422_AddApiKey` | `api_key` |
-| `20261116005233_AddHookPosition` | `hook_position` |
-| `20261202082619_AddWatches` | `watch`, `watch_notification` |
-| `20261202090944_AddUploadLog` | `upload_log` |
-| `20261202091943_SavedViewsPerUser` | `saved_view.user_id` became text, one list per person |
-| `20261202092408_AuditActor` | `justification.actor`, `import_batch.created_by` |
-| `20261202130315_AttachedFilesInDatabase` | `upload_content`; `upload_log.destination` nullable, `record_id` dropped |
+One migration, `20261208000000_InitialCreate`, creates everything above. A database made before it has to be set up again
+([operations](operations.md#migration-history)).

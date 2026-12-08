@@ -14,7 +14,7 @@ public sealed partial class ImportStagingService
     public async Task<StagedBatch?> GetAsync(long batchId, CancellationToken cancellationToken = default)
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
-        var batch = await db.ImportBatches.AsNoTracking()
+        var batch = await (await ImportAccess.ReadableAsync(db, users, cancellationToken))
             .Where(b => b.Id == batchId && b.UserId == AppUser.DefaultId)
             .Select(b => new { b.Id, b.Source, b.RawPayload, b.Status, b.CreatedAt })
             .SingleOrDefaultAsync(cancellationToken);
@@ -34,7 +34,7 @@ public sealed partial class ImportStagingService
     public async Task<IReadOnlyList<StagedBatch>> RecentAsync(int count, CancellationToken cancellationToken = default)
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
-        var batches = await db.ImportBatches.AsNoTracking()
+        var batches = await (await ImportAccess.ReadableAsync(db, users, cancellationToken))
             .Where(b => (b.Source == DataSource.Csv || b.Source == DataSource.Ai || b.Source == DataSource.WebImport) && b.UserId == AppUser.DefaultId)
             .OrderByDescending(b => b.Id)
             .Take(count)
@@ -63,6 +63,7 @@ public sealed partial class ImportStagingService
             records.Included + links.Included, (int?)summary["alreadyThere"] ?? 0, (int?)summary["skipped"] ?? 0, notes, (int?)summary["added"] ?? 0, at)
         {
             Updating = (int?)summary["updating"] ?? 0,
+            Label = LabelIn(summary),
         };
     }
 
@@ -70,6 +71,11 @@ public sealed partial class ImportStagingService
     public async Task<StagedPage> ReviewAsync(long batchId, StagedKind? kind, int page, int pageSize, CancellationToken cancellationToken = default)
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
+        if (!await (await ImportAccess.ReadableAsync(db, users, cancellationToken)).AnyAsync(b => b.Id == batchId, cancellationToken))
+        {
+            return new StagedPage(0, []);
+        }
+
         var query = db.StagedItems.AsNoTracking().Where(i => i.ImportBatchId == batchId);
         if (kind is { } only)
         {
@@ -109,10 +115,11 @@ public sealed partial class ImportStagingService
             }
         }
 
+        var hidden = await HiddenAsync(db, current.Keys, cancellationToken);
         string End(string? id) => id is null ? "" : names.GetValueOrDefault(id, id);
         return new StagedPage(total, items.Select(i => i.Kind == StagedKind.Record
             ? i.SourceId is not null && current.TryGetValue(i.SourceId, out var there)
-                ? new StagedRow(i.Id, i.Kind, i.Type, i.Name ?? i.Key ?? "", $"Update {i.Key}: {Changes(there.Name, there.Props, i.Name ?? "", i.Props)}", i.Included) { Updating = true }
+                ? new StagedRow(i.Id, i.Kind, i.Type, i.Name ?? i.Key ?? "", $"Update {i.Key}: {Changes(there.Name, Unmasked(hidden, i.Type, i.SourceId, there.Props), i.Name ?? "", Unmasked(hidden, i.Type, i.SourceId, i.Props))}", i.Included) { Updating = true }
                 : new StagedRow(i.Id, i.Kind, i.Type, i.Name ?? i.Key ?? "", Detail(i.Key, i.Props), i.Included)
             : new StagedRow(i.Id, i.Kind, i.Type, $"{End(i.SourceId)} {i.RelType} {End(i.TargetId)}", LinkDetail(i.Type, i.RelType, i.TargetType, i.Props), i.Included) { TargetType = i.TargetType }).ToList());
     }
@@ -186,9 +193,9 @@ public sealed partial class ImportStagingService
             .ExecuteUpdateAsync(s => s.SetProperty(i => i.Included, included), cancellationToken);
     }
 
-    private static async Task<ImportBatch> EnsureStagedAsync(LinkbaseDbContext db, long batchId, CancellationToken cancellationToken)
+    private async Task<ImportBatch> EnsureStagedAsync(LinkbaseDbContext db, long batchId, CancellationToken cancellationToken)
     {
-        var batch = await db.ImportBatches.AsNoTracking()
+        var batch = await (await ImportAccess.ReadableAsync(db, users, cancellationToken))
             .SingleOrDefaultAsync(b => b.Id == batchId && b.UserId == AppUser.DefaultId && GenericSources.Contains(b.Source), cancellationToken)
             ?? throw new LinkbaseValidationException("There's no such import.");
         return batch.Status == ImportStatus.Staged ? batch : throw new LinkbaseValidationException("This import has already been committed or discarded.");

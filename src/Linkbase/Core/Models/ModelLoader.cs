@@ -9,17 +9,24 @@ using NpgsqlTypes;
 
 namespace Linkbase.Core.Models;
 
-public sealed record ModelLoadSummary(int Types, long Nodes, long Links, TimeSpan Took);
+// Warnings are what loaded but may not be what was meant, such as a field the file has no column for.
+public sealed record ModelLoadSummary(int Types, long Nodes, long Links, TimeSpan Took, IReadOnlyList<string> Warnings);
 
 // Replaces everything in the generic store with a model file's types and data, in one transaction. Rows whose key is
 // empty are skipped, a repeated key keeps its first row, and a link whose ends aren't both loaded is left out.
+// A file has to have the columns something depends on: the key, the name, a link's two ends, a required field's and those
+// naming a record's label. Any other field the file has no column for is left empty, with a warning.
 public sealed class ModelLoader(IDbContextFactory<LinkbaseDbContext> contextFactory, DomainRegistry registry)
 {
     public async Task<ModelLoadSummary> LoadAsync(string path, TextWriter output, CancellationToken cancellationToken = default)
     {
         var model = ModelFile.Read(path, registry);
-        var started = DateTime.UtcNow;
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var defaults = db.DefaultLabels;
+        defaults.Check(model.Security, model.Types.Select(t => t.Name), model.Relationships.Select(r => (r.From, r.Type, r.To)));
+        var started = DateTime.UtcNow;
+        // Deliberately opened directly, so as the database owner, outside row security: only the command line reaches this,
+        // and it needs the owner's rights. Nothing a web request can reach may do this (RowSecurityConnectionTests).
         var connection = (NpgsqlConnection)db.Database.GetDbConnection();
         await connection.OpenAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -29,14 +36,14 @@ public sealed class ModelLoader(IDbContextFactory<LinkbaseDbContext> contextFact
         await ClearAsync(session, indexes);
         await DefineTypesAsync(session, model);
         await DefineRelationshipsAsync(session, model);
-        var nodes = await LoadNodesAsync(session, model);
-        var links = await LoadLinksAsync(session, model);
+        var nodes = await LoadNodesAsync(session, model, defaults);
+        var links = await LoadLinksAsync(session, model, defaults);
         await RebuildIndexesAsync(session, indexes);
         await CheckModelAsync(session, model);
         await RecordLoadAsync(session, model, path, nodes, links);
 
         await transaction.CommitAsync(cancellationToken);
-        return new ModelLoadSummary(model.Types.Count, nodes, links, DateTime.UtcNow - started);
+        return new ModelLoadSummary(model.Types.Count, nodes, links, DateTime.UtcNow - started, session.Warnings);
     }
 
     // One load's connection and transaction, with the command runner every step shares.
@@ -46,6 +53,19 @@ public sealed class ModelLoader(IDbContextFactory<LinkbaseDbContext> contextFact
         public NpgsqlTransaction Transaction => transaction;
         public TextWriter Output => output;
         public CancellationToken Token => token;
+        public List<string> Warnings { get; } = [];
+
+        public async Task WarnOfAbsentAsync(IReadOnlyList<ModelField> fields, List<string> header, string file)
+        {
+            var absent = fields.Where(f => !f.Required && !header.Contains(f.Column ?? f.Key))
+                .Select(f => f.Column is null || f.Column == f.Key ? f.Key : $"{f.Key} (column '{f.Column}')").ToList();
+            if (absent.Count > 0)
+            {
+                var warning = $"{file} has no column for {string.Join(", ", absent)}, so {(absent.Count == 1 ? "it is" : "they are")} left empty.";
+                Warnings.Add(warning);
+                await output.WriteLineAsync(warning);
+            }
+        }
 
         public async Task<long> RunAsync(string sql, params (string Name, object Value, NpgsqlDbType Type)[] parameters)
         {
@@ -113,7 +133,7 @@ public sealed class ModelLoader(IDbContextFactory<LinkbaseDbContext> contextFact
             foreach (var field in type.Fields)
             {
                 await session.RunAsync(
-                    "INSERT INTO field_definition (node_type_name, key, type, options, required, owner, description, group_name, multiple, label_level, label_any, label_all) VALUES (@type, @key, @fieldType, @options, @required, @owner, @description, @group, @multiple, @labelLevel, @labelAny, @labelAll)",
+                    "INSERT INTO field_definition (node_type_name, key, type, options, required, owner, description, group_name, multiple, refresh, label_level, label_any, label_all) VALUES (@type, @key, @fieldType, @options, @required, @owner, @description, @group, @multiple, @refresh, @labelLevel, @labelAny, @labelAll)",
                     ("type", type.Name, NpgsqlDbType.Text),
                     ("key", field.Key, NpgsqlDbType.Text),
                     ("fieldType", SnakeCaseEnumConverter<FieldType>.ToStore(StoredType(field)), NpgsqlDbType.Text),
@@ -123,6 +143,7 @@ public sealed class ModelLoader(IDbContextFactory<LinkbaseDbContext> contextFact
                     ("description", (object?)Clean(field.Description) ?? DBNull.Value, NpgsqlDbType.Text),
                     ("group", (object?)Clean(field.Group) ?? DBNull.Value, NpgsqlDbType.Text),
                     ("multiple", field.Multiple, NpgsqlDbType.Boolean),
+                    ("refresh", (object?)field.Refresh?.ToJson() ?? DBNull.Value, NpgsqlDbType.Jsonb),
                     ("labelLevel", (short)Math.Max(0, model.Security?.LevelRank(field.Label?.Level) ?? 0), NpgsqlDbType.Smallint),
                     ("labelAny", field.Label?.AnyOf is { Count: > 0 } any ? any.ToArray() : [LabelCodec.Everyone], NpgsqlDbType.Array | NpgsqlDbType.Text),
                     ("labelAll", field.Label?.AllOf?.ToArray() ?? [], NpgsqlDbType.Array | NpgsqlDbType.Text));
@@ -168,9 +189,18 @@ public sealed class ModelLoader(IDbContextFactory<LinkbaseDbContext> contextFact
                     ("multiple", field.Multiple, NpgsqlDbType.Boolean));
             }
         }
+
+        // An inverse belongs to the relationship's name, so every definition of that name takes it, even one that didn't give it.
+        foreach (var named in model.Relationships.Where(r => r.Inverse is not null).GroupBy(r => r.Type))
+        {
+            await session.RunAsync(
+                "UPDATE link_definition SET inverse = @inverse WHERE rel_type = @rel",
+                ("inverse", named.First().Inverse!, NpgsqlDbType.Text),
+                ("rel", named.Key, NpgsqlDbType.Text));
+        }
     }
 
-    private static async Task<long> LoadNodesAsync(LoadSession session, ModelFile model)
+    private static async Task<long> LoadNodesAsync(LoadSession session, ModelFile model, ModelDefaultLabels defaults)
     {
         long nodes = 0;
         foreach (var type in model.Types)
@@ -183,11 +213,12 @@ public sealed class ModelLoader(IDbContextFactory<LinkbaseDbContext> contextFact
 
             var columns = await StageAsync(session.Connection, model, typeSource.File, session.Token);
             var key = Column(columns, typeSource.File, typeSource.Key);
+            await session.WarnOfAbsentAsync(type.Fields, columns, typeSource.File);
             var name = type.Template is { } template ? TemplateSql(template, type.Fields, columns, typeSource.File)
                 : typeSource.Name is null ? key : Column(columns, typeSource.File, typeSource.Name);
             await CheckChoicesAsync(session.Connection, session.Transaction, type.Fields, columns, typeSource.File, session.Token);
             await CheckRequiredAsync(session.Connection, session.Transaction, type.Fields, columns, typeSource.File, $"nullif({key}, '') IS NOT NULL", session.Token);
-            var labels = LoaderLabels.For(model.Security, type.Label, typeSource.Label, c => Column(columns, typeSource.File, c), $"Type '{type.Name}'");
+            var labels = LoaderLabels.For(model.Security, defaults.ForType(type.Name), typeSource.Label, c => Column(columns, typeSource.File, c), $"Type '{type.Name}'");
             await labels.Validate(session.Connection, session.Transaction, session.Token);
             var count = await Guard($"{type.Name} from {typeSource.File}", () => session.RunAsync(
                 $"""
@@ -206,7 +237,7 @@ public sealed class ModelLoader(IDbContextFactory<LinkbaseDbContext> contextFact
         return nodes;
     }
 
-    private static async Task<long> LoadLinksAsync(LoadSession session, ModelFile model)
+    private static async Task<long> LoadLinksAsync(LoadSession session, ModelFile model, ModelDefaultLabels defaults)
     {
         long links = 0;
         foreach (var relationship in model.Relationships)
@@ -219,10 +250,11 @@ public sealed class ModelLoader(IDbContextFactory<LinkbaseDbContext> contextFact
             var columns = await StageAsync(session.Connection, model, source.File, session.Token);
             var from = Column(columns, source.File, source.FromColumn);
             var to = Column(columns, source.File, source.ToColumn);
+            await session.WarnOfAbsentAsync(relationship.Fields, columns, source.File);
             await CheckChoicesAsync(session.Connection, session.Transaction, relationship.Fields, columns, source.File, session.Token);
             await CheckRequiredAsync(session.Connection, session.Transaction, relationship.Fields, columns, source.File,
                 $"nullif({from}, '') IS NOT NULL AND nullif({to}, '') IS NOT NULL", session.Token);
-            var labels = LoaderLabels.For(model.Security, relationship.Label, source.Label, c => Column(columns, source.File, c), $"{relationship.From} {relationship.Type} {relationship.To}");
+            var labels = LoaderLabels.For(model.Security, defaults.ForRelationship(relationship.From, relationship.Type, relationship.To), source.Label, c => Column(columns, source.File, c), $"{relationship.From} {relationship.Type} {relationship.To}");
             await labels.Validate(session.Connection, session.Transaction, session.Token);
             var count = await Guard($"{relationship.From} {relationship.Type} {relationship.To} from {source.File}", () => session.RunAsync(
                 $"""
@@ -344,17 +376,23 @@ public sealed class ModelLoader(IDbContextFactory<LinkbaseDbContext> contextFact
         return index >= 0 ? $"c{index}" : throw new LinkbaseValidationException($"{file} has no column '{name}'. It has: {string.Join(", ", header)}.");
     }
 
+    // The column holding a field, or null when the file has none and nothing needs it.
+    private static string? FieldColumn(List<string> header, string file, ModelField field) =>
+        field.Required || header.Contains(field.Column ?? field.Key) ? Column(header, file, field.Column ?? field.Key) : null;
+
     // Keys were checked by ModelFile, so they're safe in the SQL text. Values come from staging columns.
     private static string Props(IReadOnlyList<ModelField> fields, List<string> header, string file)
     {
-        if (fields.Count == 0)
+        var present = fields.Select(field => (Field: field, Column: FieldColumn(header, file, field))).Where(f => f.Column is not null).ToList();
+        if (present.Count == 0)
         {
             return "'{}'::jsonb";
         }
 
-        var pairs = fields.Select(field =>
+        var pairs = present.Select(f =>
         {
-            var value = $"nullif({Column(header, file, field.Column ?? field.Key)}, '')";
+            var field = f.Field;
+            var value = $"nullif({f.Column}, '')";
             // Several values are split on the separator and each stored in its own type.
             var typed = field.IsMany
                 ? $"(SELECT jsonb_agg({field.ElementType switch { FieldType.Number => "btrim(v)::numeric", FieldType.Date => "btrim(v)::date", _ => "btrim(v)" }} ORDER BY i) FROM unnest(string_to_array({value}, '{FieldValues.ListSeparator}')) WITH ORDINALITY u(v, i) WHERE btrim(v) <> '')"
@@ -377,7 +415,11 @@ public sealed class ModelLoader(IDbContextFactory<LinkbaseDbContext> contextFact
     {
         foreach (var field in fields.Where(f => f.Type == FieldType.Choice))
         {
-            var column = Column(header, file, field.Column ?? field.Key);
+            if (FieldColumn(header, file, field) is not { } column)
+            {
+                continue;
+            }
+
             await using var command = new NpgsqlCommand(
                 field.IsMany
                     ? $"SELECT DISTINCT btrim(v) FROM staging, unnest(string_to_array({column}, '{FieldValues.ListSeparator}')) v WHERE btrim(v) <> '' AND NOT (btrim(v) = ANY(@options)) ORDER BY 1 LIMIT 5"
@@ -527,7 +569,7 @@ public sealed class ModelLoader(IDbContextFactory<LinkbaseDbContext> contextFact
             }
 
             var field = fields.First(f => f.Key == token.Key);
-            parts.Add($"coalesce({Column(header, file, field.Column ?? field.Key)}, '')");
+            parts.Add(FieldColumn(header, file, field) is { } column ? $"coalesce({column}, '')" : "''");
             last = token.Index + token.Length;
         }
 

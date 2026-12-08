@@ -260,6 +260,10 @@ public static class ChangeRecorder
     public static PendingChange NodeCreated(string id, string name, IReadOnlyDictionary<string, string> values) =>
         new(ChangeEntityKind.Node, id, ChangeOp.Create, NewValue: Snapshot(name, values));
 
+    // Goes with a deletion of something that had a label, because the trail doesn't keep the label itself (ChangeReverter).
+    public static PendingChange LabelGone(string id, string? relType = null, string? relatedId = null) =>
+        new(ChangeEntityKind.Label, id, ChangeOp.Delete, "label", relType, relatedId);
+
     public static PendingChange NodeDeleted(string id, string name, IReadOnlyDictionary<string, string> values) =>
         new(ChangeEntityKind.Node, id, ChangeOp.Delete, OldValue: Snapshot(name, values));
 

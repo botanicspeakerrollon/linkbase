@@ -1,0 +1,308 @@
+# Changes since the live version
+
+A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 204 files changed, 16816 insertions(+), 17645 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is one commit.
+
+Part 1 says what changed in terms of what people can do. Part 2 lists every changed file. Requirement ids refer to [requirements.md](requirements.md).
+
+## Part 1: Features
+
+### Before upgrading
+
+- Default labels moved out of model files into `Security:DefaultLabels`. A model file that still has one is refused, and an installation without the setting gives new records no default.
+- A model with security switched on needs `model migrate` or `model setup` once, to get the new database grants and row policies.
+- All migrations are replaced by one, `InitialCreate`, with no upgrade path. Drop every existing database and set it up again; backups from before can't be used either ([operations](operations.md#migration-history)). Compared with the live version, the new tables are `refresh_state` and `refresh_definition_state`, with the columns `field_definition.refresh` and `link_definition.inverse`.
+- One new page, `/refresh`. No new NuGet packages.
+
+### New
+
+**One label for a whole import (SEC-20, Partial).** A CSV or staged import can put one security label on everything it adds. Records already there keep theirs. `model load` and the ascent import don't offer it.
+
+**Default labels set per installation.** `Security:DefaultLabels` gives new records and links their labels, per model, type or relationship, however they are added.
+
+**A refresh source written in code.** A vulnerability scanner with a token, paging and a worked-out value, with a stand-in server and [a guide](refresh-sources.md). A field now names a source and request; how it is asked is configured with the source. Refresh is for administrators, and its calls run side by side.
+
+**A field can be refreshed from an outside source on a schedule (INT-7, Partial).** A field in a model file can say where its value comes from and how often to ask.
+- Sources answer JSON over HTTP and are named under `Refresh:Sources`, each with its own rate limit and sign-in. Only public addresses are asked, unless a source sets `AllowInsecure`.
+- Each field sets how often it is checked, optionally a daily time window, and which records it applies to.
+- A background service does the work. A Refresh page and `refresh` commands show and run it.
+- A refreshed field is read-only, and the record page says when it was last checked and where the value came from.
+- A replay mode plays a source's answers from a file, so a demo needs no server.
+
+**A monitored ArchiMate demo.** 60 application components have an `is_running` field refreshed from a stand-in monitoring system. By default the app replays a script; the optional `apm` service in `docker-compose.demo.yml` answers over HTTP instead.
+
+**Relationships can be named from both ends (DAT-11, Met).** A relationship can have an inverse name, set with `inverse` in a model file or "Inverse name" in the model editor.
+- Links are still stored once.
+- The record page, Explore's menu, pattern builder and trace, and the link dialog read the name that fits the direction. A relationship that reads the same both ways shows as `X ↔`.
+- API link groups carry the name in `name`.
+- The consultancy and ArchiMate demo models name every inverse, such as a team HAS_MEMBER a person. A demo that is already set up needs resetting to show them.
+
+**The demo on OpenShift (DEP-11, Partial).** An `openshift-demo` overlay runs the demo and its monitoring server on a cluster. It has never been applied to a real cluster.
+
+**A C4 container diagram,** `docs/diagrams/c4-containers.svg`.
+
+### Fixed
+
+- **What a viewer can see.** An [audit of read paths](history/read-path-audit.md) found 14 places showing, or letting someone change, what their grants don't cover, importing among them. All are closed. With security on, an import is now visible only to whoever made it.
+- **Model edits from a partial view (SEC-22).** With security on, an edit that rewrites or checks records or links is refused unless the editor can see all of them. Before, hidden ones kept the old name or value.
+- **Masked fields and model edits (SEC-23).** Renaming or deleting a field no longer unmasks its values or history, and a field partly hidden from the editor can't be changed.
+- **Hidden values in names (SEC-24).** A name template can't use a labelled or locked field, and a field in a name can't be locked.
+- **Hidden levels in hierarchies (SEC-25).** A hierarchy can't be by a labelled or locked field, and its level field can't be locked.
+- **Model files** load without a column for every field; only required and structural columns are needed.
+- **Model editor.** It linked to a history page that doesn't exist. It now points at the recent changes on Home.
+- **Keyboard help.** The `?` dialog lists the Model page's `s` key.
+- **Guides.** The in-app guide covers the model editor and sign-in, and the climbing guide's colour for Area matches the model.
+- **Replay in the published image** works, and the record page names the replay file as the source.
+- **Restore script.** Its closing message now says to run `model migrate`. The recovery rehearsal compares the current table names.
+
+### Documentation, data and tests only
+
+- Whitespace fixed so that CI's formatting check passes. It was failing before these changes too.
+- New guides to [migrations](migrations.md) and to [learning the stack](learning.md), and a test that the generated migration script runs.
+- Requirements corrected in several places, and DEP-9's status reworded.
+- Architecture, reference, operations, schema, models, Postgres, performance and README docs brought up to date. The performance figures are marked as measured on an earlier schema.
+- The code model's data files are regenerated.
+- Plans for field refresh and inverse names are in `docs/history/`. Everything there is now marked as a record of why, not a description of the app.
+- The docs were checked against the code and corrected, among them the `types` example and the `PerSecond` limit in the models and operations docs. The Account page now says an administrator also covers the Refresh page.
+- A browser test that failed because it clicked before the page was interactive is fixed, and browser assertions now wait up to 30 s.
+
+## Part 2: Changed files
+
+Status is against `c9459f36`. Feature links a file back to Part 1; blank means it supports several features or none.
+
+| Area | Files | Added | Modified | Renamed | Removed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Core and UI | 109 | 20 | 71 | 2 | 16 |
+| Docs | 24 | 7 | 17 | 0 | 0 |
+| Models | 20 | 6 | 14 | 0 | 0 |
+| Other | 17 | 7 | 9 | 1 | 0 |
+| Tests | 34 | 16 | 18 | 0 | 0 |
+| **Total** | **204** | **56** | **129** | **3** | **16** |
+
+### Core and UI
+
+| Status | File | Feature |
+| --- | --- | --- |
+| Modified | `src/Linkbase/Components/Layout/HotkeysDialog.razor` | Fixes |
+| Modified | `src/Linkbase/Components/Layout/MainLayout.razor` | Field refresh (INT-7) |
+| Modified | `src/Linkbase/Components/Pages/UserGuide.razor` | Fixes |
+| Modified | `src/Linkbase/Core/Api/ApiEndpoints.cs` | Inverse names (DAT-11) |
+| Modified | `src/Linkbase/Core/CsvImport/CsvImportPanel.razor` | Import label (SEC-20) |
+| Modified | `src/Linkbase/Core/CsvImport/CsvImportPanel.razor.cs` | Import label (SEC-20) |
+| Modified | `src/Linkbase/Core/CsvImport/CsvImportService.Staging.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/CsvImport/CsvImportService.cs` | Import label (SEC-20) |
+| Modified | `src/Linkbase/Core/Explore/ExplorePage.razor` | Inverse names (DAT-11) |
+| Modified | `src/Linkbase/Core/Explore/ExplorePage.razor.cs` | Inverse names (DAT-11) |
+| Modified | `src/Linkbase/Core/Explore/PathDialog.razor` | Inverse names (DAT-11) |
+| Modified | `src/Linkbase/Core/Explore/PatternBuilder.cs` | Inverse names (DAT-11) |
+| Modified | `src/Linkbase/Core/Explore/TraceDialog.razor` | Inverse names (DAT-11) |
+| Modified | `src/Linkbase/Core/Extraction/ModelExtractionService.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/Graph/GraphPattern.cs` |  |
+| Modified | `src/Linkbase/Core/Graph/GraphRepository.cs` |  |
+| Added | `src/Linkbase/Core/Graph/RelationshipNames.cs` | Inverse names (DAT-11) |
+| Modified | `src/Linkbase/Core/History/ChangeRecorder.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/History/ChangeReverter.cs` | Field refresh (INT-7) |
+| Modified | `src/Linkbase/Core/History/HistoryRepository.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/Home/HomeRepository.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/Models/CurrentModel.cs` | Default labels |
+| Modified | `src/Linkbase/Core/Models/ModelCommands.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/Models/ModelEditor.Fields.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/Models/ModelEditor.Relationships.cs` | Inverse names (DAT-11) |
+| Modified | `src/Linkbase/Core/Models/ModelEditor.Types.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/Models/ModelEditor.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/Models/ModelEditorModels.cs` |  |
+| Modified | `src/Linkbase/Core/Models/ModelEditorPage.razor` |  |
+| Modified | `src/Linkbase/Core/Models/ModelEditorPage.razor.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/Models/ModelFile.cs` | Default labels |
+| Modified | `src/Linkbase/Core/Models/ModelLoader.cs` | Model loading |
+| Modified | `src/Linkbase/Core/Models/ModelRelationshipDialog.razor` | Inverse names (DAT-11) |
+| Modified | `src/Linkbase/Core/Models/ModelSetup.cs` | Fixes |
+| Modified | `src/Linkbase/Core/Records/DerivedRecordWriter.cs` | Default labels |
+| Modified | `src/Linkbase/Core/Records/ExternalRefRepository.cs` |  |
+| Modified | `src/Linkbase/Core/Records/LinkDialog.razor` | Inverse names (DAT-11) |
+| Modified | `src/Linkbase/Core/Records/RecordHistory.razor` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/Records/RecordModels.cs` |  |
+| Modified | `src/Linkbase/Core/Records/RecordPage.razor` | Field refresh (INT-7) |
+| Modified | `src/Linkbase/Core/Records/RecordReader.cs` |  |
+| Modified | `src/Linkbase/Core/Records/RecordRepository.Writes.cs` | Viewer lockdown (SEC-9) |
+| Added | `src/Linkbase/Core/Refresh/Examples/VulnerabilityScannerSourceKind.cs` | Field refresh (INT-7) |
+| Added | `src/Linkbase/Core/Refresh/HttpJsonSourceKind.cs` | Field refresh (INT-7) |
+| Added | `src/Linkbase/Core/Refresh/JsonPath.cs` | Field refresh (INT-7) |
+| Added | `src/Linkbase/Core/Refresh/ModelRefresh.cs` | Field refresh (INT-7) |
+| Added | `src/Linkbase/Core/Refresh/PropertyRefreshRunner.cs` | Field refresh (INT-7) |
+| Added | `src/Linkbase/Core/Refresh/PropertyRefreshService.cs` | Field refresh (INT-7) |
+| Added | `src/Linkbase/Core/Refresh/RefreshCommands.cs` | Field refresh (INT-7) |
+| Added | `src/Linkbase/Core/Refresh/RefreshCoordinator.cs` | Field refresh (INT-7) |
+| Added | `src/Linkbase/Core/Refresh/RefreshPage.razor` | Field refresh (INT-7) |
+| Added | `src/Linkbase/Core/Refresh/RefreshRepository.cs` | Field refresh (INT-7) |
+| Added | `src/Linkbase/Core/Refresh/RefreshSlots.cs` | Field refresh (INT-7) |
+| Added | `src/Linkbase/Core/Refresh/RefreshSources.cs` | Field refresh (INT-7) |
+| Added | `src/Linkbase/Core/Refresh/RefreshTransports.cs` | Field refresh (INT-7) |
+| Added | `src/Linkbase/Core/Refresh/_Imports.razor` | Field refresh (INT-7) |
+| Modified | `src/Linkbase/Core/RepoPaths.cs` | Fixes |
+| Modified | `src/Linkbase/Core/Security/AccountPage.razor` |  |
+| Modified | `src/Linkbase/Core/Security/AdminAccess.cs` |  |
+| Added | `src/Linkbase/Core/Security/DefaultLabels.cs` | Default labels |
+| Modified | `src/Linkbase/Core/Security/FieldPolicy.cs` | Viewer lockdown (SEC-9) |
+| Added | `src/Linkbase/Core/Security/LabelFields.razor` | Import label (SEC-20) |
+| Modified | `src/Linkbase/Core/Security/LabelRepository.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/Security/LoaderLabels.cs` | Default labels |
+| Modified | `src/Linkbase/Core/Security/Oidc/AuthSettings.cs` |  |
+| Modified | `src/Linkbase/Core/Security/RowSecurity.cs` | Viewer lockdown (SEC-9) |
+| Added | `src/Linkbase/Core/Staging/ImportAccess.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/Staging/ImportStagingModels.cs` | Import label (SEC-20) |
+| Modified | `src/Linkbase/Core/Staging/ImportStagingService.Commit.cs` | Default labels |
+| Added | `src/Linkbase/Core/Staging/ImportStagingService.Label.cs` | Import label (SEC-20) |
+| Modified | `src/Linkbase/Core/Staging/ImportStagingService.Review.cs` | Import label (SEC-20) |
+| Modified | `src/Linkbase/Core/Staging/ImportStagingService.Undo.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/Staging/ImportStagingService.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/Staging/StagedImportPage.razor` | Import label (SEC-20) |
+| Modified | `src/Linkbase/Core/Timeline/TimelineRepository.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/Upload/IFileDestination.cs` |  |
+| Modified | `src/Linkbase/Core/Upload/UploadService.cs` |  |
+| Modified | `src/Linkbase/Core/Watching/WatchRepository.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Data/HistoryEntities.cs` |  |
+| Modified | `src/Linkbase/Data/LinkbaseDbContext.cs` | Default labels |
+| Modified | `src/Linkbase/Data/LinkbaseValidationException.cs` | Viewer lockdown (SEC-9) |
+| Removed | `src/Linkbase/Data/Migrations/20261115053007_InitialCreate.Designer.cs` | Migration squash |
+| Removed | `src/Linkbase/Data/Migrations/20261115234803_AddChangeEvent.Designer.cs` | Migration squash |
+| Removed | `src/Linkbase/Data/Migrations/20261115234803_AddChangeEvent.cs` | Migration squash |
+| Removed | `src/Linkbase/Data/Migrations/20261116000422_AddApiKey.Designer.cs` | Migration squash |
+| Removed | `src/Linkbase/Data/Migrations/20261116000422_AddApiKey.cs` | Migration squash |
+| Removed | `src/Linkbase/Data/Migrations/20261116005233_AddHookPosition.Designer.cs` | Migration squash |
+| Removed | `src/Linkbase/Data/Migrations/20261116005233_AddHookPosition.cs` | Migration squash |
+| Removed | `src/Linkbase/Data/Migrations/20261202082619_AddWatches.Designer.cs` | Migration squash |
+| Removed | `src/Linkbase/Data/Migrations/20261202082619_AddWatches.cs` | Migration squash |
+| Removed | `src/Linkbase/Data/Migrations/20261202090944_AddUploadLog.Designer.cs` | Migration squash |
+| Removed | `src/Linkbase/Data/Migrations/20261202090944_AddUploadLog.cs` | Migration squash |
+| Removed | `src/Linkbase/Data/Migrations/20261202091943_SavedViewsPerUser.Designer.cs` | Migration squash |
+| Removed | `src/Linkbase/Data/Migrations/20261202091943_SavedViewsPerUser.cs` | Migration squash |
+| Removed | `src/Linkbase/Data/Migrations/20261202092408_AuditActor.Designer.cs` | Migration squash |
+| Removed | `src/Linkbase/Data/Migrations/20261202092408_AuditActor.cs` | Migration squash |
+| Removed | `src/Linkbase/Data/Migrations/20261202130315_AttachedFilesInDatabase.cs` | Migration squash |
+| Renamed | `src/Linkbase/Data/Migrations/20261208000000_InitialCreate.Designer.cs` (was `src/Linkbase/Data/Migrations/20261202130315_AttachedFilesInDatabase.Designer.cs`) | Migration squash |
+| Renamed | `src/Linkbase/Data/Migrations/20261208000000_InitialCreate.cs` (was `src/Linkbase/Data/Migrations/20261115053007_InitialCreate.cs`) | Migration squash |
+| Modified | `src/Linkbase/Data/Migrations/LinkbaseDbContextModelSnapshot.cs` |  |
+| Modified | `src/Linkbase/Data/ModelEntities.cs` |  |
+| Added | `src/Linkbase/Data/RefreshEntities.cs` | Field refresh (INT-7) |
+| Modified | `src/Linkbase/Domains/Climbing/Data/LogbookRepository.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Domains/Climbing/Features/Guide/ClimbingGuidePage.razor` | Fixes |
+| Modified | `src/Linkbase/Domains/Climbing/Import/GenericAscentImportService.cs` | Default labels |
+| Modified | `src/Linkbase/Program.cs` |  |
+| Modified | `src/Linkbase/Startup.cs` | Field refresh (INT-7) |
+| Modified | `src/Linkbase/appsettings.Demo.json` | Field refresh (INT-7) |
+| Modified | `src/Linkbase/appsettings.Development.json` | Default labels |
+
+### Docs
+
+| Status | File | Feature |
+| --- | --- | --- |
+| Modified | `docs/README.md` |  |
+| Modified | `docs/architecture.md` | Field refresh (INT-7) |
+| Added | `docs/diagrams/c4-containers.svg` | C4 diagram |
+| Modified | `docs/history/api-plan.md` |  |
+| Modified | `docs/history/audit-history-plan.md` |  |
+| Modified | `docs/history/change-hooks-plan.md` |  |
+| Modified | `docs/history/deployment-plan.md` |  |
+| Modified | `docs/history/extensibility-plan.md` |  |
+| Added | `docs/history/inverse-relationships-plan.md` | Inverse names (DAT-11) |
+| Added | `docs/history/property-refresh-plan.md` | Field refresh (INT-7) |
+| Added | `docs/history/read-path-audit.md` | Viewer lockdown (SEC-9) |
+| Modified | `docs/history/relationship-attributes.md` |  |
+| Modified | `docs/history/security-design.md` |  |
+| Modified | `docs/history/watch-notifications-plan.md` |  |
+| Added | `docs/learning.md` |  |
+| Added | `docs/migrations.md` |  |
+| Modified | `docs/models.md` | Field refresh (INT-7) |
+| Modified | `docs/operations.md` | Field refresh (INT-7) |
+| Modified | `docs/performance.md` | Field refresh (INT-7) |
+| Modified | `docs/postgres.md` |  |
+| Modified | `docs/reference.md` | Field refresh (INT-7) |
+| Added | `docs/refresh-sources.md` | Field refresh (INT-7) |
+| Modified | `docs/requirements.md` | Field refresh (INT-7) |
+| Modified | `docs/schema.md` | Migration squash |
+
+### Models
+
+| Status | File | Feature |
+| --- | --- | --- |
+| Added | `models/archimate/apm/kustomization.yaml` | Field refresh (INT-7) |
+| Added | `models/archimate/apm/replay.csv` | Field refresh (INT-7) |
+| Added | `models/archimate/apm/server.py` | Field refresh (INT-7) |
+| Modified | `models/archimate/app_components.csv` | Field refresh (INT-7) |
+| Modified | `models/archimate/generate.py` | Field refresh (INT-7) |
+| Modified | `models/archimate/model.json` | Field refresh (INT-7) |
+| Added | `models/archimate/scanner/kustomization.yaml` | Field refresh (INT-7) |
+| Added | `models/archimate/scanner/replay.csv` | Field refresh (INT-7) |
+| Added | `models/archimate/scanner/server.py` | Field refresh (INT-7) |
+| Modified | `models/consultancy/import-demo/README.md` |  |
+| Modified | `models/consultancy/model.json` | Default labels |
+| Modified | `models/financial-demo/README.md` |  |
+| Modified | `models/linkbase-code/doc_covers.csv` | Code model data |
+| Modified | `models/linkbase-code/doc_links.csv` | Code model data |
+| Modified | `models/linkbase-code/doc_mentions.csv` | Code model data |
+| Modified | `models/linkbase-code/docs.csv` | Code model data |
+| Modified | `models/linkbase-code/files.csv` | Code model data |
+| Modified | `models/linkbase-code/folders.csv` | Code model data |
+| Modified | `models/linkbase-code/types.csv` | Code model data |
+| Modified | `models/swiss-rail/import-demo/README.md` |  |
+
+### Other
+
+| Status | File | Feature |
+| --- | --- | --- |
+| Modified | `CLAUDE.md` | Viewer lockdown (SEC-9) |
+| Modified | `README.md` | Field refresh (INT-7) |
+| Modified | `deploy/README.md` | OpenShift demo (DEP-11) |
+| Modified | `deploy/azure/README.md` | Migration squash |
+| Modified | `deploy/azure/deploy.ps1` | Migration squash |
+| Added | `deploy/kustomize/apm-demo/apm.yaml` | OpenShift demo (DEP-11) |
+| Added | `deploy/kustomize/apm-demo/kustomization.yaml` | OpenShift demo (DEP-11) |
+| Added | `deploy/kustomize/apm-demo/scanner.yaml` | Field refresh (INT-7) |
+| Modified | `deploy/kustomize/overlays/dev/kustomization.yaml` | OpenShift demo (DEP-11) |
+| Added | `deploy/kustomize/overlays/openshift-demo/config.yaml` | OpenShift demo (DEP-11) |
+| Added | `deploy/kustomize/overlays/openshift-demo/kustomization.yaml` | OpenShift demo (DEP-11) |
+| Added | `deploy/kustomize/overlays/openshift-demo/networkpolicy.yaml` | OpenShift demo (DEP-11) |
+| Added | `deploy/kustomize/throwaway-postgres/kustomization.yaml` | OpenShift demo (DEP-11) |
+| Renamed | `deploy/kustomize/throwaway-postgres/postgres.yaml` (was `deploy/kustomize/overlays/dev/postgres.yaml`) | OpenShift demo (DEP-11) |
+| Modified | `docker-compose.demo.yml` | Field refresh (INT-7) |
+| Modified | `scripts/rehearse-recovery.ps1` |  |
+| Modified | `scripts/restore-db.ps1` |  |
+
+### Tests
+
+| Status | File | Feature |
+| --- | --- | --- |
+| Modified | `tests/Linkbase.Tests/BrowserTests.cs` | Browser test fix |
+| Modified | `tests/Linkbase.Tests/ChangeRecorderCoverageTests.cs` | Default labels |
+| Modified | `tests/Linkbase.Tests/ChromiumLauncher.cs` | Browser test fix |
+| Modified | `tests/Linkbase.Tests/ClimbingHookTests.cs` | Default labels |
+| Modified | `tests/Linkbase.Tests/CsvImportTests.cs` | Import label (SEC-20) |
+| Added | `tests/Linkbase.Tests/DefaultLabelsTests.cs` | Default labels |
+| Modified | `tests/Linkbase.Tests/EverydayUseTests.cs` | Viewer lockdown (SEC-9) |
+| Modified | `tests/Linkbase.Tests/FieldLabelModelTests.cs` | Viewer lockdown (SEC-9) |
+| Added | `tests/Linkbase.Tests/HttpJsonSourceKindTests.cs` | Field refresh (INT-7) |
+| Added | `tests/Linkbase.Tests/ImportLabelTests.cs` | Import label (SEC-20) |
+| Added | `tests/Linkbase.Tests/InverseRelationshipTests.cs` | Inverse names (DAT-11) |
+| Added | `tests/Linkbase.Tests/JsonPathTests.cs` | Field refresh (INT-7) |
+| Modified | `tests/Linkbase.Tests/LogbookRepositoryTests.cs` | Viewer lockdown (SEC-9) |
+| Added | `tests/Linkbase.Tests/MigrationScriptTests.cs` |  |
+| Modified | `tests/Linkbase.Tests/ModelLoaderTests.cs` | Model loading |
+| Added | `tests/Linkbase.Tests/ModelRefreshTests.cs` | Field refresh (INT-7) |
+| Modified | `tests/Linkbase.Tests/ModelTests.cs` |  |
+| Added | `tests/Linkbase.Tests/PropertyRefreshRunnerTests.cs` | Field refresh (INT-7) |
+| Modified | `tests/Linkbase.Tests/RecordTests.cs` | Default labels |
+| Added | `tests/Linkbase.Tests/RefreshDemoTests.cs` | Field refresh (INT-7) |
+| Added | `tests/Linkbase.Tests/RefreshPageTests.cs` | Field refresh (INT-7) |
+| Added | `tests/Linkbase.Tests/RefreshSlotsTests.cs` | Field refresh (INT-7) |
+| Modified | `tests/Linkbase.Tests/RepoPathsTests.cs` | Fixes |
+| Added | `tests/Linkbase.Tests/RestrictedViewerTests.cs` | Viewer lockdown (SEC-9) |
+| Added | `tests/Linkbase.Tests/RowSecurityConnectionTests.cs` | Viewer lockdown (SEC-9) |
+| Added | `tests/Linkbase.Tests/RowSecurityTableTests.cs` | Viewer lockdown (SEC-9) |
+| Modified | `tests/Linkbase.Tests/SavedViewTests.cs` |  |
+| Modified | `tests/Linkbase.Tests/SecurityLabelsTests.cs` | Default labels |
+| Added | `tests/Linkbase.Tests/TestLabels.cs` | Default labels |
+| Modified | `tests/Linkbase.Tests/TestModels.cs` | Default labels |
+| Modified | `tests/Linkbase.Tests/UiTestBase.cs` |  |
+| Modified | `tests/Linkbase.Tests/UpdateAndRevertTests.cs` | Viewer lockdown (SEC-9) |
+| Modified | `tests/Linkbase.Tests/UploadDownloadTests.cs` |  |
+| Added | `tests/Linkbase.Tests/VulnerabilityScannerSourceKindTests.cs` | Field refresh (INT-7) |

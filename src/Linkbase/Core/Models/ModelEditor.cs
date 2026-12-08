@@ -11,7 +11,8 @@ namespace Linkbase.Core.Models;
 
 // Changes a model's types, fields, relationships, link values and hierarchies from the app, so a model needs no developer
 // once it is started. Every change is checked against the records and links already there, and is refused with the reason
-// when they wouldn't fit. Each is one transaction that also writes the audit trail (a Definition entry), so it can be read
+// when they wouldn't fit. With row security on, an edit that rewrites or checks records or links needs the editor to see every
+// one of them (RequireWholeViewAsync), because it could only reach the ones in view. Each is one transaction that also writes the audit trail (a Definition entry), so it can be read
 // back in History. A type or field that a domain module owns can't be touched, and one it reads or writes (Watched) can only
 // be added to. See docs/models.md.
 public sealed partial class ModelEditor(IDbContextFactory<LinkbaseDbContext> contextFactory, RecordHooks? hooks = null, Security.ICurrentUserAccessor? users = null)
@@ -38,14 +39,26 @@ public sealed partial class ModelEditor(IDbContextFactory<LinkbaseDbContext> con
                 .ToListAsync(cancellationToken))
             .ToLookup(a => a.LinkDefinitionId, a => Spec(a.Key, a.Type, a.Options, a.Required, a.Multiple, a.Description, null, null));
         var relationships = await db.LinkDefinitions.AsNoTracking().OrderBy(l => l.SourceType).ThenBy(l => l.RelType).ThenBy(l => l.TargetType)
-            .Select(l => new { l.Id, l.SourceType, l.RelType, l.TargetType, l.Required, l.MaxLinks, l.Links }).ToListAsync(cancellationToken);
+            .Select(l => new { l.Id, l.SourceType, l.RelType, l.TargetType, l.Required, l.MaxLinks, l.Links, l.Inverse }).ToListAsync(cancellationToken);
+
+        // The kept counts cover every link, so with row security on they are counted through the policies instead.
+        if (await Security.RowSecurity.IsEnabledAsync(db, cancellationToken))
+        {
+            var seen = (await db.NodeLinks.AsNoTracking()
+                    .GroupBy(l => new { SourceType = l.Source.Type, l.RelType, TargetType = l.Target.Type })
+                    .Select(g => new { g.Key.SourceType, g.Key.RelType, g.Key.TargetType, Links = g.LongCount() })
+                    .ToListAsync(cancellationToken))
+                .ToDictionary(g => (g.SourceType, g.RelType, g.TargetType), g => g.Links);
+            relationships = relationships.Select(r => new { r.Id, r.SourceType, r.RelType, r.TargetType, r.Required, r.MaxLinks, Links = seen.GetValueOrDefault((r.SourceType, r.RelType, r.TargetType)), r.Inverse }).ToList();
+        }
 
         return new ModelOutline(
             types.Select(t => new TypeOutline(
                 t.Name, t.Color, t.Icon, t.NameTemplate, t.Owner, _hooks.Watch(t.Name), fields[t.Name].ToList(),
                 t.HierarchyField is { } by && t.HierarchyRel is { } via ? new HierarchySpec(by, via, levels[t.Name].ToList()) : null)).ToList(),
             relationships.Select(r => new RelationshipOutline(
-                r.SourceType, r.RelType, r.TargetType, r.Required, r.MaxLinks, r.Links, _hooks.Watch(r.SourceType) || _hooks.Watch(r.TargetType), attributes[r.Id].ToList())).ToList());
+                r.SourceType, r.RelType, r.TargetType, r.Required, r.MaxLinks, r.Links, _hooks.Watch(r.SourceType) || _hooks.Watch(r.TargetType), attributes[r.Id].ToList())
+            { Inverse = r.Inverse }).ToList());
     }
 
     // How many records a type has. Counted on its own, because counting every type at once is slow in a very large model.
@@ -98,6 +111,111 @@ public sealed partial class ModelEditor(IDbContextFactory<LinkbaseDbContext> con
         description = spec.Description,
         group = spec.Group,
     };
+
+    // Row security limits an edit's rewrites and checks to the rows the editor can see, which would leave hidden ones with an
+    // old name or breaking a new rule. So every record of the type, or link of the relationship, has to be in view. All of them,
+    // not only the ones holding a value: otherwise which edits are refused would say what the hidden values are. The two
+    // counts are only compared, so the refusal says nothing about how many are hidden.
+    private static async Task RequireWholeViewAsync(LinkbaseDbContext db, FieldHome home, CancellationToken cancellationToken)
+    {
+        if (!await IsViewerAsync(db, cancellationToken))
+        {
+            return;
+        }
+
+        var scope = new Scope(home);
+        var seen = await scope.CountAsync(db, "true", cancellationToken);
+
+        long all = 0;
+        await AsOwnerAsync(db, async () => all = await scope.CountAsync(db, "true", cancellationToken), cancellationToken);
+        if (all != seen)
+        {
+            var rows = home.IsLink ? $"{home.Label} link" : $"{home.Type} record";
+            throw new LinkbaseValidationException(
+                $"You can't see every {rows}, and this change affects them all. Someone who can see every one has to make it.");
+        }
+    }
+
+    // A field can be masked from someone who sees every record, by its own label or by a lock on one record's value. An edit
+    // that rewrites or checks the values would change what they can't see, or quote it in refusing, so it is refused.
+    private static async Task RequireFieldInViewAsync(LinkbaseDbContext db, FieldHome home, string key, CancellationToken cancellationToken)
+    {
+        // A value on a link can't have a label.
+        if (home.IsLink || !await IsViewerAsync(db, cancellationToken))
+        {
+            return;
+        }
+
+        static string Fails(string t) =>
+            $"NOT ({t}.label_level <= linkbase_sec.viewer_level() AND {t}.label_any && linkbase_sec.viewer_any() AND {t}.label_all <@ linkbase_sec.viewer_all())";
+        var masked = await CountAsync(db,
+            $"""
+            SELECT count(*) WHERE
+                EXISTS (SELECT 1 FROM field_definition f WHERE f.node_type_name = @type AND f.key = @key AND {Fails("f")})
+                OR EXISTS (SELECT 1 FROM node_property_label l JOIN node n ON n.id = l.node_id WHERE n.type = @type AND l.key = @key AND {Fails("l")})
+            """, [Text("type", home.Type), Text("key", key)], cancellationToken);
+        if (masked > 0)
+        {
+            throw new LinkbaseValidationException(
+                $"Some of {key} is hidden from you, and this change affects all of it. Someone who can see it all has to make it.");
+        }
+    }
+
+    // History masks a value by the name it was changed under, so a name that is going away keeps its label: the field's own is
+    // put on every record of the type, under that name. A renamed field's locks on single records are copied to the new name.
+    // This only ever hides, and is done as the owner so a record that already has a label under a name can't stop it.
+    private static Task KeepLabelsAsync(LinkbaseDbContext db, string type, string key, string? newKey, CancellationToken cancellationToken) =>
+        AsOwnerAsync(db, async () =>
+        {
+            // Where there is already a label, both apply. Two any-of sets become what they share, which may be nobody.
+            const string both = """
+                ON CONFLICT (node_id, key) DO UPDATE SET
+                    label_level = greatest(t.label_level, excluded.label_level),
+                    label_all = ARRAY(SELECT unnest(t.label_all) UNION SELECT unnest(excluded.label_all)),
+                    label_any = CASE WHEN t.label_any = ARRAY['*'] THEN excluded.label_any WHEN excluded.label_any = ARRAY['*'] THEN t.label_any
+                        ELSE ARRAY(SELECT unnest(t.label_any) INTERSECT SELECT unnest(excluded.label_any)) END
+                """;
+            if (newKey is not null)
+            {
+                await ExecuteAsync(db,
+                    $"""
+                    INSERT INTO node_property_label AS t (node_id, key, label_level, label_any, label_all)
+                    SELECT l.node_id, @new, l.label_level, l.label_any, l.label_all
+                    FROM node_property_label l JOIN node n ON n.id = l.node_id WHERE n.type = @type AND l.key = @key
+                    {both}
+                    """, [Text("type", type), Text("key", key), Text("new", newKey)], cancellationToken);
+            }
+
+            await ExecuteAsync(db,
+                $"""
+                INSERT INTO node_property_label AS t (node_id, key, label_level, label_any, label_all)
+                SELECT n.id, f.key, f.label_level, f.label_any, f.label_all
+                FROM node n JOIN field_definition f ON f.node_type_name = n.type
+                WHERE n.type = @type AND f.key = @key AND (f.label_level > 0 OR f.label_any <> ARRAY['*'] OR cardinality(f.label_all) > 0)
+                {both}
+                """, [Text("type", type), Text("key", key)], cancellationToken);
+        }, cancellationToken);
+
+    // Row security is on for this connection only when it runs as the viewers' role.
+    private static async Task<bool> IsViewerAsync(LinkbaseDbContext db, CancellationToken cancellationToken) =>
+        await CountAsync(db, "SELECT count(*) WHERE current_user = @role", [Text("role", Security.RowSecurity.AppRole)], cancellationToken) > 0;
+
+    // Does something inside the edit's transaction as the owner. SET LOCAL ends with the transaction, so a failure can't leave
+    // the connection as owner.
+    private static async Task AsOwnerAsync(LinkbaseDbContext db, Func<Task> work, CancellationToken cancellationToken)
+    {
+        var viewer = await IsViewerAsync(db, cancellationToken);
+        if (viewer)
+        {
+            await ExecuteAsync(db, "SET LOCAL ROLE NONE", [], cancellationToken);
+        }
+
+        await work();
+        if (viewer)
+        {
+            await ExecuteAsync(db, $"SET LOCAL ROLE {Security.RowSecurity.AppRole}", [], cancellationToken);
+        }
+    }
 
     // ---- SQL helpers. Values always go in as parameters; only keys that matched the naming rules reach the text.
 

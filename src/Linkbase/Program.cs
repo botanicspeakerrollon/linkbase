@@ -54,6 +54,12 @@ if (ModelCommands.IsCommand(args))
     return await new ModelCommands(scope.ServiceProvider, Console.Out).RunAsync(args);
 }
 
+if (Linkbase.Core.Refresh.RefreshCommands.IsCommand(args))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    return await new Linkbase.Core.Refresh.RefreshCommands(scope.ServiceProvider, Console.Out).RunAsync(args);
+}
+
 if (Linkbase.Core.Api.ApiKeyCommands.IsCommand(args))
 {
     await using var scope = app.Services.CreateAsyncScope();

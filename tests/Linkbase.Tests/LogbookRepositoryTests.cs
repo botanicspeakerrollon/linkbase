@@ -12,7 +12,7 @@ public sealed class LogbookRepositoryTests(PostgresFixture fixture) : IClassFixt
     private async Task<(LogbookRepository Logbook, ModelFactory Target)> ConvertedAsync()
     {
         var target = await MadeUpLogbook.CreateAsync(fixture);
-        return (new LogbookRepository(target), target);
+        return (new LogbookRepository(target, Linkbase.Core.Security.FieldPolicy.Unrestricted), target);
     }
 
     private static async Task<string> IdOfAsync(ModelFactory factory, string type, string name)
@@ -104,7 +104,7 @@ public sealed class LogbookRepositoryTests(PostgresFixture fixture) : IClassFixt
     [Fact]
     public async Task An_empty_store_has_an_empty_logbook()
     {
-        var logbook = new LogbookRepository(new ModelFactory(await fixture.CreateModelDatabaseAsync("SELECT 1")));
+        var logbook = new LogbookRepository(new ModelFactory(await fixture.CreateModelDatabaseAsync("SELECT 1")), Linkbase.Core.Security.FieldPolicy.Unrestricted);
 
         Assert.Equal(0, (await logbook.SearchAsync(new LogbookFilter(), AscentSort.Date, true, 0, 10)).Total);
         Assert.Equal(0, (await logbook.StatsAsync(new LogbookFilter())).Total);

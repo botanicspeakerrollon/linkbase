@@ -8,6 +8,8 @@
 @inject LabelRepository Labels
 @inject Linkbase.Core.Watching.WatchRepository Watches
 @inject Linkbase.Core.Watching.WatchBadge Badge
+@inject Linkbase.Core.Refresh.RefreshRepository Refresh
+@inject TimeProvider Clock
 
 @* One record, its values and its links, generated from the model's definition. *@
 <PageTitle>@(_record?.Name ?? Type)</PageTitle>
@@ -95,6 +97,15 @@ else if (_record is not null && _type is not null)
                                            title="@PropertyLabelTitle(field.Key)" aria-label="@PropertyLabelTitle(field.Key)"
                                            OnClick="@(() => LabelPropertyAsync(field.Key))" />
                         }
+                        @* The note can quote the source's answer, so a masked field gets none of it. *@
+                        @if (field.Refreshed && !_record.Masked.Contains(field.Key) && _refreshStates.TryGetValue(field.Key, out var refreshState))
+                        {
+                            <MudText Typo="Typo.caption" Inline="true" Class="ml-2" Style="color: var(--mud-palette-text-secondary)">@RefreshNote(refreshState)</MudText>
+                        }
+                        else if (field.Refreshed)
+                        {
+                            <MudText Typo="Typo.caption" Inline="true" Class="ml-2" Style="color: var(--mud-palette-text-secondary)">refreshed from a source, not edited here</MudText>
+                        }
                         @if (field.Owner is not null && _type.Owner is null)
                         {
                             <MudText Typo="Typo.caption" Inline="true" Class="ml-2" Style="color: var(--mud-palette-text-secondary)">kept by @field.Owner</MudText>
@@ -142,7 +153,7 @@ else if (_record is not null && _type is not null)
     @foreach (var group in _links)
     {
         <MudText Typo="Typo.subtitle2" HtmlTag="h3" Class="mt-4 mb-1">
-            @(group.Outgoing ? $"{group.RelType} →" : $"← {group.RelType}")
+            @group.Text
             <span class="record-count">@group.Total.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)</span>
         </MudText>
         <MudList T="string" Dense="true" Class="record-links">
@@ -195,6 +206,7 @@ else if (_record is not null && _type is not null)
     private LabelStyle? _style;
     private IReadOnlyList<RecordLinkGroup> _links = [];
     private IReadOnlyList<NodeRef> _refs = [];
+    private IReadOnlyDictionary<string, Linkbase.Core.Refresh.RefreshRecordInfo> _refreshStates = new Dictionary<string, Linkbase.Core.Refresh.RefreshRecordInfo>();
     private IReadOnlyList<LinkOption> _options = [];
     private List<BreadcrumbItem> _crumbs = [];
     private bool _missing;
@@ -304,10 +316,36 @@ else if (_record is not null && _type is not null)
         _label = _security is null ? null : await Labels.GetNodeAsync(_record.Id);
         _propertyLabels = _security is null ? new Dictionary<string, LabelValue>() : await Labels.GetPropertyLabelsAsync(_record.Id);
         _refs = await Refs.RefsAsync(_record.Id);
+        _refreshStates = _type.Fields.Any(f => f.Refreshed)
+            ? await Refresh.ForRecordAsync(_record.Id)
+            : new Dictionary<string, Linkbase.Core.Refresh.RefreshRecordInfo>();
         await LoadWatchAsync();
         _options = await Records.LinkOptionsAsync(Type);
         _crumbs = [new BreadcrumbItem(Type, GraphStyle.RecordListLink(Type))];
         await LoadLinksAsync();
+    }
+
+    // "checked 3 minutes ago from apm.example", or what is wrong when the last check failed, so a stale value isn't trusted.
+    private string RefreshNote(Linkbase.Core.Refresh.RefreshRecordInfo state)
+    {
+        var from = state.Host is null ? "" : $" from {state.Host}";
+        var checkedAt = state.LastCheckedAt is null ? "not checked yet" : $"checked {Ago(state.LastCheckedAt.Value)}{from}";
+        return state.Status switch
+        {
+            Linkbase.Data.RefreshStatus.Failed => $"{checkedAt}; the last check failed ({state.Detail}), so this may be out of date",
+            Linkbase.Data.RefreshStatus.Blocked => $"{checkedAt}; checks are stopped ({state.Detail})",
+            Linkbase.Data.RefreshStatus.Skipped => $"{checkedAt}; skipped ({state.Detail})",
+            _ => checkedAt,
+        };
+    }
+
+    private string Ago(DateTimeOffset at)
+    {
+        var span = Clock.GetUtcNow() - at;
+        return span.TotalMinutes < 1 ? "just now"
+            : span.TotalHours < 1 ? $"{(int)span.TotalMinutes} min ago"
+            : span.TotalDays < 1 ? $"{(int)span.TotalHours} h ago"
+            : $"{(int)span.TotalDays} days ago";
     }
 
     private bool _canWatch;

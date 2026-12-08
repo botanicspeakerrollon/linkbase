@@ -296,10 +296,18 @@ public sealed class UploadService(
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var row = new UploadLog
         {
-            FileName = fileName, SizeBytes = size, ContentType = contentType, Destination = destination, SentBy = user,
-            LabelLevel = label?.Level, LabelAnyOf = label is { AnyOf.Count: > 0 } ? string.Join(",", label.AnyOf) : null,
+            FileName = fileName,
+            SizeBytes = size,
+            ContentType = contentType,
+            Destination = destination,
+            SentBy = user,
+            LabelLevel = label?.Level,
+            LabelAnyOf = label is { AnyOf.Count: > 0 } ? string.Join(",", label.AnyOf) : null,
             LabelAllOf = label is { AllOf.Count: > 0 } ? string.Join(",", label.AllOf) : null,
-            Succeeded = ok, Detail = detail is { Length: > 300 } ? detail[..300] : detail, NodeId = nodeId, Reference = reference,
+            Succeeded = ok,
+            Detail = detail is { Length: > 300 } ? detail[..300] : detail,
+            NodeId = nodeId,
+            Reference = reference,
             StoredInDatabase = content is not null,
         };
         db.UploadLogs.Add(row);

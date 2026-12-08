@@ -3,7 +3,7 @@ using Linkbase.Data;
 
 namespace Linkbase.Core.Security;
 
-// Who may change labels and bring data in, decided by a claim of the sign-in rather than by a list kept here:
+// Who may change labels, bring data in and use the Refresh page, decided by a claim of the sign-in rather than by a list kept here:
 //
 //   Auth:Admin:Claim    the claim to look at, such as groups, roles or realm_access.roles (see Auth:ClaimPaths)
 //   Auth:Admin:Values   the values that make someone an administrator

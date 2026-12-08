@@ -401,12 +401,16 @@ public sealed partial class CsvImportService
             problems.Add($"{mapping.Type} records are kept up to date by a module, so a file can't update them. Untick updating.");
         }
 
+        var hidden = await (fields ?? Linkbase.Core.Security.FieldPolicy.Unrestricted).HiddenAsync(db, cancellationToken);
+        problems.AddRange(mapping.Fields.Where(f => hidden.IsHidden(mapping.Type, f.Key))
+            .Select(f => $"You can't see the {f.Key} of a {mapping.Type}, so a file of yours can't update it. Leave that column out."));
+
         return problems;
     }
 
     // The rows whose key is already there and whose values differ, by key. A row keeps the record's own name unless the file
     // names it, and a column left empty leaves the value alone, so the staged values are only what would change.
-    private static async Task<Dictionary<string, RecordRow>> ChangedAsync(
+    private async Task<Dictionary<string, RecordRow>> ChangedAsync(
         LinkbaseDbContext db, CsvRecordMapping mapping, List<RecordRow> rows, HashSet<string> existing, CancellationToken cancellationToken)
     {
         var changed = new Dictionary<string, RecordRow>(StringComparer.Ordinal);
@@ -414,13 +418,18 @@ public sealed partial class CsvImportService
         foreach (var chunk in wanted.Keys.Chunk(10_000))
         {
             var nodes = await db.Nodes.AsNoTracking().Where(n => n.Type == mapping.Type && chunk.Contains(n.Key))
-                .Select(n => new { n.Key, n.Name, n.Props }).ToListAsync(cancellationToken);
+                .Select(n => new { n.Id, n.Key, n.Name, n.Props }).ToListAsync(cancellationToken);
+
+            // A value masked on a record is not compared, or the count of changes would tell a guess from a miss.
+            var hidden = await (await (fields ?? Linkbase.Core.Security.FieldPolicy.Unrestricted).HiddenAsync(db, cancellationToken))
+                .ForRecordsAsync(db, nodes.Select(n => n.Id), cancellationToken);
             foreach (var node in nodes)
             {
                 var row = wanted[node.Key];
                 var name = row.Named && mapping.NameColumn is not null ? row.Name : node.Name;
                 var now = RecordRepository.Values(node.Props);
-                var differs = name != node.Name || RecordRepository.Values(row.Props).Any(v => now.GetValueOrDefault(v.Key) != v.Value);
+                var masked = hidden.For(mapping.Type, node.Id);
+                var differs = name != node.Name || RecordRepository.Values(row.Props).Any(v => !masked.Contains(v.Key) && now.GetValueOrDefault(v.Key) != v.Value);
                 if (differs)
                 {
                     changed[row.Key] = row with { Name = name };
@@ -532,8 +541,7 @@ public sealed partial class CsvImportService
             cancellationToken);
 
     // Which of the pairs' indexes satisfy a condition against the model's links, found through the staging table. In a
-    // transaction only so the table lasts until the lookup, and goes when it's rolled back. A context whose connection is
-    // already open, such as one this same call already opened for an earlier lookup, is left open rather than closed.
+    // transaction only so the table lasts until the lookup, and goes when it's rolled back.
     private static async Task<HashSet<(string Source, string Target, string Props)>> StagedLinksWhereAsync(
         LinkbaseDbContext db, string relType, List<(string Source, string Target, string Props)> pairs, string condition, CancellationToken cancellationToken)
     {
@@ -542,13 +550,10 @@ public sealed partial class CsvImportService
             return [];
         }
 
+        // Opened through Entity Framework, which is what puts the connection under the viewer's row security. It counts the
+        // opens, so a connection an earlier lookup left open stays open.
+        await db.Database.OpenConnectionAsync(cancellationToken);
         var connection = (NpgsqlConnection)db.Database.GetDbConnection();
-        var opened = connection.State != System.Data.ConnectionState.Open;
-        if (opened)
-        {
-            await connection.OpenAsync(cancellationToken);
-        }
-
         try
         {
             await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -569,10 +574,7 @@ public sealed partial class CsvImportService
         }
         finally
         {
-            if (opened)
-            {
-                await connection.CloseAsync();
-            }
+            await db.Database.CloseConnectionAsync();
         }
     }
 

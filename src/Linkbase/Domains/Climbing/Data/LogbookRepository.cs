@@ -55,7 +55,7 @@ public sealed record LogbookStats(
 
 // Reads the whole logbook and filters it in memory. That's nothing at a personal logbook's size, and it keeps the filters
 // (which follow links up through crag and area) simple. A filter that gets slow would move into SQL.
-public sealed class LogbookRepository(IDbContextFactory<LinkbaseDbContext> contextFactory)
+public sealed class LogbookRepository(IDbContextFactory<LinkbaseDbContext> contextFactory, Linkbase.Core.Security.FieldPolicy fieldPolicy)
 {
     // Styles that count as climbing the route cleanly, for "hardest grade" stats.
     private static readonly AscentStyle[] CleanStyles =
@@ -148,11 +148,25 @@ public sealed class LogbookRepository(IDbContextFactory<LinkbaseDbContext> conte
             return areas;
         }
 
+        // Values masked from the viewer are taken out before anything is read from them, so they can't be filtered or sorted on.
+        var hidden = await (await fieldPolicy.HiddenAsync(db, cancellationToken))
+            .ForRecordsAsync(db, ascents.Select(a => a.Id).Concat(nodes.Keys), cancellationToken);
+        JsonObject Seen(string type, string id, string json)
+        {
+            var values = JsonNode.Parse(json) as JsonObject ?? [];
+            foreach (var key in hidden.For(type, id))
+            {
+                values.Remove(key);
+            }
+
+            return values;
+        }
+
         var areaCache = new Dictionary<string, IReadOnlySet<string>>();
         var entries = new List<Entry>();
         foreach (var ascent in ascents)
         {
-            var props = JsonNode.Parse(ascent.Props) as JsonObject ?? [];
+            var props = Seen("Ascent", ascent.Id, ascent.Props);
             if (!DateOnly.TryParseExact((string?)props["date"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
                 || Target(ascent.Id, "OF") is not { } routeId || !nodes.TryGetValue(routeId, out var route)
                 || Target(routeId, "AT") is not { } cragId || !nodes.TryGetValue(cragId, out var crag))
@@ -160,7 +174,7 @@ public sealed class LogbookRepository(IDbContextFactory<LinkbaseDbContext> conte
                 continue;
             }
 
-            var routeProps = JsonNode.Parse(route.Props) as JsonObject ?? [];
+            var routeProps = Seen(route.Type, routeId, route.Props);
             var partners = links[(ascent.Id, "WITH")].Where(nodes.ContainsKey).Select(p => nodes[p].Name).Order(StringComparer.OrdinalIgnoreCase).ToList();
             var trip = Target(ascent.Id, "ON_TRIP") is { } tripId && nodes.TryGetValue(tripId, out var found) ? found.Name : null;
             if (!areaCache.TryGetValue(cragId, out var areaIds))

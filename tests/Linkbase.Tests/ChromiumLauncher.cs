@@ -8,6 +8,10 @@ internal static class ChromiumLauncher
 {
     private static readonly SemaphoreSlim Installing = new(1, 1);
 
+    // Assertions give up after 5 s unless told otherwise, which a page starting its circuit and reading its database can
+    // exceed while the rest of the suite runs. This is what clicks and waits already get.
+    static ChromiumLauncher() => Assertions.SetDefaultExpectTimeout(30_000);
+
     public static async Task<IBrowser> LaunchAsync(IPlaywright playwright)
     {
         try

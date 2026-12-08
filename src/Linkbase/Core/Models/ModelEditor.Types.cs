@@ -49,6 +49,10 @@ public sealed partial class ModelEditor
             {
                 var fields = await db.FieldDefinitions.AsNoTracking().Where(f => f.NodeTypeName == name).ToListAsync(cancellationToken);
                 CheckTemplate(name, template, fields);
+                if (template != type.NameTemplate)
+                {
+                    await RefuseHiddenInNameAsync(db, name, template, cancellationToken);
+                }
             }
 
             Change(changes, $"type:{name}", "color", type.Color, Clean(color));
@@ -66,6 +70,7 @@ public sealed partial class ModelEditor
         {
             await EditableTypeAsync(db, name, cancellationToken);
             RefuseWatched(name, $"delete {name}");
+            await RequireWholeViewAsync(db, FieldHome.OfType(name), cancellationToken);
             if (await db.Nodes.AnyAsync(n => n.Type == name, cancellationToken))
             {
                 throw new LinkbaseValidationException($"{name} still has records. Delete them first.");
@@ -109,6 +114,14 @@ public sealed partial class ModelEditor
             }
 
             await CheckHierarchyAsync(db, type, hierarchy, cancellationToken);
+            if (await IsHiddenFromAnyoneAsync(db, type, hierarchy.By, cancellationToken))
+            {
+                throw new LinkbaseValidationException(
+                    $"{Title(hierarchy.By)} is hidden from some people, and a hierarchy's refusals say what level records are at.");
+            }
+
+            await RequireWholeViewAsync(db, FieldHome.OfType(type), cancellationToken);
+            await RequireWholeViewAsync(db, FieldHome.OfLink(type, hierarchy.Via, type), cancellationToken);
             await ExecuteAsync(db, "UPDATE node_type SET hierarchy_field = @by, hierarchy_rel = @via WHERE name = @name",
                 [Text("name", type), Text("by", hierarchy.By), Text("via", hierarchy.Via)], cancellationToken);
             foreach (var level in hierarchy.Levels)
@@ -210,6 +223,35 @@ public sealed partial class ModelEditor
         {
             throw new LinkbaseValidationException($"{lost.Kind} can't be reached from a top level, so no record could be at it.");
         }
+    }
+
+    // Names are never masked, so a template can't take a field that is hidden from someone. A model file is checked the same way
+    // (ModelFile.ValidateTemplate), and LabelRepository refuses to lock a field a template already uses.
+    private static async Task RefuseHiddenInNameAsync(LinkbaseDbContext db, string type, string template, CancellationToken cancellationToken)
+    {
+        foreach (var token in NameTemplates.Tokens(template).Distinct())
+        {
+            if (await IsHiddenFromAnyoneAsync(db, type, token, cancellationToken))
+            {
+                throw new LinkbaseValidationException(
+                    $"The name template uses {{{token}}}, which is hidden from some people, and a name is shown to everyone who can see the record.");
+            }
+        }
+    }
+
+    // Whether a field's label, or a lock on any record, hides it from someone. Read as the owner, so a lock on a record the
+    // editor can't see counts too.
+    private static async Task<bool> IsHiddenFromAnyoneAsync(LinkbaseDbContext db, string type, string key, CancellationToken cancellationToken)
+    {
+        long hidden = 0;
+        await AsOwnerAsync(db, async () => hidden = await CountAsync(db,
+            """
+            SELECT count(*) WHERE
+                EXISTS (SELECT 1 FROM field_definition f WHERE f.node_type_name = @type AND f.key = @key
+                    AND (f.label_level > 0 OR f.label_any <> ARRAY['*'] OR cardinality(f.label_all) > 0))
+                OR EXISTS (SELECT 1 FROM node_property_label l JOIN node n ON n.id = l.node_id WHERE n.type = @type AND l.key = @key)
+            """, [Text("type", type), Text("key", key)], cancellationToken), cancellationToken);
+        return hidden > 0;
     }
 
     // A name template is text with {field} in it, each naming a text-like field of the type that has one value.

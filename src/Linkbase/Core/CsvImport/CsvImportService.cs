@@ -19,10 +19,10 @@ namespace Linkbase.Core.CsvImport;
 // imports it straight away, which is staging and committing in one go. Records whose key is already there are left as they
 // are, unless the mapping asks to update them: then the values that differ are changed, logged, and put back by undoing.
 // See docs/models.md.
-public sealed partial class CsvImportService(IDbContextFactory<LinkbaseDbContext> contextFactory, RecordHooks? hooks = null, Security.AdminAccess? admin = null, Security.ICurrentUserAccessor? users = null)
+public sealed partial class CsvImportService(IDbContextFactory<LinkbaseDbContext> contextFactory, RecordHooks? hooks = null, Security.AdminAccess? admin = null, Security.ICurrentUserAccessor? users = null, Security.FieldPolicy? fields = null)
 {
     private readonly RecordHooks _hooks = hooks ?? RecordHooks.None;
-    private readonly ImportStagingService _staging = new(contextFactory, hooks, admin, users);
+    private readonly ImportStagingService _staging = new(contextFactory, hooks, admin, users, fields);
 
     public const long MaxBytes = 100L * 1024 * 1024;
     private const int Samples = 5;
@@ -50,14 +50,30 @@ public sealed partial class CsvImportService(IDbContextFactory<LinkbaseDbContext
         return new CsvImportPlan(file.Rows, rest.Count - updating, existing.Count, skipped, problems, notes) { ToUpdate = updating };
     }
 
-    public async Task<CsvImportResult> ImportAsync(CsvFile file, CsvRecordMapping mapping, CancellationToken cancellationToken = default) =>
-        await CommitAsync(await StageAsync(file, mapping, cancellationToken), cancellationToken);
+    public Task<CsvImportResult> ImportAsync(CsvFile file, CsvRecordMapping mapping, CancellationToken cancellationToken = default) =>
+        ImportAsync(file, mapping, (Security.LabelValue?)null, cancellationToken);
 
-    public async Task<CsvImportResult> ImportAsync(CsvFile file, CsvLinkMapping mapping, CancellationToken cancellationToken = default) =>
-        await CommitAsync(await StageAsync(file, mapping, cancellationToken), cancellationToken);
+    public Task<CsvImportResult> ImportAsync(CsvFile file, CsvLinkMapping mapping, CancellationToken cancellationToken = default) =>
+        ImportAsync(file, mapping, (Security.LabelValue?)null, cancellationToken);
 
-    private async Task<CsvImportResult> CommitAsync(long batch, CancellationToken cancellationToken)
+    // Everything the import adds takes the label.
+    public async Task<CsvImportResult> ImportAsync(CsvFile file, CsvRecordMapping mapping, Security.LabelValue? label, CancellationToken cancellationToken = default) =>
+        await CommitAsync(await StageAsync(file, mapping, cancellationToken), label, cancellationToken);
+
+    public async Task<CsvImportResult> ImportAsync(CsvFile file, CsvLinkMapping mapping, Security.LabelValue? label, CancellationToken cancellationToken = default) =>
+        await CommitAsync(await StageAsync(file, mapping, cancellationToken), label, cancellationToken);
+
+    // The label of a batch staged for review, which the review shows and can change.
+    public Task LabelAsync(long batch, Security.LabelValue? label, CancellationToken cancellationToken = default) =>
+        _staging.SetLabelAsync(batch, label, cancellationToken);
+
+    private async Task<CsvImportResult> CommitAsync(long batch, Security.LabelValue? label, CancellationToken cancellationToken)
     {
+        if (label is not null)
+        {
+            await LabelAsync(batch, label, cancellationToken);
+        }
+
         var committed = await _staging.CommitAsync(batch, cancellationToken);
         return new CsvImportResult(batch, committed.Added) { Updated = committed.Updated };
     }

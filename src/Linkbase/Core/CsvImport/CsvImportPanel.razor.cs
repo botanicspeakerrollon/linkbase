@@ -50,6 +50,7 @@ public partial class CsvImportPanel
     private CsvImportPlan? _plan;
     private (int Added, int Updated, string? Type)? _done;
     private bool _update;
+    private Security.LabelValue? _label;
 
     // Kept so an upload that arrives before the model has loaded waits for it, rather than guessing against nothing.
     private Task _loaded = Task.CompletedTask;
@@ -142,6 +143,7 @@ public partial class CsvImportPanel
         _reading = true;
         _plan = null;
         _done = null;
+        _label = null;
         try
         {
             await _loaded;
@@ -266,11 +268,12 @@ public partial class CsvImportPanel
         try
         {
             var result = _links
-                ? await Importer.ImportAsync(_file!, LinkMapping())
-                : await Importer.ImportAsync(_file!, RecordMapping());
+                ? await Importer.ImportAsync(_file!, LinkMapping(), _label)
+                : await Importer.ImportAsync(_file!, RecordMapping(), _label);
             _done = (result.Added, result.Updated, _links ? null : RecordMapping().Type);
             _plan = null;
             _file = null;
+            _label = null;
             await RefreshAsync();
         }
         catch (LinkbaseValidationException ex)
@@ -292,6 +295,11 @@ public partial class CsvImportPanel
             var batch = _links
                 ? await Importer.StageAsync(_file!, LinkMapping())
                 : await Importer.StageAsync(_file!, RecordMapping());
+            if (_label is not null)
+            {
+                await Importer.LabelAsync(batch, _label);
+            }
+
             Navigation.NavigateTo($"/import/review/{batch}");
         }
         catch (LinkbaseValidationException ex)

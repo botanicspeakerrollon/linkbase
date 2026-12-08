@@ -11,6 +11,7 @@ public sealed partial class ChangeRecorderCoverageTests
     // Files that write records or links without using ChangeRecorder, and why that's right.
     private static readonly Dictionary<string, string> Exempt = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["Core/Security/DefaultLabels.cs"] = "Only labels rows a bulk import has just added, before the import commits them.",
     };
 
     [GeneratedRegex(@"(\bdb\.(Nodes|NodeLinks)\b[^;{}]*?\.(Add|AddRange|Remove|ExecuteDeleteAsync|ExecuteUpdateAsync)\b|\b(INSERT\s+INTO|DELETE\s+FROM|UPDATE|TRUNCATE)\s+(TABLE\s+)?(node|node_link)\b)", RegexOptions.Singleline)]

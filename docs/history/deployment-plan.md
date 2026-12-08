@@ -1,5 +1,8 @@
 # Deployment plan
 
+> **Design record.** Written to decide how to build this, and not kept up to date. For how it works now, read [deploy](../../deploy/README.md) and
+> [operations](../operations.md#configuration).
+
 Linkbase should run anywhere a container runs, without changes: a bank's on-prem OpenShift with Argo CD and GitLab, plain
 Kubernetes, Azure, or one server with Docker. The way to get there is a twelve-factor app: one image, configured by
 environment variables, logging to stdout, with health probes and no outbound internet needed. Platform files then only

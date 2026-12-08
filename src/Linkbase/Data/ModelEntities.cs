@@ -78,6 +78,9 @@ public class FieldDefinition
     // The field holds several values of its Type, stored as a JSON array. A List always does.
     public bool Multiple { get; set; }
 
+    // The field's refresh definition as JSON (a ModelRefresh), when a source keeps its value. Null for a field people fill in.
+    public string? Refresh { get; set; }
+
     // Who may see this field's value on any record that has it, in the same three parts as a record's label. A viewer who can see
     // the record but doesn't pass this sees the field masked. The defaults ask for nothing. See docs/history/security-design.md.
     public short LabelLevel { get; set; }
@@ -100,6 +103,11 @@ public class LinkDefinition
 
     // The most links of this kind one record of the source type may have, such as 1 for an area's parent. Null for no limit.
     public int? MaxLinks { get; set; }
+
+    // What the link is called when read from the target's end, such as EMPLOYS for WORKS_FOR. Only a name: the link is
+    // stored once. Every definition of one RelType has the same inverse, so a name reads the same wherever it's shown. The
+    // same as RelType means the relationship is symmetric. See docs/history/inverse-relationships-plan.md.
+    public string? Inverse { get; set; }
 
     // How many links of this kind there are, kept by the loader and RecordRepository, because counting tens of millions
     // of links each time the home page opens takes too long.

@@ -39,6 +39,7 @@ public sealed class ModelCommands(IServiceProvider services, TextWriter output)
                         await using var db = new LinkbaseDbContext(new DbContextOptionsBuilder<LinkbaseDbContext>().UseNpgsql(catalog.ConnectionString(model)).Options);
                         var pending = (await db.Database.GetPendingMigrationsAsync()).Count();
                         await db.Database.MigrateAsync();
+                        await Security.RowSecurity.UpgradeAsync(db);
                         await output.WriteLineAsync($"{model.Name}: {(pending == 0 ? "up to date" : $"applied {pending}")}");
                     }
 

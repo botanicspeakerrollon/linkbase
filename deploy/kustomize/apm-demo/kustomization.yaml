@@ -1,0 +1,18 @@
+# The demo's two stand-ins, each from a stock Python image so there's nothing to build: the monitoring system
+# (models/archimate/apm/server.py) as a service called `apm`, and the vulnerability scanner (models/archimate/scanner/server.py)
+# as `scanner`. They expect a Secret named linkbase-secrets with Refresh__Sources__apm__Key and
+# Refresh__Sources__scanner__ClientSecret, which they ask callers for. A demo only: they replay a script and know nothing about
+# any real system.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - apm.yaml
+  - scanner.yaml
+  - ../../../models/archimate/apm
+  - ../../../models/archimate/scanner
+
+images:
+  - name: python
+    newName: docker.io/library/python
+    newTag: 3.13-alpine

@@ -1,0 +1,126 @@
+@inject LabelRepository Labels
+@inject IViewerResolver Viewers
+
+@* One label for everything a bulk write adds. Shows nothing when the model has no security. A part left empty takes the
+   installation's default. *@
+@if (_security is not null)
+{
+    <MudText Typo="Typo.subtitle2" HtmlTag="h3" Class="mt-2">Label what is added</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2" Style="color: var(--mud-palette-text-secondary)">
+        Applies to every new record and link. Leave a part empty for this installation's default. Records and links already
+        here keep their labels.
+    </MudText>
+    <div class="d-flex flex-wrap mb-2" style="gap: 8px">
+        @if (_security.Level is { } level)
+        {
+            <MudSelect T="string" Value="@Value?.Level" ValueChanged="SetLevelAsync" Label="@level.Name" Clearable="true"
+                       Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width: 14rem">
+                @foreach (var value in LevelOptions(level))
+                {
+                    <MudSelectItem T="string" Value="@value">@value</MudSelectItem>
+                }
+            </MudSelect>
+        }
+        @foreach (var (key, part) in Sets())
+        {
+            @if (part.Values is { Count: > 0 } known)
+            {
+                <MudSelect T="string" MultiSelection="true" SelectedValues="Values(key)" SelectedValuesChanged="@(v => SetValuesAsync(key, v?.OfType<string>() ?? []))"
+                           Label="@part.Name" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width: 20rem">
+                    @foreach (var value in Options(key, known))
+                    {
+                        <MudSelectItem T="string" Value="@value">@value</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+            else
+            {
+                <MudTextField T="string" Value="@string.Join(", ", Values(key))" ValueChanged="@(text => SetValuesAsync(key, Split(text)))"
+                              Label="@part.Name" HelperText="Separate values with commas." Variant="Variant.Outlined" Margin="Margin.Dense"
+                              Style="max-width: 20rem" />
+            }
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public LabelValue? Value { get; set; }
+    [Parameter] public EventCallback<LabelValue?> ValueChanged { get; set; }
+
+    private ModelSecurity? _security;
+
+    // Only values this person holds are offered, because the database refuses a label its author couldn't see.
+    private Viewer? _viewer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var security = await Labels.SettingsAsync();
+        if (security is { Enabled: true })
+        {
+            _viewer = await Viewers.ResolveAsync(security);
+            _security = security;
+        }
+    }
+
+    // The label in words, or null for none.
+    public string? Describe(LabelValue? label)
+    {
+        if (_security is null || label is null)
+        {
+            return null;
+        }
+
+        var parts = new List<string>();
+        if (_security.Level is { } level && !string.IsNullOrEmpty(label.Level))
+        {
+            parts.Add($"{level.Name}: {label.Level}");
+        }
+
+        foreach (var (key, part) in Sets())
+        {
+            var values = key == ModelSecurity.AnyOfKey ? label.AnyOf : label.AllOf;
+            if (values.Count > 0)
+            {
+                parts.Add($"{part.Name}: {string.Join(", ", values)}");
+            }
+        }
+
+        return parts.Count == 0 ? null : string.Join("; ", parts);
+    }
+
+    private IEnumerable<(string Key, SecurityPart Part)> Sets() =>
+        _security!.Parts.Where(p => p.Key != ModelSecurity.LevelKey);
+
+    private IEnumerable<string> LevelOptions(SecurityPart level) =>
+        (level.Values ?? []).Where((_, i) => _viewer is null || i <= _viewer.Level);
+
+    private IEnumerable<string> Options(string key, IReadOnlyList<string> known)
+    {
+        var held = key == ModelSecurity.AnyOfKey ? _viewer?.AnyOf : _viewer?.AllOf;
+        return known.Where(v => held is null || held.Contains(v));
+    }
+
+    private IReadOnlyList<string> Values(string key) =>
+        (key == ModelSecurity.AnyOfKey ? Value?.AnyOf : Value?.AllOf) ?? [];
+
+    private static IEnumerable<string> Split(string? text) =>
+        (text ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+    private Task SetLevelAsync(string? level) => ChangeAsync(level, Values(ModelSecurity.AnyOfKey), Values(ModelSecurity.AllOfKey));
+
+    private Task SetValuesAsync(string key, IEnumerable<string> values)
+    {
+        IReadOnlyList<string> chosen = values.ToList();
+        return Values(key).SequenceEqual(chosen)
+            ? Task.CompletedTask
+            : ChangeAsync(Value?.Level,
+                key == ModelSecurity.AnyOfKey ? chosen : Values(ModelSecurity.AnyOfKey),
+                key == ModelSecurity.AllOfKey ? chosen : Values(ModelSecurity.AllOfKey));
+    }
+
+    private async Task ChangeAsync(string? level, IReadOnlyList<string> anyOf, IReadOnlyList<string> allOf)
+    {
+        Value = string.IsNullOrEmpty(level) && anyOf.Count == 0 && allOf.Count == 0 ? null : new LabelValue(level, anyOf, allOf);
+        await ValueChanged.InvokeAsync(Value);
+    }
+}

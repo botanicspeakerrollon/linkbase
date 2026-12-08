@@ -32,6 +32,7 @@ public sealed class ModelSetup(ModelCatalog catalog, CurrentModel current, Model
             {
                 var pending = (await db.Database.GetPendingMigrationsAsync(cancellationToken)).Count();
                 await db.Database.MigrateAsync(cancellationToken);
+                await Security.RowSecurity.UpgradeAsync(db, cancellationToken);
                 await output.WriteLineAsync($"{model.Name}: {(pending == 0 ? "up to date" : $"applied {pending} migrations")}");
 
                 if (await db.NodeTypes.AnyAsync(cancellationToken) || await db.Nodes.AnyAsync(cancellationToken))
@@ -45,6 +46,11 @@ public sealed class ModelSetup(ModelCatalog catalog, CurrentModel current, Model
             current.Select(model.Key);
             var summary = await loader.LoadAsync(path, TextWriter.Null, cancellationToken);
             await output.WriteLineAsync($"{model.Name}: loaded {summary.Types} types, {summary.Nodes:N0} nodes and {summary.Links:N0} links in {summary.Took.TotalSeconds:N0} s");
+            foreach (var warning in summary.Warnings)
+            {
+                await output.WriteLineAsync($"{model.Name}: {warning}");
+            }
+
             await EnableRowSecurityAsync(model, connectionString, output, cancellationToken);
         }
     }
@@ -72,37 +78,23 @@ public sealed class ModelSetup(ModelCatalog catalog, CurrentModel current, Model
         }
     }
 
-    // A seed path is found as given, then beside the app (where the image keeps its models folder), then from the repo root.
     private static string ResolveSeed(ModelInfo model)
     {
         var seed = model.Seed!;
-        if (File.Exists(seed))
-        {
-            return seed;
-        }
-
-        var besideApp = Path.Combine(AppContext.BaseDirectory, seed);
-        if (File.Exists(besideApp))
-        {
-            return besideApp;
-        }
-
-        var fromRepo = SafeRepoPath(seed);
-        return fromRepo is not null && File.Exists(fromRepo)
-            ? fromRepo
-            : throw new LinkbaseValidationException($"The seed file for {model.Name} isn't there: {seed}");
-    }
-
-    private static string? SafeRepoPath(string relative)
-    {
         try
         {
-            return RepoPaths.Resolve(relative);
+            var path = RepoPaths.Find(seed);
+            if (File.Exists(path))
+            {
+                return path;
+            }
         }
         catch (DirectoryNotFoundException)
         {
-            return null;
+            // Not beside the app, and there's no repo to look in.
         }
+
+        throw new LinkbaseValidationException($"The seed file for {model.Name} isn't there: {seed}");
     }
 
     // Connects through the server's own `postgres` database, since the model's doesn't exist yet. The user needs CREATEDB.

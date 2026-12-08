@@ -19,6 +19,21 @@ x-app: &app
     ConnectionStrings__Consultancy: Host=db;Database=consultancy;Username=linkbase;Password=demo-only
     ConnectionStrings__LinkbaseCode: Host=db;Database=linkbase_code;Username=linkbase;Password=demo-only
     ConnectionStrings__ArchiMate: Host=db;Database=archimate;Username=linkbase;Password=demo-only
+    # Two fields of the ArchiMate model are refreshed from stand-ins: is_running from a monitoring system, and
+    # worst_open_finding from a vulnerability scanner. By default the app plays their scripts from files (replay).
+    # APM_MODE=http with the apm profile asks the two services over HTTP instead (see below). What each is asked is in
+    # src/Linkbase/appsettings.Demo.json; here is only where they are and the made-up keys.
+    Refresh__Sources__apm__Mode: ${APM_MODE:-replay}
+    Refresh__Sources__apm__BaseUrl: http://apm:8081
+    Refresh__Sources__apm__AllowInsecure: "true"
+    Refresh__Sources__apm__Auth__Scheme: bearer
+    Refresh__Sources__apm__Auth__Secret: Refresh:Sources:apm:Key
+    Refresh__Sources__apm__Key: demo-only
+    Refresh__Sources__scanner__Mode: ${APM_MODE:-replay}
+    Refresh__Sources__scanner__BaseUrl: http://scanner:8082
+    Refresh__Sources__scanner__AllowInsecure: "true"
+    Refresh__Sources__scanner__Auth__Secret: Refresh:Sources:scanner:ClientSecret
+    Refresh__Sources__scanner__ClientSecret: demo-only
 
 services:
   db:
@@ -58,6 +73,30 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+
+  # Optional: the same answers over HTTP, to show the real path. Start both with
+  #   $env:APM_MODE="http"; docker compose -f docker-compose.demo.yml --profile apm up --build
+  # Without the profile this service does not exist and the app replays the file itself.
+  apm:
+    image: python:3.13-alpine
+    profiles: ["apm"]
+    command: ["python", "/apm/server.py"]
+    environment:
+      APM_KEY: demo-only
+    volumes:
+      - ./models/archimate/apm:/apm:ro
+    read_only: true
+
+  # The vulnerability scanner, which needs code of its own to read (docs/refresh-sources.md).
+  scanner:
+    image: python:3.13-alpine
+    profiles: ["apm"]
+    command: ["python", "/scanner/server.py"]
+    environment:
+      SCANNER_CLIENT_SECRET: demo-only
+    volumes:
+      - ./models/archimate/scanner:/scanner:ro
+    read_only: true
 
 volumes:
   demo-data:

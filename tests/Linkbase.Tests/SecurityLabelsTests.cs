@@ -78,7 +78,7 @@ public sealed class SecurityLabelsTests(PostgresFixture fixture) : IDisposable, 
     }
 
     [Fact]
-    public async Task The_consultancy_example_loads_each_projects_label_from_its_row_and_the_default()
+    public async Task The_consultancy_example_loads_each_projects_label_from_its_row_and_the_configured_default()
     {
         var factory = await ConsultancyAsync();
 
@@ -87,7 +87,7 @@ public sealed class SecurityLabelsTests(PostgresFixture fixture) : IDisposable, 
         string Of(string id) => Show(labels[id].Level, labels[id].Any, labels[id].All);
         Assert.Equal("0 | * | ", Of("project:pr1")); // public, from the row
         Assert.Equal("1 | Delivery,Design | Harbourline", Of("project:pr2"));
-        Assert.Equal("1 | * | Greenleaf", Of("project:pr3")); // blank level takes the type's: internal
+        Assert.Equal("1 | * | Greenleaf", Of("project:pr3")); // blank level takes the configured default for projects: internal
         Assert.Equal("2 | Delivery,Engineering | Copperfield", Of("project:pr4"));
 
         // Records of types with no label are untouched.
@@ -140,18 +140,16 @@ public sealed class SecurityLabelsTests(PostgresFixture fixture) : IDisposable, 
     }
 
     [Fact]
-    public async Task Labels_come_from_a_types_default_a_csv_column_and_a_relationships_own_columns()
+    public async Task Labels_come_from_the_configured_defaults_a_csv_column_and_a_relationships_own_columns()
     {
         var path = WriteModel(Parts, """, "label": { "level": "sens", "anyOf": "dept", "allOf": "nda" }""",
             "id,sens,dept,nda\na,confidential,Design| Engineering ,X|Y\nb,,,\nc,public,,Z\n",
             "a,b,lvl\na,b,confidential\nb,c,\n", """, "label": { "level": "lvl" }""");
-        var json = File.ReadAllText(path)
-            .Replace("\"fields\": [] } ]", "\"fields\": [], \"label\": { \"level\": \"internal\", \"anyOf\": [\"Design\"] } } ]")
-            .Replace("\"to\": \"Thing\",", "\"to\": \"Thing\", \"label\": { \"level\": \"internal\" },");
-        File.WriteAllText(path, json);
         var factory = await NewDatabaseAsync();
+        var defaults = TestLabels.Configured(
+            ("Types:Thing:Level", "internal"), ("Types:Thing:AnyOf:0", "Design"), ("Relationships:NEXT:Level", "internal"));
 
-        await TestModels.LoadAsync(factory, path, TextWriter.Null);
+        await TestModels.LoadAsync(factory.With(defaults), path, TextWriter.Null);
 
         var nodes = (await NodeLabelsAsync(factory)).ToDictionary(n => n.Id);
         string Of(string id) => Show(nodes[id].Level, nodes[id].Any, nodes[id].All);
@@ -297,7 +295,7 @@ public sealed class SecurityLabelsTests(PostgresFixture fixture) : IDisposable, 
         await using var db = factory.CreateDbContext();
         var set = await db.Changes.AsNoTracking().Where(c => c.EntityKind == ChangeEntityKind.Label).Select(c => c.ChangeSetId).FirstAsync();
 
-        var ex = await Assert.ThrowsAsync<LinkbaseValidationException>(() => new ChangeReverter(factory, new Linkbase.Core.Records.RecordRepository(factory, Linkbase.Core.Records.RecordHooks.None, Linkbase.Core.Security.FieldPolicy.Unrestricted)).RevertAsync(set, null));
+        var ex = await Assert.ThrowsAsync<LinkbaseValidationException>(() => new ChangeReverter(factory, new Linkbase.Core.Records.RecordRepository(factory, Linkbase.Core.Records.RecordHooks.None, Linkbase.Core.Security.FieldPolicy.Unrestricted), Linkbase.Core.Security.FieldPolicy.Unrestricted).RevertAsync(set, null));
 
         Assert.Contains("can't be reverted", ex.Message);
     }

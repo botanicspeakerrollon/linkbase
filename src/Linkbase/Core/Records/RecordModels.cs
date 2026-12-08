@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Linkbase.Core.Graph;
 using Linkbase.Core.Models;
 using Linkbase.Data;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +30,9 @@ public sealed record RecordField(string Key, FieldType Type, IReadOnlyList<strin
     // The field holds several values, each of the type's kind (text for a List), kept as a JSON array.
     public bool Multiple { get; init; }
 
+    // The value is fetched from an outside source on a schedule (INT-7), so people can't edit it: the next check would replace it.
+    public bool Refreshed { get; init; }
+
     public bool IsMany => Multiple || Type == FieldType.List;
 
     // The type of one value: a list's are text.
@@ -37,7 +41,7 @@ public sealed record RecordField(string Key, FieldType Type, IReadOnlyList<strin
     // Records compare lists by reference, so compare the options by value.
     public bool Equals(RecordField? other) =>
         other is not null && Key == other.Key && Type == other.Type && Required == other.Required && Options.SequenceEqual(other.Options)
-        && Owner == other.Owner && Description == other.Description && Group == other.Group && Multiple == other.Multiple;
+        && Owner == other.Owner && Description == other.Description && Group == other.Group && Multiple == other.Multiple && Refreshed == other.Refreshed;
 
     public override int GetHashCode() => HashCode.Combine(Key, Type, Required, Options.Count, Owner, Group, Multiple);
 }
@@ -86,7 +90,7 @@ public sealed record RecordType(string Name, string? Color, string? Icon, IReadO
     public HierarchyRules? Hierarchy { get; init; }
 
     // The fields people fill in, as the edit form shows them.
-    public IEnumerable<RecordField> Editable => Fields.Where(f => f.Owner is null);
+    public IEnumerable<RecordField> Editable => Fields.Where(f => f.Owner is null && !f.Refreshed);
 }
 
 // A record a domain module derives, such as a trip. Values are as a form sends them.
@@ -150,10 +154,22 @@ public sealed record RecordLink(long Id, string OtherId, string OtherType, strin
 
 // The links of one kind on one side of a record, such as every Service that CALLS_AT this Stop. Only the first few come
 // back, with the total.
-public sealed record RecordLinkGroup(string RelType, bool Outgoing, int Total, IReadOnlyList<RecordLink> Links);
+public sealed record RecordLinkGroup(string RelType, bool Outgoing, int Total, IReadOnlyList<RecordLink> Links)
+{
+    // The relationship's name read from the other end, when the model gives one.
+    public string? Inverse { get; init; }
+
+    public string Text => RelationshipNames.Text(RelType, Outgoing, Inverse);
+}
 
 // A kind of link a record can have, from the model's relationships.
-public sealed record LinkOption(string RelType, bool Outgoing, string OtherType);
+public sealed record LinkOption(string RelType, bool Outgoing, string OtherType)
+{
+    public string? Inverse { get; init; }
+
+    // The name to show for this option from the record's own side.
+    public string Name => RelationshipNames.Name(RelType, Outgoing, Inverse);
+}
 
 public sealed record RecordOption(string Id, string Name, string Key);
 

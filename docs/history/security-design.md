@@ -1,5 +1,9 @@
 # Security design: labels and row-level security
 
+> **Design, partly maintained.** The reasoning behind the visibility rule and how the database enforces it, and still the
+> fullest account of both. Plans in it may have changed since. What a model file and a person see is in
+> [models](../models.md#security), which wins where they differ.
+
 Status: everything in "Build order" is built, including the identity layer; what is left is listed under it and in "Other
 places that repeat data". Turn row security on for a model with
 `dotnet run --project src/Linkbase -- model security on [model]` (and `off`), run as the database owner. By default the
@@ -141,7 +145,7 @@ Property values live in `node.props` JSON, which a row policy can't look inside,
 | Place | Rule |
 | --- | --- |
 | Audit history (`HistoryRepository`) | **Built, and stricter than a snapshot.** With row security on, a change is shown only if the record, or the link and both its ends, can be seen *now* (the reads go through the policies). Anything since deleted can't be checked, so a restricted viewer doesn't see it; a record or link that is deleted and was never visible costs nothing, but a deleted one that was is hidden too. A masked property's old and new values show as a mask, and the JSON of a create or delete has the hidden keys removed. Relabelling is itself an entry, visible with the record. An entry with no visible change is dropped, so a page can come back shorter than `PageSize`. A per-entry label snapshot would let deleted records keep their history for those cleared to see it; it is not built. |
-| `import_batch.raw_payload` | **Not enforced.** Import and staging are administrative: the payload holds the batch summary (counts, record ids it created), not source text. Don't give import to a restricted viewer until sign-in can say who is an administrator (step 7). |
+| `import_batch`, `staged_item` | **Built, in code.** With row security on, an import is shown to, and can be committed or undone by, only the person who made it (`ImportAccess`), because its rows carry no labels of their own. `Auth:Admin` says who may import, not whose imports they see. |
 | `link_definition.links` | **Built.** With row security on, `ConnectionCountsAsync` counts links live through the policies, which is slower on a very large model; with it off the kept counts are used as before. |
 | Totals, "N results", pagination | Computed after the policy: lists, graph totals and search all read through row security, never from a cached unfiltered count. |
 | Error messages | The foreign-key failures say only that the record "was linked to something else" or "is in use", never naming the other record. |
@@ -304,13 +308,12 @@ Reading: [EXPLAIN](https://www.postgresql.org/docs/16/sql-explain.html), [Using 
 ## Changing labels
 
 - Only a viewer who can see an item can edit or relabel it.
-- Changing labels needs a `label-admin` permission. A user can only assign a label they themselves pass, so no one can
+- Changing labels needs to be an administrator, where `Auth:Admin` is set. A user can only assign a label they themselves pass, so no one can
   create or relabel something beyond their own clearance. Lowering a classification, or removing a department or project,
   needs a reason and is recorded through `ChangeRecorder` like any other edit.
 - The label dialog (record page and list) offers only the levels and values the person holds, plus whatever the record
   already carries so an edit never silently drops one. The database policy is the real check: if a label is refused anyway
   (a stale page, say), `LabelRepository` reports it as a validation message rather than letting the error crash the page.
-  The `label-admin` permission itself is not checked yet.
 - A relabel is an edit, so it sets `updated_at`. Import undo therefore keeps a record that has been relabelled since import.
 
 ### Bulk assignment
@@ -320,8 +323,9 @@ Mass labelling is a first-class feature, not an afterthought.
 - **By selection**: records ticked in a list (built). Explore is not built.
 - **By filter**: every record a list's search and filters match, with the count on the button (built); a preview before
   it runs is not.
-- **By import**: a label column in the CSV, or a default label for a batch.
-- **By default**: set the label for a node type or property definition, optionally applying it to existing records.
+- **By import**: a label column in the CSV, or one label chosen for everything a batch adds (built).
+- **By default**: installation settings label new records and links ([default labels](../models.md#default-labels), built).
+  Applying a default to existing records is not.
 - Each runs as one transaction in chunks, through `ChangeRecorder` with a single reason, and reports how many records
   changed. Bulk jobs run as the acting user, so the policy also decides what they can touch.
 
@@ -365,7 +369,7 @@ to the deployment. Nothing here is tied to one directory or protocol.
   - `oidc`: the app signs people in itself, through any OpenID Connect provider, from only an authority and a client id
     (`Auth:Oidc:*`). Code flow with PKCE, a cookie of fixed length, and the provider's claim names kept as they are, so a
     model's `claims` source can name `groups` or a nested path (`Auth:ClaimPaths`). `Auth:Admin` makes a claim decide who
-    may label and import, refused in the services. `/api` also accepts the provider's bearer tokens (`Auth:Jwt`). See
+    may label, import and use the Refresh page, refused in the services. `/api` also accepts the provider's bearer tokens (`Auth:Jwt`). See
     [operations](../operations.md#sign-in-openid-connect) for settings, the revocation window and examples. Code: `Core/Security/Oidc`.
   - Or register your own `ICurrentUserAccessor`, for example to trust a header a gateway sets.
 - **How people sign in** is standard ASP.NET Core. `oidc` above is built in for OpenID Connect providers (Entra ID, Okta,
@@ -417,11 +421,12 @@ to the deployment. Nothing here is tied to one directory or protocol.
 3. Row policies, the roles, the connection interceptor, `security_invoker` views, and the performance run. **Built**, for
    the generic store (`node`, `node_link`, `external_ref`, `graph_nodes`, `graph_edges`). Climbing's records are in that store
    and Insights reads them through the same policies, so climbing has no tables or views of its own left to cover. The gaps
-   listed in step 4 (import paths and trips) still apply to climbing.
+   listed in step 4 still apply to climbing.
 4. `FieldPolicy`, field labels, masking in DTOs, and search. **Built** for a field's own label (set in the model file). A
    per-record override (`node_property_label`) is **built** too, on every reader (records, graph, history, timeline, cleanup);
    see the measurements in `docs/performance.md`. Not covered yet: `Hierarchy`, `Derived` and `Merge` read `props`
-   directly, and the import paths (`CsvImportService`, undo, trips) build their own `RecordRepository` without the policy.
+   directly, and so may derived rebuilds. What imports show and change was closed by
+   [the read-path audit](read-path-audit.md).
 5. History, `external_ref`, saved views and the other side tables. **Built** as the table under "Other places that repeat
    data" says: history is filtered and masked, link counts are live for restricted viewers, `external_ref` has a policy.
    Not built: a label snapshot per history entry, (saved views are now per person, see step 7).
@@ -432,14 +437,14 @@ to the deployment. Nothing here is tied to one directory or protocol.
    editor shows the `security` section but doesn't edit it (that is the model file).
 7. Identity and the user directory. **Built** as the seam above: `ICurrentUserAccessor` (configured and principal),
    `claims` and `custom` grant sources, and the existing `config` and `api` sources, all tested with fake principals and
-   providers. **Also built**: OIDC sign-in, `Auth:Admin` (who may label and import, so `raw_payload` is now guarded by it), JWT bearer
+   providers. **Also built**: OIDC sign-in, `Auth:Admin` (who may label, import and use the Refresh page), JWT bearer
    for `/api`, and the `/account` inspector. Saved views are per person. Not built: following Entra's group overage link, and revoking a sign-in before it ends.
 
 ## Open questions
 
 - Should the level part be strictly ordered, or can a model have unordered levels? This design assumes ordered, with a
   one-value list as the degenerate case.
-- Is a `label-admin` permission enough, or does labelling need a separate approver?
-- What do administrators see in counts and history, and is there an audited "break glass" access?
+- Is the administrator claim enough, or does labelling need a separate approver?
+- Is there to be an audited "break glass" access? (What administrators see is settled: only what their grants allow.)
 - Does `CLAUDE.md`'s "sensitive fields in typed columns" rule stand? Row labels are typed; property labels are not, since values
   stay in `props`. This design says the rule is met by masking in the field policy; confirm before changing the rule.
