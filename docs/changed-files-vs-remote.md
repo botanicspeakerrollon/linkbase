@@ -1,6 +1,6 @@
 # Changes since the live version
 
-A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 319 files changed, 21633 insertions(+), 15218 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 24 commits and five merges, not counting updates to this file.
+A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 322 files changed, 22336 insertions(+), 15218 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 29 commits and five merges, not counting updates to this file.
 
 Part 1 says what changed in terms of what people can do. Part 2 lists every changed file. Requirement ids refer to [requirements.md](requirements.md).
 
@@ -70,7 +70,7 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 
 ### Documentation, data and tests only
 
-- More tests, mainly of refresh sources, page fetching, sign-in handlers, attachments, notifications, cleanup and the timeline. A trace tree test that could fail on a redraw is fixed. A second round covers the model editor's refusals, history wording, security settings, outside server answers, record lists, the trace tree, CSV links and labels, and records the figures in [test coverage](test-coverage.md).
+- More tests, mainly of refresh sources, page fetching, sign-in handlers, attachments, notifications, cleanup and the timeline. A trace tree test that could fail on a redraw is fixed. A second round covers the model editor's refusals, history wording, security settings, outside server answers, record lists, the trace tree, CSV links and labels, and records the figures in [test coverage](test-coverage.md). A third covers the record page and its history, the Explore canvas and keys, the model page and the New model page.
 - Whitespace fixed so that CI's formatting check passes. It was failing before these changes too.
 - New guides to [migrations](migrations.md) and to [learning the stack](learning.md), and a test that the generated migration script runs.
 - Requirements corrected in several places, and DEP-9's status reworded.
@@ -90,8 +90,8 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Docs | 25 | 8 | 17 | 0 | 0 |
 | Models | 20 | 6 | 14 | 0 | 0 |
 | Other | 56 | 45 | 10 | 1 | 0 |
-| Tests | 81 | 36 | 45 | 0 | 0 |
-| **Total** | **319** | **121** | **179** | **5** | **14** |
+| Tests | 84 | 39 | 45 | 0 | 0 |
+| **Total** | **322** | **124** | **179** | **5** | **14** |
 
 ### Core and UI
 
@@ -368,6 +368,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Added | `tests/Linkbase.Tests/DropAppUserMigrationTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/EdgeCaseTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/EverydayUseTests.cs` | Viewer lockdown (SEC-9) |
+| Added | `tests/Linkbase.Tests/ExploreCanvasAndKeyTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/ExtractionMatchingTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/FieldLabelModelTests.cs` | Viewer lockdown (SEC-9) |
 | Modified | `tests/Linkbase.Tests/GenericImportTests.cs` | Core cleanup |
@@ -392,6 +393,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Added | `tests/Linkbase.Tests/ModelEditorRefusalTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/ModelExtractionTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/ModelLoaderTests.cs` | Model loading |
+| Added | `tests/Linkbase.Tests/ModelPagesCornerTests.cs` | More tests |
 | Added | `tests/Linkbase.Tests/ModelRefreshTests.cs` | Field refresh (INT-7) |
 | Modified | `tests/Linkbase.Tests/ModelTests.cs` |  |
 | Modified | `tests/Linkbase.Tests/ModuleOwnedTests.cs` | Core cleanup |
@@ -407,6 +409,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Added | `tests/Linkbase.Tests/RecordAttachmentsTests.cs` | Download fix (INT-6) |
 | Added | `tests/Linkbase.Tests/RecordListAndReviewPageTests.cs` | Fixes |
 | Added | `tests/Linkbase.Tests/RecordListBrowserTests.cs` | Fixes |
+| Added | `tests/Linkbase.Tests/RecordPageAndHistoryTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/RecordTests.cs` | Default labels |
 | Added | `tests/Linkbase.Tests/RefreshAnswerTests.cs` | More tests |
 | Added | `tests/Linkbase.Tests/RefreshCommandsTests.cs` | More tests |
