@@ -268,7 +268,13 @@ else if (_type is not null)
         try
         {
             var page = await Records.ListAsync(Type, _search, _sort, _filters, state.Page, state.PageSize, cancellationToken);
-            _total = page.Total;
+            if (_total != page.Total)
+            {
+                // The table loads itself, so nothing else redraws the page, and "Label all" shows this number.
+                _total = page.Total;
+                StateHasChanged();
+            }
+
             return new GridData<RecordRow> { Items = page.Rows, TotalItems = page.Total };
         }
         catch (LinkbaseValidationException ex)
@@ -298,10 +304,15 @@ else if (_type is not null)
     // Clicking a heading sorts by it, then the other way round, then back to name order.
     private RenderFragment SortHeader(string field, string title) => __builder =>
     {
-        var current = _sort?.Field == field ? _sort : null;
-        <MudTableSortLabel SortDirection="@(current is null ? SortDirection.None : current.Descending ? SortDirection.Descending : SortDirection.Ascending)"
-                           SortDirectionChanged="@(_ => SortAsync(field))" T="object">@title</MudTableSortLabel>
+        <MudTableSortLabel SortDirection="@DirectionOf(field)" SortDirectionChanged="@(chosen => SortClickedAsync(field, chosen))" T="object">@title</MudTableSortLabel>
     };
+
+    private SortDirection DirectionOf(string field) =>
+        _sort?.Field != field ? SortDirection.None : _sort.Descending ? SortDirection.Descending : SortDirection.Ascending;
+
+    // The heading also reports a direction this page has just given it. Taking that for another click re-sorted for ever
+    // once a sort was cleared or moved to another column.
+    private Task SortClickedAsync(string field, SortDirection chosen) => chosen == DirectionOf(field) ? Task.CompletedTask : SortAsync(field);
 
     private async Task SortAsync(string field)
     {
