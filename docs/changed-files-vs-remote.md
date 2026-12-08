@@ -1,6 +1,6 @@
 # Changes since the live version
 
-A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 304 files changed, 20174 insertions(+), 15186 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 15 commits and three merges, not counting updates to this file.
+A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 309 files changed, 20230 insertions(+), 15213 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 17 commits and three merges, not counting updates to this file.
 
 Part 1 says what changed in terms of what people can do. Part 2 lists every changed file. Requirement ids refer to [requirements.md](requirements.md).
 
@@ -64,6 +64,7 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 
 - **Climbing is out of the generic core (MOD-15).** Its vocabularies moved into the climbing module, and each module names its own import sources. Home's recent imports now show "CSV" or "UKC" rather than the stored code.
 - **No more single owner column (ASM-1).** `user_id` was always 1, so it and its filters are gone. Nothing a person sees changes.
+- **The language model features are registered on their own** (`AddLinkbaseLlm`), apart from the core services. With `Extraction:Enabled` false, Explore no longer creates the Ask box at all; before, it was created and showed nothing.
 
 ### Documentation, data and tests only
 
@@ -83,12 +84,12 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 
 | Area | Files | Added | Modified | Renamed | Removed |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Core and UI | 133 | 25 | 90 | 4 | 14 |
+| Core and UI | 136 | 26 | 92 | 4 | 14 |
 | Docs | 24 | 7 | 17 | 0 | 0 |
 | Models | 20 | 6 | 14 | 0 | 0 |
 | Other | 56 | 45 | 10 | 1 | 0 |
-| Tests | 71 | 28 | 43 | 0 | 0 |
-| **Total** | **304** | **111** | **174** | **5** | **14** |
+| Tests | 73 | 28 | 45 | 0 | 0 |
+| **Total** | **309** | **112** | **178** | **5** | **14** |
 
 ### Core and UI
 
@@ -105,11 +106,13 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `src/Linkbase/Core/CsvImport/CsvImportService.Staging.cs` | Viewer lockdown (SEC-9) |
 | Modified | `src/Linkbase/Core/CsvImport/CsvImportService.cs` | Import label (SEC-20) |
 | Modified | `src/Linkbase/Core/DomainRegistry.cs` | Core cleanup |
+| Modified | `src/Linkbase/Core/Explore/AskBox.razor` | Core cleanup |
 | Modified | `src/Linkbase/Core/Explore/ExplorePage.razor` | Inverse names (DAT-11) |
 | Modified | `src/Linkbase/Core/Explore/ExplorePage.razor.cs` | Inverse names (DAT-11) |
 | Modified | `src/Linkbase/Core/Explore/PathDialog.razor` | Inverse names (DAT-11) |
 | Modified | `src/Linkbase/Core/Explore/PatternBuilder.cs` | Inverse names (DAT-11) |
 | Modified | `src/Linkbase/Core/Explore/TraceDialog.razor` | Inverse names (DAT-11) |
+| Added | `src/Linkbase/Core/Extraction/ExtractionSettings.cs` | Core cleanup |
 | Modified | `src/Linkbase/Core/Extraction/ModelExtractionService.cs` | Viewer lockdown (SEC-9) |
 | Modified | `src/Linkbase/Core/Graph/GraphPattern.cs` |  |
 | Modified | `src/Linkbase/Core/Graph/GraphRepository.cs` |  |
@@ -119,6 +122,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `src/Linkbase/Core/History/HistoryRepository.cs` | Viewer lockdown (SEC-9) |
 | Modified | `src/Linkbase/Core/Home/HomeRepository.cs` | Viewer lockdown (SEC-9) |
 | Modified | `src/Linkbase/Core/IDomainModule.cs` | Core cleanup |
+| Modified | `src/Linkbase/Core/Import/ImportHubPage.razor` | Core cleanup |
 | Modified | `src/Linkbase/Core/Models/CurrentModel.cs` | Default labels |
 | Modified | `src/Linkbase/Core/Models/ModelCommands.cs` | Viewer lockdown (SEC-9) |
 | Modified | `src/Linkbase/Core/Models/ModelCreator.cs` | Download fix (INT-6) |
@@ -348,6 +352,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Status | File | Feature |
 | --- | --- | --- |
 | Modified | `tests/Linkbase.Tests/AdminAccessTests.cs` | Administrators (SEC-15) |
+| Modified | `tests/Linkbase.Tests/AskTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/BrowserTests.cs` | Browser test fix |
 | Modified | `tests/Linkbase.Tests/ChangeRecorderCoverageTests.cs` | Default labels |
 | Modified | `tests/Linkbase.Tests/ChromiumLauncher.cs` | Browser test fix |
@@ -367,6 +372,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `tests/Linkbase.Tests/HierarchyTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/HistoryTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/HttpJsonSourceKindTests.cs` | Field refresh (INT-7) |
+| Modified | `tests/Linkbase.Tests/ImportAndExplorePageTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/ImportLabelTests.cs` | Import label (SEC-20) |
 | Modified | `tests/Linkbase.Tests/ImportStagingTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/InverseRelationshipTests.cs` | Inverse names (DAT-11) |
