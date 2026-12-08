@@ -1,6 +1,6 @@
 # Changes since the live version
 
-A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 322 files changed, 22336 insertions(+), 15218 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 29 commits and five merges, not counting updates to this file.
+A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 323 files changed, 22385 insertions(+), 15227 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 30 commits and five merges, not counting updates to this file.
 
 Part 1 says what changed in terms of what people can do. Part 2 lists every changed file. Requirement ids refer to [requirements.md](requirements.md).
 
@@ -79,6 +79,7 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 - Plans for field refresh and inverse names are in `docs/history/`. Everything there is now marked as a record of why, not a description of the app.
 - The docs were checked against the code and corrected, among them the `types` example and the `PerSecond` limit in the models and operations docs. The Account page now says an administrator also covers the Refresh page.
 - A browser test that failed because it clicked before the page was interactive is fixed, and browser assertions now wait up to 30 s.
+- Test databases now pool their connections, so a run on Windows no longer leaves thousands of sockets waiting to close. Some tests still fail at random with database timeouts.
 
 ## Part 2: Changed files
 
@@ -90,8 +91,8 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Docs | 25 | 8 | 17 | 0 | 0 |
 | Models | 20 | 6 | 14 | 0 | 0 |
 | Other | 56 | 45 | 10 | 1 | 0 |
-| Tests | 84 | 39 | 45 | 0 | 0 |
-| **Total** | **322** | **124** | **179** | **5** | **14** |
+| Tests | 85 | 39 | 46 | 0 | 0 |
+| **Total** | **323** | **124** | **180** | **5** | **14** |
 
 ### Core and UI
 
@@ -403,6 +404,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `tests/Linkbase.Tests/OidcSettingsTests.cs` | Administrators (SEC-15) |
 | Modified | `tests/Linkbase.Tests/PageTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/PageTextFetcherTests.cs` | More tests |
+| Modified | `tests/Linkbase.Tests/PostgresFixture.cs` | Test socket fix |
 | Modified | `tests/Linkbase.Tests/ParserEdgeCaseTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/ParserTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/PropertyRefreshRunnerTests.cs` | Field refresh (INT-7) |
