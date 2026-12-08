@@ -132,11 +132,95 @@ public sealed class RestrictedViewerTests(PostgresFixture fixture) : IClassFixtu
             ["notices"] = await new WatchRepository(w.Guest, w.User, w.Fields, TimeProvider.System).NoticesAsync(),
             ["label"] = await new LabelRepository(w.Guest).GetNodeAsync(hiddenId),
             ["types"] = schema.Connections,
+            ["history table"] = await HistoryRowsAsync(w.Guest),
         };
 
         var leaks = reads.Where(r => JsonSerializer.Serialize(r.Value).Contains(Marker, StringComparison.OrdinalIgnoreCase)).Select(r => r.Key);
 
         Assert.Empty(leaks);
+    }
+
+    // The whole history table as a read that forgot to filter would see it.
+    private static async Task<List<Change>> HistoryRowsAsync(ModelFactory factory)
+    {
+        await using var db = factory.CreateDbContext();
+        return await db.Changes.AsNoTracking().OrderBy(c => c.Id).ToListAsync();
+    }
+
+    // Someone else adds a person the guest can see, linked to the supplier they can't, in one change whose reason names it.
+    private static async Task<(long Set, string Person)> PartlyHiddenChangeAsync(World w)
+    {
+        var all = new RecordRepository(w.Owner, RecordHooks.None, FieldPolicy.Unrestricted);
+        var person = "person:buyer";
+        await all.CreateAsync("Person", "buyer", TestModels.Person("Bea Buyer", [], [new NewLink("BUYS_FROM", $"supplier:{Marker}-1")]),
+            new ChangeReason($"{Marker} contract"));
+        return (await LastChangeAsync(w, person), person);
+    }
+
+    [Fact]
+    public async Task The_database_keeps_back_history_about_what_the_guest_cannot_see()
+    {
+        var w = await WorldAsync();
+        var (set, person) = await PartlyHiddenChangeAsync(w);
+        var everything = await HistoryRowsAsync(w.Owner);
+
+        var seen = await HistoryRowsAsync(w.Guest);
+
+        // The owner's view has the hidden supplier's rename and the link to it, made from a person the guest can see.
+        Assert.Contains(everything, c => c.EntityKind == ChangeEntityKind.Node && c.EntityId == $"supplier:{Marker}-1");
+        Assert.Contains(everything, c => c.EntityKind == ChangeEntityKind.Link && c.EntityId == person && c.RelatedId == $"supplier:{Marker}-1");
+        Assert.DoesNotContain(Marker, JsonSerializer.Serialize(seen));
+        Assert.Equal([ChangeEntityKind.Node], seen.Where(c => c.ChangeSetId == set).Select(c => c.EntityKind));
+        Assert.Contains(seen, c => c.EntityKind == ChangeEntityKind.ImportBatch);
+
+        // Nor can the guest change or remove an entry, even one they can see.
+        await using (var db = w.Guest.CreateDbContext())
+        {
+            Assert.Equal(0, await db.Changes.ExecuteUpdateAsync(s => s.SetProperty(c => c.OldValue, "rewritten")));
+            Assert.Equal(0, await db.Changes.ExecuteDeleteAsync());
+        }
+
+        Assert.Equal(everything.Count, (await HistoryRowsAsync(w.Owner)).Count);
+    }
+
+    [Fact]
+    public async Task Home_leaves_out_the_reason_of_a_change_partly_hidden_from_the_guest()
+    {
+        var w = await WorldAsync();
+        var (set, _) = await PartlyHiddenChangeAsync(w);
+
+        var changes = await w.Home.RecentChangesAsync(50);
+
+        var shown = Assert.Single(changes, c => c.ChangeSetId == set);
+        Assert.Equal(1, shown.Changes);
+        Assert.Null(shown.Note);
+    }
+
+    [Fact]
+    public async Task Reverting_a_change_partly_hidden_from_the_guest_is_refused()
+    {
+        var w = await WorldAsync();
+        var (set, person) = await PartlyHiddenChangeAsync(w);
+
+        var ex = await Assert.ThrowsAsync<LinkbaseValidationException>(() => new ChangeReverter(w.Guest, w.Records, w.Fields).RevertAsync(set));
+
+        Assert.Equal("Part of this change is about something you can't see, or something since deleted, so it can't be reverted automatically.", ex.Message);
+        Assert.NotNull(await w.Records.GetAsync("Person", person["person:".Length..]));
+    }
+
+    // A deletion's entry is written after the record has gone, so the policy that keeps it from being read must not stop it
+    // being written.
+    [Fact]
+    public async Task A_deletion_by_the_guest_is_recorded_and_then_kept_back()
+    {
+        var w = await WorldAsync();
+        var all = new RecordRepository(w.Owner, RecordHooks.None, FieldPolicy.Unrestricted);
+        await all.CreateAsync("Person", "leaver", TestModels.Person("Lee Leaver", []), new ChangeReason("hired"));
+
+        await w.Records.DeleteAsync("person:leaver", new ChangeReason("left"));
+
+        Assert.Contains(await HistoryRowsAsync(w.Owner), c => c.EntityId == "person:leaver" && c.Op == ChangeOp.Delete);
+        Assert.DoesNotContain(await HistoryRowsAsync(w.Guest), c => c.EntityId == "person:leaver");
     }
 
     [Fact]

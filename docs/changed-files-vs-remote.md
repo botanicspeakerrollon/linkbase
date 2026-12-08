@@ -1,6 +1,6 @@
 # Changes since the live version
 
-A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 204 files changed, 16816 insertions(+), 17645 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is one commit.
+A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 205 files changed, 17135 insertions(+), 16024 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is two commits.
 
 Part 1 says what changed in terms of what people can do. Part 2 lists every changed file. Requirement ids refer to [requirements.md](requirements.md).
 
@@ -10,7 +10,8 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 
 - Default labels moved out of model files into `Security:DefaultLabels`. A model file that still has one is refused, and an installation without the setting gives new records no default.
 - A model with security switched on needs `model migrate` or `model setup` once, to get the new database grants and row policies.
-- All migrations are replaced by one, `InitialCreate`, with no upgrade path. Drop every existing database and set it up again; backups from before can't be used either ([operations](operations.md#migration-history)). Compared with the live version, the new tables are `refresh_state` and `refresh_definition_state`, with the columns `field_definition.refresh` and `link_definition.inverse`.
+- The history rules changed: `CountChangesInChangeSet` adds `change_set.change_count`, so a database already set up on `InitialCreate` needs `model migrate`, which also adds the new row policy where security is on.
+- All earlier migrations are replaced by one, `InitialCreate`, with no upgrade path. Drop every existing database and set it up again; backups from before can't be used either ([operations](operations.md#migration-history)). Compared with the live version, the new tables are `refresh_state` and `refresh_definition_state`, with the columns `field_definition.refresh` and `link_definition.inverse`.
 - One new page, `/refresh`. No new NuGet packages.
 
 ### New
@@ -42,6 +43,7 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 
 ### Fixed
 
+- **History is kept back by the database (SEC-2).** With security on, a history entry about a record or link the viewer can't see, or one since deleted, can't be read even by a query that forgets to filter, and a viewer can't change or remove entries. Reverting a change that is partly hidden is refused (HIS-4).
 - **What a viewer can see.** An [audit of read paths](history/read-path-audit.md) found 14 places showing, or letting someone change, what their grants don't cover, importing among them. All are closed. With security on, an import is now visible only to whoever made it.
 - **Model edits from a partial view (SEC-22).** With security on, an edit that rewrites or checks records or links is refused unless the editor can see all of them. Before, hidden ones kept the old name or value.
 - **Masked fields and model edits (SEC-23).** Renaming or deleting a field no longer unmasks its values or history, and a field partly hidden from the editor can't be changed.
@@ -71,12 +73,12 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 
 | Area | Files | Added | Modified | Renamed | Removed |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Core and UI | 109 | 20 | 71 | 2 | 16 |
+| Core and UI | 110 | 21 | 71 | 3 | 15 |
 | Docs | 24 | 7 | 17 | 0 | 0 |
 | Models | 20 | 6 | 14 | 0 | 0 |
 | Other | 17 | 7 | 9 | 1 | 0 |
 | Tests | 34 | 16 | 18 | 0 | 0 |
-| **Total** | **204** | **56** | **129** | **3** | **16** |
+| **Total** | **205** | **57** | **129** | **4** | **15** |
 
 ### Core and UI
 
@@ -172,7 +174,6 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Removed | `src/Linkbase/Data/Migrations/20261116005233_AddHookPosition.cs` | Migration squash |
 | Removed | `src/Linkbase/Data/Migrations/20261202082619_AddWatches.Designer.cs` | Migration squash |
 | Removed | `src/Linkbase/Data/Migrations/20261202082619_AddWatches.cs` | Migration squash |
-| Removed | `src/Linkbase/Data/Migrations/20261202090944_AddUploadLog.Designer.cs` | Migration squash |
 | Removed | `src/Linkbase/Data/Migrations/20261202090944_AddUploadLog.cs` | Migration squash |
 | Removed | `src/Linkbase/Data/Migrations/20261202091943_SavedViewsPerUser.Designer.cs` | Migration squash |
 | Removed | `src/Linkbase/Data/Migrations/20261202091943_SavedViewsPerUser.cs` | Migration squash |
@@ -181,6 +182,8 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Removed | `src/Linkbase/Data/Migrations/20261202130315_AttachedFilesInDatabase.cs` | Migration squash |
 | Renamed | `src/Linkbase/Data/Migrations/20261208000000_InitialCreate.Designer.cs` (was `src/Linkbase/Data/Migrations/20261202130315_AttachedFilesInDatabase.Designer.cs`) | Migration squash |
 | Renamed | `src/Linkbase/Data/Migrations/20261208000000_InitialCreate.cs` (was `src/Linkbase/Data/Migrations/20261115053007_InitialCreate.cs`) | Migration squash |
+| Renamed | `src/Linkbase/Data/Migrations/20261208101430_CountChangesInChangeSet.Designer.cs` (was `src/Linkbase/Data/Migrations/20261202090944_AddUploadLog.Designer.cs`) | History row policy |
+| Added | `src/Linkbase/Data/Migrations/20261208101430_CountChangesInChangeSet.cs` | History row policy |
 | Modified | `src/Linkbase/Data/Migrations/LinkbaseDbContextModelSnapshot.cs` |  |
 | Modified | `src/Linkbase/Data/ModelEntities.cs` |  |
 | Added | `src/Linkbase/Data/RefreshEntities.cs` | Field refresh (INT-7) |

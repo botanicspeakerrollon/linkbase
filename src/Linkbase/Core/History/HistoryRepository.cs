@@ -29,8 +29,9 @@ public sealed class HistoryRepository(IDbContextFactory<LinkbaseDbContext> conte
         await fieldPolicy.HiddenAsync(db, cancellationToken);
 
     // With row security on, a change is shown only if what it touched can still be seen: the record, or the link and both its
-    // ends. Anything deleted can't be checked, so it's hidden (docs/history/security-design.md, "History"). Values of hidden fields are
-    // masked, including inside the JSON of a create or delete. With security off this returns the changes as they were.
+    // ends. Anything deleted can't be checked, so it's hidden (docs/history/security-design.md, "History"). The row policy on
+    // change already keeps those back; this also drops entries about the model or an import, which point at no record. Values
+    // of hidden fields are masked, including inside the JSON of a create or delete. With security off this returns the changes as they were.
     internal static async Task<List<Change>> SecureAsync(LinkbaseDbContext db, HiddenFields hidden, List<Change> changes, CancellationToken cancellationToken)
     {
         if (!hidden.Secured || changes.Count == 0)

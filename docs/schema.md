@@ -269,13 +269,16 @@ One intent saved together: one edit, one import commit, one rebuild by a module.
 | `id` | bigint | PK, identity |
 | `justification_id` | bigint | FK to `justification.id` |
 | `cause_change_set_id` | bigint | nullable, FK to `change_set.id`. The change that made a module rebuild its records |
+| `change_count` | int | how many `change` rows it has. With row security on a viewer can't read them all, so this tells code that part is hidden |
 | `created_at` | timestamptz | default `now()` |
 
 ### `change`
 One thing that changed. An update has a row for each field or link attribute that changed (`field_key`, with `old_value`
 and `new_value` as text). A create or delete of a record has one row whose value is JSON (`{"name": ..., "values": {...}}`),
 and a link's is its values as JSON. `entity_id` and `related_id` have no foreign keys: a model reload replaces the records,
-and the history of what was there stays.
+and the history of what was there stays. With row security on, a viewer reads a row only if the record it is about, or the
+link (and so both its ends), is visible to them now, or if it is about the model (`definition`) or an import
+(`import_batch`); rows about something since deleted can't be read. A viewer can add rows but not change or remove them.
 
 | Column | Type | Notes |
 | --- | --- | --- |
