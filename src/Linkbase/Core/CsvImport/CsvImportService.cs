@@ -109,7 +109,7 @@ public sealed partial class CsvImportService(IDbContextFactory<LinkbaseDbContext
             mapping.Fields.Select(f => new StagedField(mapping.Type, f.Key, f.Type, choices.TryGetValue(f.Key, out var options) ? options : [])).ToList(),
             []);
         return await _staging.StageAsync(
-            new StagingRequest(DataSource.Csv, file.FileName, $"{mapping.Type} records", model, rows.Count - staged.Count, skipped, notes)
+            new StagingRequest(DataSources.Csv, file.FileName, $"{mapping.Type} records", model, rows.Count - staged.Count, skipped, notes)
             {
                 UpdateExisting = mapping.UpdateExisting,
                 Updating = updates.Count,
@@ -130,7 +130,7 @@ public sealed partial class CsvImportService(IDbContextFactory<LinkbaseDbContext
         var updating = mapping.UpdateExisting ? await UpdatableLinksAsync(db, mapping.RelType, rest, cancellationToken) : [];
         var model = new ModelChanges([], [], [new StagedRelationship(mapping.FromType, mapping.RelType, mapping.ToType)]);
         return await _staging.StageAsync(
-            new StagingRequest(DataSource.Csv, file.FileName, $"{mapping.FromType} {mapping.RelType} {mapping.ToType} links", model, existing.Count, skipped, notes)
+            new StagingRequest(DataSources.Csv, file.FileName, $"{mapping.FromType} {mapping.RelType} {mapping.ToType} links", model, existing.Count, skipped, notes)
             {
                 UpdateExisting = mapping.UpdateExisting,
                 Updating = updating.Count,

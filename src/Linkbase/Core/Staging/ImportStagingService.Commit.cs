@@ -215,7 +215,7 @@ public sealed partial class ImportStagingService
                 """,
                 ("node", reference.NodeId, NpgsqlDbType.Text),
                 ("type", reference.Type, NpgsqlDbType.Text),
-                ("source", SnakeCaseEnumConverter<DataSource>.ToStore(batch.Source), NpgsqlDbType.Text),
+                ("source", batch.Source, NpgsqlDbType.Text),
                 ("external", reference.ExternalId, NpgsqlDbType.Text),
                 ("url", reference.Url, NpgsqlDbType.Text),
                 ("batch", batchId, NpgsqlDbType.Bigint));

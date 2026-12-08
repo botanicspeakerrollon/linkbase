@@ -18,7 +18,7 @@ public sealed partial class ImportStagingService
             .Where(b => b.Id == batchId && b.UserId == AppUser.DefaultId)
             .Select(b => new { b.Id, b.Source, b.RawPayload, b.Status, b.CreatedAt })
             .SingleOrDefaultAsync(cancellationToken);
-        if (batch is null || !IsGeneric(batch.Source))
+        if (batch is null)
         {
             return null;
         }
@@ -31,11 +31,16 @@ public sealed partial class ImportStagingService
         return Summarise(batch.Id, batch.Source, batch.RawPayload, batch.Status, batch.CreatedAt, counts.ToDictionary(c => c.Kind, c => (c.Total, c.Included)));
     }
 
+    // What StageAsync marks a batch's summary with, which tells the imports that were staged from those a domain loaded itself,
+    // such as climbing's logbook loads from the command line.
+    private const string StagedPayload = """{"staged": true}""";
+
+    // The latest imports that were staged, whether or not they've been committed since.
     public async Task<IReadOnlyList<StagedBatch>> RecentAsync(int count, CancellationToken cancellationToken = default)
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var batches = await (await ImportAccess.ReadableAsync(db, users, cancellationToken))
-            .Where(b => (b.Source == DataSource.Csv || b.Source == DataSource.Ai || b.Source == DataSource.WebImport) && b.UserId == AppUser.DefaultId)
+            .Where(b => EF.Functions.JsonContains(b.RawPayload!, StagedPayload) && b.UserId == AppUser.DefaultId)
             .OrderByDescending(b => b.Id)
             .Take(count)
             .Select(b => new { b.Id, b.Source, b.RawPayload, b.Status, b.CreatedAt })
@@ -52,14 +57,14 @@ public sealed partial class ImportStagingService
             counts.Where(c => c.ImportBatchId == b.Id).ToDictionary(c => c.Kind, c => (c.Total, c.Included)))).ToList();
     }
 
-    private static StagedBatch Summarise(
-        long id, DataSource source, string? payload, ImportStatus status, DateTimeOffset at, Dictionary<StagedKind, (int Total, int Included)> counts)
+    private StagedBatch Summarise(
+        long id, string source, string? payload, ImportStatus status, DateTimeOffset at, Dictionary<StagedKind, (int Total, int Included)> counts)
     {
         var summary = JsonNode.Parse(payload ?? "{}") as JsonObject ?? [];
         var records = counts.GetValueOrDefault(StagedKind.Record);
         var links = counts.GetValueOrDefault(StagedKind.Link);
         var notes = (summary["notes"] as JsonArray)?.Select(n => (string?)n ?? "").ToList() ?? [];
-        return new StagedBatch(id, source, (string?)summary["file"] ?? ExternalRefRepository.SourceName(source), (string?)summary["what"] ?? "records", status, records.Total, links.Total,
+        return new StagedBatch(id, source, (string?)summary["file"] ?? domains?.SourceName(source) ?? source, (string?)summary["what"] ?? "records", status, records.Total, links.Total,
             records.Included + links.Included, (int?)summary["alreadyThere"] ?? 0, (int?)summary["skipped"] ?? 0, notes, (int?)summary["added"] ?? 0, at)
         {
             Updating = (int?)summary["updating"] ?? 0,
@@ -196,7 +201,7 @@ public sealed partial class ImportStagingService
     private async Task<ImportBatch> EnsureStagedAsync(LinkbaseDbContext db, long batchId, CancellationToken cancellationToken)
     {
         var batch = await (await ImportAccess.ReadableAsync(db, users, cancellationToken))
-            .SingleOrDefaultAsync(b => b.Id == batchId && b.UserId == AppUser.DefaultId && GenericSources.Contains(b.Source), cancellationToken)
+            .SingleOrDefaultAsync(b => b.Id == batchId && b.UserId == AppUser.DefaultId, cancellationToken)
             ?? throw new LinkbaseValidationException("There's no such import.");
         return batch.Status == ImportStatus.Staged ? batch : throw new LinkbaseValidationException("This import has already been committed or discarded.");
     }

@@ -2,6 +2,7 @@ using Linkbase.Core;
 using Linkbase.Data;
 using Linkbase.Domains.Climbing.Data;
 using Microsoft.EntityFrameworkCore;
+using Linkbase.Domains.Climbing;
 
 namespace Linkbase.Tests;
 

@@ -153,7 +153,7 @@ deletes a node must delete its refs in the same transaction.
 | `id` | bigint | PK, identity |
 | `node_id` | text | default empty; no FK |
 | `node_type` | text | default empty |
-| `source` | text | |
+| `source` | text | where the id is from: `csv` or `ai`, or a domain's own, such as climbing's `ukc` and `mountain_project` |
 | `external_id` | text | |
 | `url` | text | nullable |
 | `created_at` | timestamptz | default `now()` |
@@ -169,10 +169,10 @@ One import run. Undo removes the rows that carry its id.
 | --- | --- | --- |
 | `id` | bigint | PK, identity |
 | `user_id` | bigint | FK to `app_user.id` |
-| `source` | text | |
+| `source` | text | what it came from: `csv` or `ai`, or a domain's own, such as climbing's `ukc` and `mountain_project` |
 | `source_url` | text | nullable |
 | `status` | text | an enum |
-| `raw_payload` | jsonb | nullable; never the page's own text |
+| `raw_payload` | jsonb | nullable; never the page's own text. A staged import's is a summary marked `"staged": true`, which is how the Import page tells it from a load a domain committed itself |
 | `created_by` | text | nullable; who ran the import, when someone was identified |
 | `created_at` | timestamptz | default `now()` |
 | `updated_at` | timestamptz | default `now()` |

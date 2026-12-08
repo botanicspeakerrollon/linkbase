@@ -192,8 +192,8 @@ public sealed class RowSecurityTests(PostgresFixture fixture) : IClassFixture<Po
         await using (var owner = setup.Owner())
         {
             owner.ExternalRefs.AddRange(
-                new ExternalRef { NodeId = "project:pr1", NodeType = "Project", Source = DataSource.Csv, ExternalId = "1" },
-                new ExternalRef { NodeId = "project:pr4", NodeType = "Project", Source = DataSource.Csv, ExternalId = "4" });
+                new ExternalRef { NodeId = "project:pr1", NodeType = "Project", Source = DataSources.Csv, ExternalId = "1" },
+                new ExternalRef { NodeId = "project:pr4", NodeType = "Project", Source = DataSources.Csv, ExternalId = "4" });
             await owner.SaveChangesAsync();
         }
 

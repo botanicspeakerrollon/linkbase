@@ -72,13 +72,7 @@ public class LinkbaseDbContext(DbContextOptions<LinkbaseDbContext> options) : Db
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
-        configurationBuilder.Properties<AreaKind>().HaveConversion<SnakeCaseEnumConverter<AreaKind>>();
-        configurationBuilder.Properties<GradeSystem>().HaveConversion<SnakeCaseEnumConverter<GradeSystem>>();
-        configurationBuilder.Properties<Discipline>().HaveConversion<SnakeCaseEnumConverter<Discipline>>();
-        configurationBuilder.Properties<AscentStyle>().HaveConversion<SnakeCaseEnumConverter<AscentStyle>>();
-        configurationBuilder.Properties<DataSource>().HaveConversion<SnakeCaseEnumConverter<DataSource>>();
         configurationBuilder.Properties<ImportStatus>().HaveConversion<SnakeCaseEnumConverter<ImportStatus>>();
-        configurationBuilder.Properties<DatePrecision>().HaveConversion<SnakeCaseEnumConverter<DatePrecision>>();
         configurationBuilder.Properties<StagedKind>().HaveConversion<SnakeCaseEnumConverter<StagedKind>>();
         configurationBuilder.Properties<SavedViewKind>().HaveConversion<SnakeCaseEnumConverter<SavedViewKind>>();
         configurationBuilder.Properties<FieldType>().HaveConversion<SnakeCaseEnumConverter<FieldType>>();

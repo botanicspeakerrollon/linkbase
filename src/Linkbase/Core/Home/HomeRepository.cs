@@ -10,7 +10,7 @@ namespace Linkbase.Core.Home;
 // A record someone added or edited lately.
 public sealed record RecentRecord(string Id, string Type, string Key, string Name, DateTimeOffset At, bool Added);
 
-public sealed record RecentImport(long Id, DataSource Source, string? SourceUrl, ImportStatus Status, DateTimeOffset At);
+public sealed record RecentImport(long Id, string Source, string? SourceUrl, ImportStatus Status, DateTimeOffset At);
 
 // One saved change as the home page summarises it: what kind, why, and how many things it touched.
 public sealed record RecentChange(long ChangeSetId, DateTimeOffset At, JustificationKind Kind, string? Note, int Changes);

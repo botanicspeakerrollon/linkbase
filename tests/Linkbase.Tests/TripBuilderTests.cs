@@ -2,6 +2,7 @@ using Linkbase.Data;
 using Linkbase.Domains.Climbing.Data;
 using Linkbase.Core.Graph;
 using Linkbase.Domains.Climbing.Import;
+using Linkbase.Domains.Climbing;
 
 namespace Linkbase.Tests;
 

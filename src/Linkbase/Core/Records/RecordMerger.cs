@@ -112,7 +112,7 @@ public sealed class RecordMerger(IDbContextFactory<LinkbaseDbContext> contextFac
         var refs = await db.ExternalRefs.Where(r => r.NodeId == dropId).ToListAsync(cancellationToken);
         foreach (var external in refs)
         {
-            var sourceName = SnakeCaseEnumConverter<DataSource>.ToStore(external.Source);
+            var sourceName = external.Source;
             logged.Add(new PendingChange(ChangeEntityKind.ExternalRef, dropId, ChangeOp.Delete, sourceName, OldValue: external.ExternalId));
             logged.Add(new PendingChange(ChangeEntityKind.ExternalRef, keepId, ChangeOp.Create, sourceName, NewValue: external.ExternalId));
             external.NodeId = keepId;

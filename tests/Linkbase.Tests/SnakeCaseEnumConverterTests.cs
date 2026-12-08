@@ -1,5 +1,5 @@
 using Linkbase.Data;
-using Linkbase.Domains.Climbing.Data;
+using Linkbase.Domains.Climbing;
 using Linkbase.Core.Graph;
 
 namespace Linkbase.Tests;
@@ -14,8 +14,8 @@ public class SnakeCaseEnumConverterTests
         Assert.Equal("v", SnakeCaseEnumConverter<GradeSystem>.ToStore(GradeSystem.V));
         Assert.Equal("top_rope", SnakeCaseEnumConverter<AscentStyle>.ToStore(AscentStyle.TopRope));
         Assert.Equal("dnf", SnakeCaseEnumConverter<AscentStyle>.ToStore(AscentStyle.Dnf));
-        Assert.Equal("mountain_project", SnakeCaseEnumConverter<DataSource>.ToStore(DataSource.MountainProject));
-        Assert.Equal("web_import", SnakeCaseEnumConverter<DataSource>.ToStore(DataSource.WebImport));
+        Assert.Equal("external_ref", SnakeCaseEnumConverter<ChangeEntityKind>.ToStore(ChangeEntityKind.ExternalRef));
+        Assert.Equal("property_label", SnakeCaseEnumConverter<ChangeEntityKind>.ToStore(ChangeEntityKind.PropertyLabel));
     }
 
     [Fact]

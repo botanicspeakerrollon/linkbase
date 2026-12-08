@@ -12,6 +12,7 @@ using Linkbase.Domains.Climbing.Import;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using Linkbase.Domains.Climbing;
 
 namespace Linkbase.Tests;
 

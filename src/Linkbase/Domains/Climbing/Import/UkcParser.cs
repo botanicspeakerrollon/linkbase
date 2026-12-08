@@ -23,7 +23,7 @@ public static class UkcParser
 
             ascents.Add(new ParsedAscent
             {
-                Source = DataSource.Ukc,
+                Source = ClimbingSources.Ukc,
                 AreaPath = [ExportText.Clean(row["Country"])],
                 CragName = crag,
                 RouteName = name,
@@ -125,28 +125,28 @@ public static class UkcParser
 
     public static GradeSystem MapGradeSystem(string system) => system switch
     {
-        "British" => Linkbase.Data.GradeSystem.UkTrad,
-        "French" => Linkbase.Data.GradeSystem.French,
+        "British" => Linkbase.Domains.Climbing.GradeSystem.UkTrad,
+        "French" => Linkbase.Domains.Climbing.GradeSystem.French,
         // UKC's V-grades rows actually hold Font grades such as f6C.
-        "Font" or "V-grades" => Linkbase.Data.GradeSystem.Font,
-        "USA" => Linkbase.Data.GradeSystem.Yds,
-        "UIAA" => Linkbase.Data.GradeSystem.Uiaa,
-        "Australian" => Linkbase.Data.GradeSystem.Australian,
-        "Nordic" => Linkbase.Data.GradeSystem.Nordic,
-        "Alpine" => Linkbase.Data.GradeSystem.Alpine,
-        "Scrambling" => Linkbase.Data.GradeSystem.Scrambling,
-        "Via Ferrata" => Linkbase.Data.GradeSystem.ViaFerrata,
-        "Ice" => Linkbase.Data.GradeSystem.Ice,
-        _ => Linkbase.Data.GradeSystem.Other,
+        "Font" or "V-grades" => Linkbase.Domains.Climbing.GradeSystem.Font,
+        "USA" => Linkbase.Domains.Climbing.GradeSystem.Yds,
+        "UIAA" => Linkbase.Domains.Climbing.GradeSystem.Uiaa,
+        "Australian" => Linkbase.Domains.Climbing.GradeSystem.Australian,
+        "Nordic" => Linkbase.Domains.Climbing.GradeSystem.Nordic,
+        "Alpine" => Linkbase.Domains.Climbing.GradeSystem.Alpine,
+        "Scrambling" => Linkbase.Domains.Climbing.GradeSystem.Scrambling,
+        "Via Ferrata" => Linkbase.Domains.Climbing.GradeSystem.ViaFerrata,
+        "Ice" => Linkbase.Domains.Climbing.GradeSystem.Ice,
+        _ => Linkbase.Domains.Climbing.GradeSystem.Other,
     };
 
     public static Discipline MapDiscipline(string type) => type switch
     {
-        "Trad" => Linkbase.Data.Discipline.Trad,
-        "Sport" => Linkbase.Data.Discipline.Sport,
-        "Bouldering" => Linkbase.Data.Discipline.Boulder,
-        "Alpine" => Linkbase.Data.Discipline.Alpine,
-        "Ice" => Linkbase.Data.Discipline.Winter,
-        _ => Linkbase.Data.Discipline.Other,
+        "Trad" => Linkbase.Domains.Climbing.Discipline.Trad,
+        "Sport" => Linkbase.Domains.Climbing.Discipline.Sport,
+        "Bouldering" => Linkbase.Domains.Climbing.Discipline.Boulder,
+        "Alpine" => Linkbase.Domains.Climbing.Discipline.Alpine,
+        "Ice" => Linkbase.Domains.Climbing.Discipline.Winter,
+        _ => Linkbase.Domains.Climbing.Discipline.Other,
     };
 }

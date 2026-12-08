@@ -1,6 +1,7 @@
 using Linkbase.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Linkbase.Domains.Climbing.Import;
 
 namespace Linkbase.Tests;
 
@@ -66,12 +67,12 @@ public class SchemaTests(PostgresFixture fixture) : IClassFixture<PostgresFixtur
         var externalId = Unique("123");
         await using var db = fixture.CreateContext();
         db.ExternalRefs.AddRange(
-            new ExternalRef { NodeId = "crag:1", NodeType = "Crag", Source = DataSource.Ukc, ExternalId = externalId },
-            new ExternalRef { NodeId = "route:1", NodeType = "Route", Source = DataSource.Ukc, ExternalId = externalId });
+            new ExternalRef { NodeId = "crag:1", NodeType = "Crag", Source = ClimbingSources.Ukc, ExternalId = externalId },
+            new ExternalRef { NodeId = "route:1", NodeType = "Route", Source = ClimbingSources.Ukc, ExternalId = externalId });
         await db.SaveChangesAsync();
 
         await using var duplicate = fixture.CreateContext();
-        duplicate.ExternalRefs.Add(new ExternalRef { NodeId = "crag:2", NodeType = "Crag", Source = DataSource.Ukc, ExternalId = externalId });
+        duplicate.ExternalRefs.Add(new ExternalRef { NodeId = "crag:2", NodeType = "Crag", Source = ClimbingSources.Ukc, ExternalId = externalId });
         await AssertViolatesAsync("ix_external_ref_source_node_type_external_id", () => duplicate.SaveChangesAsync());
     }
 

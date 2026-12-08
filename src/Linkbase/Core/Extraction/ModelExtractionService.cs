@@ -218,7 +218,7 @@ public sealed class ModelExtractionService(
             : kept.Select(r => new StagedRef(Resolve(r.Type, r.Name) ?? r.Id, r.Type, ExternalId(address, r), source)).ToList();
 
         return await staging.StageAsync(
-            new StagingRequest(DataSource.Ai, source, what, ModelChanges.None, alreadyThere, notes.Count, shown)
+            new StagingRequest(DataSources.Ai, source, what, ModelChanges.None, alreadyThere, notes.Count, shown)
             {
                 Refs = refs,
                 UpdateExisting = updateExisting,

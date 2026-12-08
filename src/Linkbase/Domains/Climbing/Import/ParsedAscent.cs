@@ -11,7 +11,8 @@ namespace Linkbase.Domains.Climbing.Import;
 // One row of an export, in the shape the importer understands regardless of source.
 public sealed record ParsedAscent
 {
-    public required DataSource Source { get; init; }
+    // ClimbingSources.
+    public required string Source { get; init; }
     public required IReadOnlyList<string> AreaPath { get; init; }
     public required string CragName { get; init; }
     public required string RouteName { get; init; }

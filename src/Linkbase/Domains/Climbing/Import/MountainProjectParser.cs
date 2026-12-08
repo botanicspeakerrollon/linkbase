@@ -37,7 +37,7 @@ public static class MountainProjectParser
 
             ascents.Add(new ParsedAscent
             {
-                Source = DataSource.MountainProject,
+                Source = ClimbingSources.MountainProject,
                 AreaPath = [Country, .. path[..^1]],
                 CragName = path[^1],
                 RouteName = ExportText.Clean(row["Route"]),

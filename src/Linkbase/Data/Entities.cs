@@ -72,7 +72,8 @@ public class ExternalRef : ImportedEntity
     // The node's type is kept with its id because a source's ids are only unique per kind of thing.
     public required string NodeType { get; set; }
 
-    public DataSource Source { get; set; }
+    // Where the id is from, such as csv (DataSources) or a domain's own.
+    public required string Source { get; set; }
     public required string ExternalId { get; set; }
     public string? Url { get; set; }
 }
@@ -94,7 +95,8 @@ public class ImportBatch : ITimestamped
     public long Id { get; set; }
     public long UserId { get; set; }
     public AppUser User { get; set; } = null!;
-    public DataSource Source { get; set; }
+    // What it came from, such as csv (DataSources) or a domain's own.
+    public required string Source { get; set; }
     public string? SourceUrl { get; set; }
     public ImportStatus Status { get; set; }
     public string? RawPayload { get; set; }

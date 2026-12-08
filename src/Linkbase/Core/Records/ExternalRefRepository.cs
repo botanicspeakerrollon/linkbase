@@ -4,10 +4,10 @@ using Npgsql;
 
 namespace Linkbase.Core.Records;
 
-public sealed record NodeRef(long Id, DataSource Source, string ExternalId, string? Url);
+public sealed record NodeRef(long Id, string Source, string ExternalId, string? Url);
 
 // Ids that a record has in other systems, such as a crag's UKC id, so an import can find the record again.
-public sealed class ExternalRefRepository(IDbContextFactory<LinkbaseDbContext> contextFactory)
+public sealed class ExternalRefRepository(IDbContextFactory<LinkbaseDbContext> contextFactory, DomainRegistry domains)
 {
     public async Task<IReadOnlyList<NodeRef>> RefsAsync(string nodeId, CancellationToken cancellationToken = default)
     {
@@ -20,7 +20,7 @@ public sealed class ExternalRefRepository(IDbContextFactory<LinkbaseDbContext> c
     }
 
     // The record of a type that has this id in a source, if there is one.
-    public async Task<string?> FindNodeAsync(DataSource source, string type, string externalId, CancellationToken cancellationToken = default)
+    public async Task<string?> FindNodeAsync(string source, string type, string externalId, CancellationToken cancellationToken = default)
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         return await db.ExternalRefs.AsNoTracking()
@@ -30,7 +30,7 @@ public sealed class ExternalRefRepository(IDbContextFactory<LinkbaseDbContext> c
     }
 
     // A source's id belongs to one record of a type. Adding it again to the same record changes nothing.
-    public async Task AddAsync(string nodeId, DataSource source, string externalId, string? url = null, long? importBatchId = null, CancellationToken cancellationToken = default)
+    public async Task AddAsync(string nodeId, string source, string externalId, string? url = null, long? importBatchId = null, CancellationToken cancellationToken = default)
     {
         externalId = string.IsNullOrWhiteSpace(externalId) ? throw new LinkbaseValidationException("An external id can't be empty.") : externalId.Trim();
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
@@ -51,7 +51,7 @@ public sealed class ExternalRefRepository(IDbContextFactory<LinkbaseDbContext> c
 
         if (owner is not null)
         {
-            throw new LinkbaseValidationException($"Another {type} already has the {SourceName(source)} id {externalId}.");
+            throw new LinkbaseValidationException($"Another {type} already has the {domains.SourceName(source)} id {externalId}.");
         }
 
         db.ExternalRefs.Add(new ExternalRef
@@ -69,7 +69,7 @@ public sealed class ExternalRefRepository(IDbContextFactory<LinkbaseDbContext> c
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            throw new LinkbaseValidationException($"Another {type} already has the {SourceName(source)} id {externalId}.");
+            throw new LinkbaseValidationException($"Another {type} already has the {domains.SourceName(source)} id {externalId}.");
         }
     }
 
@@ -88,14 +88,4 @@ public sealed class ExternalRefRepository(IDbContextFactory<LinkbaseDbContext> c
         await db.NodePropertyLabels.Where(l => nodeIds.Contains(l.NodeId)).ExecuteDeleteAsync(cancellationToken);
         await db.RefreshStates.Where(r => nodeIds.Contains(r.NodeId)).ExecuteDeleteAsync(cancellationToken);
     }
-
-    public static string SourceName(DataSource source) => source switch
-    {
-        DataSource.Ukc => "UKC",
-        DataSource.MountainProject => "Mountain Project",
-        DataSource.WebImport => "Web import",
-        DataSource.Csv => "CSV",
-        DataSource.Ai => "AI extraction",
-        _ => "Manual",
-    };
 }

@@ -26,7 +26,7 @@ public sealed record Corrections(
     public ParsedAscent Apply(ParsedAscent ascent)
     {
         var partners = ascent.Partners.Select(Rename);
-        if (ascent.Source == DataSource.MountainProject)
+        if (ascent.Source == ClimbingSources.MountainProject)
         {
             partners = partners.Concat(MountainProjectPartners
                 .Where(rule => rule.Areas.Count == 0 || rule.Areas.Intersect(ascent.AreaPath).Any())

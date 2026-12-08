@@ -67,14 +67,14 @@ public sealed class GenericImportCommands(
         if (what is "ukc" or "all")
         {
             using var reader = new StreamReader(what == "ukc" && path is not null ? path : Resolve(DefaultUkcPath), Encoding.UTF8);
-            Print(output, "UKC", await importer.ImportAsync(DataSource.Ukc, null, UkcParser.Parse(reader).Select(corrections.Apply).ToList()));
+            Print(output, "UKC", await importer.ImportAsync(ClimbingSources.Ukc, null, UkcParser.Parse(reader).Select(corrections.Apply).ToList()));
         }
 
         if (what is "mp" or "all")
         {
             using var reader = new StreamReader(what == "mp" && path is not null ? path : Resolve(DefaultMountainProjectPath), Encoding.UTF8);
             Print(output, "Mountain Project",
-                await importer.ImportAsync(DataSource.MountainProject, null, MountainProjectParser.Parse(reader).Select(corrections.Apply).ToList()));
+                await importer.ImportAsync(ClimbingSources.MountainProject, null, MountainProjectParser.Parse(reader).Select(corrections.Apply).ToList()));
         }
 
         var trips = await new GenericTripService(target).RebuildAsync(corrections.TripMerges);

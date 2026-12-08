@@ -180,7 +180,7 @@ public sealed class HistoryTests(PostgresFixture fixture) : IDisposable, IClassF
         {
             Links = [new NewLink("WRITTEN_BY", "author:a3")],
         }, new ChangeReason("Acquired"));
-        await new ExternalRefRepository(factory).AddAsync("book:x1", DataSource.Manual, "ref-9");
+        await new ExternalRefRepository(factory, Linkbase.Domains.RegisteredDomains.Registry).AddAsync("book:x1", DataSources.Csv, "ref-9");
 
         await records.DeleteAsync("book:x1", new ChangeReason("Withdrawn"));
 

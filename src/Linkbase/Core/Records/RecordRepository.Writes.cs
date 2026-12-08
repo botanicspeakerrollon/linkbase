@@ -249,7 +249,7 @@ public sealed partial class RecordRepository
             await derived.ExecuteDeleteAsync(cancellationToken);
             var refs = await db.ExternalRefs.AsNoTracking().Where(r => r.NodeId == id).Select(r => new { r.Source, r.ExternalId }).ToListAsync(cancellationToken);
             logged.AddRange(refs.Select(r => new PendingChange(
-                ChangeEntityKind.ExternalRef, id, ChangeOp.Delete, SnakeCaseEnumConverter<DataSource>.ToStore(r.Source), OldValue: r.ExternalId)));
+                ChangeEntityKind.ExternalRef, id, ChangeOp.Delete, r.Source, OldValue: r.ExternalId)));
 
             await ExternalRefRepository.RemoveForNodesAsync(db, db.Nodes.Where(n => n.Id == id && n.UserId == AppUser.DefaultId).Select(n => n.Id), cancellationToken);
             await db.Nodes.Where(n => n.Id == id && n.UserId == AppUser.DefaultId).ExecuteDeleteAsync(cancellationToken);

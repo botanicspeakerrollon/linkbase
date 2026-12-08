@@ -35,6 +35,10 @@ public interface IDomainModule
     // Properties too long to make good search suggestions.
     IReadOnlyList<string> LongTextProperties { get; }
 
+    // The sources its importers record on import batches and external ids, by the text they store, with the names people see.
+    // The core's own are in DataSources.
+    IReadOnlyDictionary<string, string> SourceNames { get; }
+
     void AddServices(IServiceCollection services, IConfiguration configuration);
 
     // Runs a command-line command if it's this domain's, and returns its exit code. Otherwise returns null.
