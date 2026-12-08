@@ -1,6 +1,6 @@
 # Changes since the live version
 
-A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 245 files changed, 17843 insertions(+), 14893 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is five commits and a merge, not counting updates to this file.
+A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 259 files changed, 19674 insertions(+), 14948 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 11 commits and three merges, not counting updates to this file.
 
 Part 1 says what changed in terms of what people can do. Part 2 lists every changed file. Requirement ids refer to [requirements.md](requirements.md).
 
@@ -44,6 +44,7 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 
 ### Fixed
 
+- **Attachment downloads (INT-6).** A download address now names its model, `/uploads/{model}/{id}`. Before, an attachment in any model but the first was missing, or another model's file came back. The old `/uploads/{id}` address is gone.
 - **History is kept back by the database (SEC-2).** With security on, a history entry about a record or link the viewer can't see, or one since deleted, can't be read even by a query that forgets to filter, and a viewer can't change or remove entries. Reverting a change that is partly hidden is refused (HIS-4).
 - **What a viewer can see.** An [audit of read paths](history/read-path-audit.md) found 14 places showing, or letting someone change, what their grants don't cover, importing among them. All are closed. With security on, an import is now visible only to whoever made it.
 - **Model edits from a partial view (SEC-22).** With security on, an edit that rewrites or checks records or links is refused unless the editor can see all of them. Before, hidden ones kept the old name or value.
@@ -64,6 +65,7 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 
 ### Documentation, data and tests only
 
+- More tests, mainly of refresh sources, page fetching, sign-in handlers, attachments, notifications, cleanup and the timeline. A trace tree test that could fail on a redraw is fixed.
 - Whitespace fixed so that CI's formatting check passes. It was failing before these changes too.
 - New guides to [migrations](migrations.md) and to [learning the stack](learning.md), and a test that the generated migration script runs.
 - Requirements corrected in several places, and DEP-9's status reworded.
@@ -79,12 +81,12 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 
 | Area | Files | Added | Modified | Renamed | Removed |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Core and UI | 129 | 25 | 86 | 4 | 14 |
+| Core and UI | 132 | 25 | 89 | 4 | 14 |
 | Docs | 24 | 7 | 17 | 0 | 0 |
 | Models | 20 | 6 | 14 | 0 | 0 |
 | Other | 17 | 7 | 9 | 1 | 0 |
-| Tests | 55 | 17 | 38 | 0 | 0 |
-| **Total** | **245** | **62** | **164** | **5** | **14** |
+| Tests | 66 | 28 | 38 | 0 | 0 |
+| **Total** | **259** | **73** | **167** | **5** | **14** |
 
 ### Core and UI
 
@@ -117,6 +119,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `src/Linkbase/Core/IDomainModule.cs` | Core cleanup |
 | Modified | `src/Linkbase/Core/Models/CurrentModel.cs` | Default labels |
 | Modified | `src/Linkbase/Core/Models/ModelCommands.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/Models/ModelCreator.cs` | Download fix (INT-6) |
 | Modified | `src/Linkbase/Core/Models/ModelEditor.Fields.cs` | Viewer lockdown (SEC-9) |
 | Modified | `src/Linkbase/Core/Models/ModelEditor.Relationships.cs` | Inverse names (DAT-11) |
 | Modified | `src/Linkbase/Core/Models/ModelEditor.Types.cs` | Viewer lockdown (SEC-9) |
@@ -172,7 +175,9 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `src/Linkbase/Core/Staging/ImportStagingService.cs` | Viewer lockdown (SEC-9) |
 | Modified | `src/Linkbase/Core/Staging/StagedImportPage.razor` | Import label (SEC-20) |
 | Modified | `src/Linkbase/Core/Timeline/TimelineRepository.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/Upload/FileDestinations.cs` | Download fix (INT-6) |
 | Modified | `src/Linkbase/Core/Upload/IFileDestination.cs` |  |
+| Modified | `src/Linkbase/Core/Upload/RecordAttachments.razor` | Download fix (INT-6) |
 | Modified | `src/Linkbase/Core/Upload/UploadService.cs` |  |
 | Modified | `src/Linkbase/Core/Watching/WatchRepository.cs` | Viewer lockdown (SEC-9) |
 | Added | `src/Linkbase/Data/DataSources.cs` | Core cleanup |
@@ -303,6 +308,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `tests/Linkbase.Tests/BrowserTests.cs` | Browser test fix |
 | Modified | `tests/Linkbase.Tests/ChangeRecorderCoverageTests.cs` | Default labels |
 | Modified | `tests/Linkbase.Tests/ChromiumLauncher.cs` | Browser test fix |
+| Added | `tests/Linkbase.Tests/CleanupAndTimelinePageTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/ClimbingHookTests.cs` | Default labels |
 | Modified | `tests/Linkbase.Tests/ClimbingStore.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/CsvImportTests.cs` | Import label (SEC-20) |
@@ -331,14 +337,23 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Added | `tests/Linkbase.Tests/ModelRefreshTests.cs` | Field refresh (INT-7) |
 | Modified | `tests/Linkbase.Tests/ModelTests.cs` |  |
 | Modified | `tests/Linkbase.Tests/ModuleOwnedTests.cs` | Core cleanup |
+| Added | `tests/Linkbase.Tests/NearbyChangesDialogTests.cs` | More tests |
+| Added | `tests/Linkbase.Tests/NotificationsPageTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/PageTests.cs` | Core cleanup |
+| Added | `tests/Linkbase.Tests/PageTextFetcherTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/ParserEdgeCaseTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/ParserTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/PropertyRefreshRunnerTests.cs` | Field refresh (INT-7) |
+| Added | `tests/Linkbase.Tests/RecordAttachmentsTests.cs` | Download fix (INT-6) |
 | Modified | `tests/Linkbase.Tests/RecordTests.cs` | Default labels |
+| Added | `tests/Linkbase.Tests/RefreshAnswerTests.cs` | More tests |
+| Added | `tests/Linkbase.Tests/RefreshCommandsTests.cs` | More tests |
+| Added | `tests/Linkbase.Tests/RefreshConfigurationTests.cs` | More tests |
 | Added | `tests/Linkbase.Tests/RefreshDemoTests.cs` | Field refresh (INT-7) |
+| Added | `tests/Linkbase.Tests/RefreshNowPageTests.cs` | More tests |
 | Added | `tests/Linkbase.Tests/RefreshPageTests.cs` | Field refresh (INT-7) |
 | Added | `tests/Linkbase.Tests/RefreshSlotsTests.cs` | Field refresh (INT-7) |
+| Added | `tests/Linkbase.Tests/RefreshTransportTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/RepoPathsTests.cs` | Fixes |
 | Added | `tests/Linkbase.Tests/RestrictedViewerTests.cs` | Viewer lockdown (SEC-9) |
 | Added | `tests/Linkbase.Tests/RowSecurityConnectionTests.cs` | Viewer lockdown (SEC-9) |
@@ -347,11 +362,12 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `tests/Linkbase.Tests/SavedViewTests.cs` |  |
 | Modified | `tests/Linkbase.Tests/SchemaTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/SecurityLabelsTests.cs` | Default labels |
+| Added | `tests/Linkbase.Tests/SignInHandlerTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/SnakeCaseEnumConverterTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/TestLabels.cs` | Default labels |
 | Modified | `tests/Linkbase.Tests/TestModels.cs` | Default labels |
 | Modified | `tests/Linkbase.Tests/TripBuilderTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/UiTestBase.cs` |  |
 | Modified | `tests/Linkbase.Tests/UpdateAndRevertTests.cs` | Viewer lockdown (SEC-9) |
-| Modified | `tests/Linkbase.Tests/UploadDownloadTests.cs` |  |
+| Modified | `tests/Linkbase.Tests/UploadDownloadTests.cs` | Download fix (INT-6) |
 | Added | `tests/Linkbase.Tests/VulnerabilityScannerSourceKindTests.cs` | Field refresh (INT-7) |
