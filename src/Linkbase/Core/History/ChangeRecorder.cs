@@ -156,9 +156,10 @@ public static class ChangeRecorder
                 INSERT INTO justification (kind, note, source_id, source_kind, source_comment, import_batch_id, actor)
                 VALUES (@kind, nullif(@note, ''), @sourceId, @sourceKind, @sourceComment, @batch, @actor) RETURNING id
             )
-            INSERT INTO change_set (justification_id, cause_change_set_id) SELECT id, @cause FROM j RETURNING id
+            INSERT INTO change_set (justification_id, cause_change_set_id, change_count) SELECT id, @cause, @count FROM j RETURNING id
             """, connection, transaction))
         {
+            command.Parameters.Add(new NpgsqlParameter("count", NpgsqlDbType.Integer) { Value = changes.Count });
             command.Parameters.Add(new NpgsqlParameter("kind", NpgsqlDbType.Text) { Value = SnakeCaseEnumConverter<JustificationKind>.ToStore(kind) });
             command.Parameters.Add(new NpgsqlParameter("note", NpgsqlDbType.Text) { Value = (object?)note ?? DBNull.Value });
             command.Parameters.Add(new NpgsqlParameter("sourceId", NpgsqlDbType.Text) { Value = (object?)sourceId ?? DBNull.Value });

@@ -78,7 +78,7 @@ public sealed class HomeRepository(IDbContextFactory<LinkbaseDbContext> contextF
         var recent = await db.ChangeSets.AsNoTracking()
             .OrderByDescending(s => s.Id)
             .Take(hidden.Secured ? take * Looked : take)
-            .Select(s => new RecentChange(s.Id, s.CreatedAt, s.Justification.Kind, s.Justification.Note, db.Changes.Count(c => c.ChangeSetId == s.Id)))
+            .Select(s => new RecentChange(s.Id, s.CreatedAt, s.Justification.Kind, s.Justification.Note, s.ChangeCount))
             .ToListAsync(cancellationToken);
         if (!hidden.Secured)
         {
@@ -86,7 +86,8 @@ public sealed class HomeRepository(IDbContextFactory<LinkbaseDbContext> contextF
         }
 
         // Only what touched something the viewer can see, counting only that. A reason was written about the whole change, so
-        // it is left out when part of the change is hidden from them.
+        // it is left out when part of the change is hidden from them. The row policy keeps hidden changes from being read at
+        // all, so the whole is the count the change set keeps.
         var ids = recent.Select(s => s.ChangeSetId).ToList();
         var changes = await db.Changes.AsNoTracking().Where(c => ids.Contains(c.ChangeSetId)).ToListAsync(cancellationToken);
         var visible = (await HistoryRepository.SecureAsync(db, hidden, changes, cancellationToken))

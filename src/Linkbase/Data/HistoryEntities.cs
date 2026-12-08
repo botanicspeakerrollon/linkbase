@@ -61,6 +61,10 @@ public class ChangeSet
     public Justification Justification { get; set; } = null!;
     public long? CauseChangeSetId { get; set; }
     public ChangeSet? Cause { get; set; }
+
+    // How many changes it has. With row security on, a viewer reads only those about what they can see, so this is how code
+    // tells that part of a change set is hidden from them (Home leaves out its reason, a revert is refused).
+    public int ChangeCount { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
 

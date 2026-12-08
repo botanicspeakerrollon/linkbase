@@ -48,6 +48,7 @@ public static class RowSecurity
         ["refresh_state"] = ViewerAccess.Policy,
         ["upload_log"] = ViewerAccess.Policy,
         ["upload_content"] = ViewerAccess.Policy,
+        ["change"] = ViewerAccess.Policy, // entries about the model or an import point at no record: filtered in code
         ["graph_nodes"] = ViewerAccess.Policy,
         ["graph_edges"] = ViewerAccess.Policy,
 
@@ -58,7 +59,6 @@ public static class RowSecurity
         ["link_definition"] = ViewerAccess.Definitions, // its link counts cover every link: filtered in code
         ["model_setting"] = ViewerAccess.Definitions,
 
-        ["change"] = ViewerAccess.FilteredInCode,
         ["change_set"] = ViewerAccess.FilteredInCode,
         ["justification"] = ViewerAccess.FilteredInCode,
         ["import_batch"] = ViewerAccess.FilteredInCode,
@@ -76,6 +76,12 @@ public static class RowSecurity
         ["refresh_definition_state"] = ViewerAccess.None,
         ["user_model"] = ViewerAccess.None,
     };
+
+    // The kinds of history entry that point at no record or link. Every other kind is shown only with what it points at, so a
+    // kind added later is hidden until it is listed here or the policy learns where it points.
+    public static readonly IReadOnlySet<ChangeEntityKind> ChangesAboutNoRecord = new HashSet<ChangeEntityKind> { ChangeEntityKind.Definition, ChangeEntityKind.ImportBatch };
+
+    private static string NoRecordKinds => string.Join(", ", ChangesAboutNoRecord.Select(k => $"'{SnakeCaseEnumConverter<ChangeEntityKind>.ToStore(k)}'").Order(StringComparer.Ordinal));
 
     // Takes everything back first, so a database secured before a table was listed as closed ends up the same as a new one.
     private static string GrantScript => string.Join('\n', new[]
@@ -217,6 +223,22 @@ public static class RowSecurity
           using (exists (select 1 from upload_log l where l.id = upload_id))
           with check (exists (select 1 from upload_log l where l.id = upload_id));
 
+        -- A history entry about a record or link is visible only with it: the record, or the link, whose own policy needs both
+        -- its ends. One about something since deleted can't be checked, so it is hidden, as HistoryRepository hides it. Entries
+        -- about the model or an import point at no record and are filtered in code. Any entry may be added, because a deletion's
+        -- is written after the record has gone (with no RETURNING, so the read policy isn't applied to it). With no policy for
+        -- them, none is changed or removed.
+        drop policy if exists linkbase_change_select on change;
+        drop policy if exists linkbase_change_insert on change;
+        create policy linkbase_change_select on change for select to {{AppRole}}
+          using (case
+                   when change.entity_kind in ({{NoRecordKinds}}) then true
+                   when change.rel_type is null then exists (select 1 from node n where n.id = change.entity_id)
+                   else exists (select 1 from node_link l
+                                where l.source_id = change.entity_id and l.rel_type = change.rel_type and l.target_id = change.related_id)
+                 end);
+        create policy linkbase_change_insert on change for insert to {{AppRole}} with check (true);
+
         {{PropertyLabelPolicies}}
 
         alter view graph_nodes set (security_invoker = true);
@@ -228,9 +250,13 @@ public static class RowSecurity
         alter table refresh_state enable row level security;
         alter table upload_log enable row level security;
         alter table upload_content enable row level security;
+        alter table change enable row level security;
         """;
 
     private static readonly string DisableScript = """
+        alter table change disable row level security;
+        drop policy if exists linkbase_change_select on change;
+        drop policy if exists linkbase_change_insert on change;
         alter table upload_content disable row level security;
         alter table upload_log disable row level security;
         alter table refresh_state disable row level security;

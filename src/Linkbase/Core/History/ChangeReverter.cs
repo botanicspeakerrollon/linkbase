@@ -18,6 +18,9 @@ public sealed class ChangeReverter(IDbContextFactory<LinkbaseDbContext> contextF
 
     private const string Masked = "This change includes a value you can't see, so you can't revert it.";
 
+    // With row security on, the trail's entries about what a person can't see, or about something since deleted, can't be read.
+    private const string Hidden = "Part of this change is about something you can't see, or something since deleted, so it can't be reverted automatically.";
+
     // The trail keeps what was deleted but not the labels it had, so bringing it back could open it to more people.
     private const string Labelled = "What was deleted had a security label, which the history doesn't keep, so it can't be brought back automatically. Add it again and label it.";
 
@@ -26,7 +29,7 @@ public sealed class ChangeReverter(IDbContextFactory<LinkbaseDbContext> contextF
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var set = await db.ChangeSets.AsNoTracking().Where(s => s.Id == changeSetId)
-            .Select(s => new { s.Justification.Kind }).SingleOrDefaultAsync(cancellationToken)
+            .Select(s => new { s.Justification.Kind, s.ChangeCount }).SingleOrDefaultAsync(cancellationToken)
             ?? throw new LinkbaseValidationException("There's no such change.");
         if (set.Kind != JustificationKind.Manual)
         {
@@ -40,6 +43,11 @@ public sealed class ChangeReverter(IDbContextFactory<LinkbaseDbContext> contextF
         }
 
         var changes = await db.Changes.AsNoTracking().Where(c => c.ChangeSetId == changeSetId).OrderBy(c => c.Id).ToListAsync(cancellationToken);
+        if (changes.Count < set.ChangeCount)
+        {
+            throw new LinkbaseValidationException(Hidden);
+        }
+
         var reason = new ChangeReason($"Reverted change #{changeSetId}" + (string.IsNullOrWhiteSpace(note) ? "" : $": {Clip(note.Trim())}"));
         var nodes = changes.Where(c => c.EntityKind == ChangeEntityKind.Node).ToList();
         var links = changes.Where(c => c.EntityKind == ChangeEntityKind.Link).ToList();

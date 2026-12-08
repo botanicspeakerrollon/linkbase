@@ -233,6 +233,10 @@ namespace Linkbase.Data.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("cause_change_set_id");
 
+                    b.Property<int>("ChangeCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("change_count");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
