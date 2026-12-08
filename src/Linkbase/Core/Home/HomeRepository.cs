@@ -47,7 +47,7 @@ public sealed class HomeRepository(IDbContextFactory<LinkbaseDbContext> contextF
 
         var ids = latest.Select(c => c.EntityId).Distinct().ToList();
         var nodes = await db.Nodes.AsNoTracking()
-            .Where(n => ids.Contains(n.Id) && n.UserId == AppUser.DefaultId)
+            .Where(n => ids.Contains(n.Id))
             .Select(n => new { n.Id, n.Type, n.Key, n.Name })
             .ToDictionaryAsync(n => n.Id, cancellationToken);
 
@@ -65,7 +65,6 @@ public sealed class HomeRepository(IDbContextFactory<LinkbaseDbContext> contextF
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         return await (await ImportAccess.ReadableAsync(db, users, cancellationToken))
-            .Where(b => b.UserId == AppUser.DefaultId)
             .OrderByDescending(b => b.CreatedAt).ThenByDescending(b => b.Id)
             .Take(take)
             .Select(b => new RecentImport(b.Id, b.Source, b.SourceUrl, b.Status, b.CreatedAt))
@@ -108,13 +107,12 @@ public sealed class HomeRepository(IDbContextFactory<LinkbaseDbContext> contextF
         var local = time.ToLocal(now);
         var first = new DateTime(local.Year, local.Month, 1, 0, 0, 0, DateTimeKind.Unspecified).AddMonths(1 - months);
         var from = new DateTimeOffset(first, zone.GetUtcOffset(first)).ToUniversalTime();
-        var user = AppUser.DefaultId;
         var zoneName = time.SqlZone();
         var rows = await db.Database.SqlQuery<MonthRow>(
             $"""
             SELECT date_trunc('month', created_at AT TIME ZONE {zoneName}) AS "Month", count(*)::int AS "Count"
             FROM node
-            WHERE user_id = {user} AND created_at >= {from}
+            WHERE created_at >= {from}
             GROUP BY 1
             """).ToListAsync(cancellationToken);
         var counts = rows.ToDictionary(r => (r.Month.Year, r.Month.Month), r => r.Count);

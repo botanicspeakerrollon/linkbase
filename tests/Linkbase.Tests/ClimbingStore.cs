@@ -36,7 +36,6 @@ internal static class ClimbingStore
         var added = names.Select((name, i) => new Node
         {
             Id = $"{type.ToLowerInvariant()}:{last + 1 + i}",
-            UserId = AppUser.DefaultId,
             Type = type,
             Key = (last + 1 + i).ToString(System.Globalization.CultureInfo.InvariantCulture),
             Name = name,

@@ -222,14 +222,14 @@ public sealed class ModelLoader(IDbContextFactory<LinkbaseDbContext> contextFact
             await labels.Validate(session.Connection, session.Transaction, session.Token);
             var count = await Guard($"{type.Name} from {typeSource.File}", () => session.RunAsync(
                 $"""
-                INSERT INTO node (id, user_id, type, key, name, props{labels.Columns})
-                SELECT lower(@type) || ':' || {key}, @user, @type, {key}, coalesce(nullif({name}, ''), {key}),
+                INSERT INTO node (id, type, key, name, props{labels.Columns})
+                SELECT lower(@type) || ':' || {key}, @type, {key}, coalesce(nullif({name}, ''), {key}),
                        {Props(type.Fields, columns, typeSource.File)}{labels.Select}
                 FROM staging
                 WHERE nullif({key}, '') IS NOT NULL
                 ON CONFLICT (id) DO NOTHING
                 """,
-                [("type", type.Name, NpgsqlDbType.Text), ("user", AppUser.DefaultId, NpgsqlDbType.Bigint), .. labels.Parameters]));
+                [("type", type.Name, NpgsqlDbType.Text), .. labels.Parameters]));
             await session.RunAsync("DROP TABLE staging");
             await session.Output.WriteLineAsync($"{type.Name}: {count:N0} from {typeSource.File}");
             nodes += count;

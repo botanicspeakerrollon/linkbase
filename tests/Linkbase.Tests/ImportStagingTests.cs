@@ -142,7 +142,7 @@ public sealed class ImportStagingTests(PostgresFixture fixture) : IDisposable, I
         long loaded;
         await using (var db = factory.CreateDbContext())
         {
-            var batch = new ImportBatch { UserId = AppUser.DefaultId, Source = "elsewhere", Status = ImportStatus.Committed, RawPayload = "[]" };
+            var batch = new ImportBatch { Source = "elsewhere", Status = ImportStatus.Committed, RawPayload = "[]" };
             db.ImportBatches.Add(batch);
             await db.SaveChangesAsync();
             loaded = batch.Id;

@@ -31,7 +31,6 @@ public sealed class DerivedRecordWriter(IDbContextFactory<LinkbaseDbContext> con
         var nodes = records.Select(r => new Node
         {
             Id = prefix + r.Key,
-            UserId = AppUser.DefaultId,
             Type = type,
             Key = r.Key,
             Name = RecordRepository.Name(new RecordInput(r.Name, r.Values)),

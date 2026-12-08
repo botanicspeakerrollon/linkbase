@@ -117,8 +117,8 @@ public sealed partial class ImportStagingService
         var labels = await db.DefaultLabels.RowsAsync(db, chosen, cancellationToken);
         var records = await ExecuteAsync(connection, transaction,
             """
-            INSERT INTO node (id, user_id, type, key, name, props, import_batch_id, label_level, label_any, label_all)
-            SELECT s.source_id, @user, s.type, s.key, s.name, s.props, @batch,
+            INSERT INTO node (id, type, key, name, props, import_batch_id, label_level, label_any, label_all)
+            SELECT s.source_id, s.type, s.key, s.name, s.props, @batch,
                    coalesce(d.level, @level), coalesce(d.any_values, @any), coalesce(d.all_values, @all)
             FROM staged_item s
             LEFT JOIN jsonb_to_recordset(@labels) AS d(type text, level smallint, any_values text[], all_values text[]) ON d.type = s.type
@@ -126,7 +126,6 @@ public sealed partial class ImportStagingService
             ORDER BY s.id
             ON CONFLICT DO NOTHING
             """,
-            ("user", AppUser.DefaultId, NpgsqlDbType.Bigint),
             ("batch", batchId, NpgsqlDbType.Bigint),
             ("labels", labels.Types, NpgsqlDbType.Jsonb),
             ("level", labels.Other.Level, NpgsqlDbType.Smallint),

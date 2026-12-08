@@ -135,8 +135,8 @@ public sealed class DefaultLabelsTests(PostgresFixture fixture) : IClassFixture<
         await using var transaction = await connection.BeginTransactionAsync();
         await using (var insert = new NpgsqlCommand(
             """
-            INSERT INTO import_batch (id, user_id, source, status, created_at, updated_at) VALUES (9000, 1, 'manual', 'committed', now(), now());
-            INSERT INTO node (id, user_id, type, key, name, props, import_batch_id) VALUES ('project:copied', 1, 'Project', 'copied', 'Copied', '{}', 9000);
+            INSERT INTO import_batch (id, source, status, created_at, updated_at) VALUES (9000, 'manual', 'committed', now(), now());
+            INSERT INTO node (id, type, key, name, props, import_batch_id) VALUES ('project:copied', 'Project', 'copied', 'Copied', '{}', 9000);
             INSERT INTO node_link (source_id, rel_type, target_id, import_batch_id)
             SELECT id, 'WORKS_ON', 'project:copied', 9000 FROM node WHERE type = 'Person' ORDER BY id LIMIT 1;
             """, connection, transaction))

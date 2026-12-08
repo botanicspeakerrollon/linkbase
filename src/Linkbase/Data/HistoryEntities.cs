@@ -45,8 +45,6 @@ public class Justification
     public string? SourceComment { get; set; }
     public long? ImportBatchId { get; set; }
     public ImportBatch? ImportBatch { get; set; }
-    public long UserId { get; set; }
-    public AppUser User { get; set; } = null!;
 
     // Who signed in and made the change: the id the model's security grants name (CurrentUser.Id). Null for a change nobody was
     // identified for, such as one made before sign-in was set up, a model load, or a deployment with no sign-in.

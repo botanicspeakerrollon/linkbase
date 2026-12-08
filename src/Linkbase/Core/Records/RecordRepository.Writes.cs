@@ -71,7 +71,6 @@ public sealed partial class RecordRepository
         db.Nodes.Add(new Node
         {
             Id = id,
-            UserId = AppUser.DefaultId,
             Type = type,
             Key = key,
             Name = name,
@@ -97,7 +96,7 @@ public sealed partial class RecordRepository
     {
         var ids = requested.Select(l => l.TargetId).Distinct().ToList();
         var targets = await db.Nodes.AsNoTracking()
-            .Where(n => ids.Contains(n.Id) && n.UserId == AppUser.DefaultId)
+            .Where(n => ids.Contains(n.Id))
             .Select(n => new { n.Id, n.Type, n.NodeType.Owner })
             .ToListAsync(cancellationToken);
         if (targets.FirstOrDefault(t => t.Owner is not null) is { } derived)
@@ -152,7 +151,7 @@ public sealed partial class RecordRepository
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var settings = await ChangeRecorder.SettingsAsync(db, cancellationToken);
         var kept = ChangeRecorder.Check(settings, reason);
-        var node = await db.Nodes.SingleOrDefaultAsync(n => n.Id == id && n.UserId == AppUser.DefaultId, cancellationToken)
+        var node = await db.Nodes.SingleOrDefaultAsync(n => n.Id == id, cancellationToken)
             ?? throw new LinkbaseValidationException("This record no longer exists.");
         var definition = await TypeAsync(node.Type, cancellationToken) ?? throw new LinkbaseValidationException($"There's no type called {node.Type}.");
         RefuseDerived(definition);
@@ -181,7 +180,7 @@ public sealed partial class RecordRepository
         var settings = await ChangeRecorder.SettingsAsync(db, cancellationToken);
         var kept = ChangeRecorder.Check(settings, reason);
         var node = await db.Nodes.AsNoTracking()
-            .Where(n => n.Id == id && n.UserId == AppUser.DefaultId)
+            .Where(n => n.Id == id)
             .Select(n => new { n.Type, n.Name, n.Props, n.NodeType.Owner })
             .SingleOrDefaultAsync(cancellationToken);
         if (node is null)
@@ -251,8 +250,8 @@ public sealed partial class RecordRepository
             logged.AddRange(refs.Select(r => new PendingChange(
                 ChangeEntityKind.ExternalRef, id, ChangeOp.Delete, r.Source, OldValue: r.ExternalId)));
 
-            await ExternalRefRepository.RemoveForNodesAsync(db, db.Nodes.Where(n => n.Id == id && n.UserId == AppUser.DefaultId).Select(n => n.Id), cancellationToken);
-            await db.Nodes.Where(n => n.Id == id && n.UserId == AppUser.DefaultId).ExecuteDeleteAsync(cancellationToken);
+            await ExternalRefRepository.RemoveForNodesAsync(db, db.Nodes.Where(n => n.Id == id).Select(n => n.Id), cancellationToken);
+            await db.Nodes.Where(n => n.Id == id).ExecuteDeleteAsync(cancellationToken);
             changeSet = await ChangeRecorder.WriteAsync(db, settings, JustificationKind.Manual, kept, logged, actor: await users.IdAsync(cancellationToken), cancellationToken: cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
@@ -275,7 +274,7 @@ public sealed partial class RecordRepository
         var settings = await ChangeRecorder.SettingsAsync(db, cancellationToken);
         var kept = ChangeRecorder.Check(settings, reason);
         var ends = await db.Nodes.AsNoTracking()
-            .Where(n => (n.Id == sourceId || n.Id == targetId) && n.UserId == AppUser.DefaultId)
+            .Where(n => n.Id == sourceId || n.Id == targetId)
             .Select(n => new { n.Id, n.Type, n.NodeType.Owner })
             .ToListAsync(cancellationToken);
         var source = ends.FirstOrDefault(e => e.Id == sourceId) ?? throw new LinkbaseValidationException("One end of the link no longer exists.");

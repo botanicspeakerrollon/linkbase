@@ -100,7 +100,6 @@ public sealed class TraceRepository(IDbContextFactory<LinkbaseDbContext> context
                        count(*) OVER (PARTITION BY h.parent) AS total
                 FROM hits h
                 JOIN graph_nodes n ON n.node_id = h.child
-                WHERE n.user_id = @user
             )
             SELECT j.parent AS "ParentId", j.child AS "NodeId", j.label AS "Label", j.name AS "Name", j.rel_type AS "RelType",
                    j.outgoing AS "Outgoing", j.total AS "Total", f.cnt AS "Further"
@@ -118,7 +117,6 @@ public sealed class TraceRepository(IDbContextFactory<LinkbaseDbContext> context
             sql,
             parents,
             rels,
-            new NpgsqlParameter("user", NpgsqlDbType.Bigint) { Value = AppUser.DefaultId },
             new NpgsqlParameter("skip", NpgsqlDbType.Integer) { Value = Math.Max(0, skip) },
             new NpgsqlParameter("limit", NpgsqlDbType.Integer) { Value = Math.Max(1, limit) }).ToListAsync(cancellationToken);
 

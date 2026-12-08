@@ -31,7 +31,7 @@ public sealed class PathRepository(IDbContextFactory<LinkbaseDbContext> contextF
     public async Task<PathResult> ShortestPathAsync(string fromId, string toId, int maxHops = DefaultMaxHops, CancellationToken cancellationToken = default)
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
-        var found = await db.Nodes.AsNoTracking().Where(n => (n.Id == fromId || n.Id == toId) && n.UserId == AppUser.DefaultId).Select(n => n.Id).ToListAsync(cancellationToken);
+        var found = await db.Nodes.AsNoTracking().Where(n => n.Id == fromId || n.Id == toId).Select(n => n.Id).ToListAsync(cancellationToken);
         if (!found.Contains(fromId) || !found.Contains(toId))
         {
             throw new LinkbaseValidationException("One of the records no longer exists.");

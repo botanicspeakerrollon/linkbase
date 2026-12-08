@@ -15,7 +15,7 @@ public sealed partial class ImportStagingService
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var batch = await (await ImportAccess.ReadableAsync(db, users, cancellationToken))
-            .Where(b => b.Id == batchId && b.UserId == AppUser.DefaultId)
+            .Where(b => b.Id == batchId)
             .Select(b => new { b.Id, b.Source, b.RawPayload, b.Status, b.CreatedAt })
             .SingleOrDefaultAsync(cancellationToken);
         if (batch is null)
@@ -40,7 +40,7 @@ public sealed partial class ImportStagingService
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var batches = await (await ImportAccess.ReadableAsync(db, users, cancellationToken))
-            .Where(b => EF.Functions.JsonContains(b.RawPayload!, StagedPayload) && b.UserId == AppUser.DefaultId)
+            .Where(b => EF.Functions.JsonContains(b.RawPayload!, StagedPayload))
             .OrderByDescending(b => b.Id)
             .Take(count)
             .Select(b => new { b.Id, b.Source, b.RawPayload, b.Status, b.CreatedAt })
@@ -201,7 +201,7 @@ public sealed partial class ImportStagingService
     private async Task<ImportBatch> EnsureStagedAsync(LinkbaseDbContext db, long batchId, CancellationToken cancellationToken)
     {
         var batch = await (await ImportAccess.ReadableAsync(db, users, cancellationToken))
-            .SingleOrDefaultAsync(b => b.Id == batchId && b.UserId == AppUser.DefaultId, cancellationToken)
+            .SingleOrDefaultAsync(b => b.Id == batchId, cancellationToken)
             ?? throw new LinkbaseValidationException("There's no such import.");
         return batch.Status == ImportStatus.Staged ? batch : throw new LinkbaseValidationException("This import has already been committed or discarded.");
     }

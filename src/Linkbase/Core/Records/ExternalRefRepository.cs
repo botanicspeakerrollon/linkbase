@@ -35,7 +35,7 @@ public sealed class ExternalRefRepository(IDbContextFactory<LinkbaseDbContext> c
         externalId = string.IsNullOrWhiteSpace(externalId) ? throw new LinkbaseValidationException("An external id can't be empty.") : externalId.Trim();
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var type = await db.Nodes.AsNoTracking()
-            .Where(n => n.Id == nodeId && n.UserId == AppUser.DefaultId)
+            .Where(n => n.Id == nodeId)
             .Select(n => n.Type)
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new LinkbaseValidationException("This record no longer exists.");

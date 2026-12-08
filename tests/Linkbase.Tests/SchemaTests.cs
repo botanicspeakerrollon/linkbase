@@ -8,8 +8,6 @@ namespace Linkbase.Tests;
 [Trait("Category", "Database")]
 public class SchemaTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 {
-    private const long DefaultUserId = 1;
-
     private static string Unique(string name) => $"{name} {Guid.NewGuid():N}";
 
     // SaveChanges wraps the Postgres error in a DbUpdateException; ExecuteDelete throws it directly.
@@ -19,14 +17,6 @@ public class SchemaTests(PostgresFixture fixture) : IClassFixture<PostgresFixtur
         var postgresException = exception as PostgresException ?? exception?.InnerException as PostgresException;
         Assert.NotNull(postgresException);
         Assert.Equal(constraint, postgresException.ConstraintName);
-    }
-
-    [Fact]
-    public async Task Migration_seeds_the_single_user()
-    {
-        await using var db = fixture.CreateContext();
-        var user = await db.Users.AsNoTracking().SingleAsync(u => u.Id == DefaultUserId);
-        Assert.False(string.IsNullOrWhiteSpace(user.DisplayName));
     }
 
     [Fact]

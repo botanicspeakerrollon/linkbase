@@ -378,7 +378,7 @@ public sealed class ModelExtractionServiceTests(PostgresFixture fixture) : IClas
             [new ExtractedRecord("Client", "Acme Co", [])], []));
         await using (var db = factory.CreateDbContext())
         {
-            db.Nodes.Add(new Node { Id = "client:acme-co", UserId = AppUser.DefaultId, Type = "Client", Key = "acme-co", Name = "Zebra Holdings", Props = "{}" });
+            db.Nodes.Add(new Node { Id = "client:acme-co", Type = "Client", Key = "acme-co", Name = "Zebra Holdings", Props = "{}" });
             await db.SaveChangesAsync();
         }
 

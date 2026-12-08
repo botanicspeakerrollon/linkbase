@@ -59,7 +59,6 @@ public sealed class TimelineRepository(IDbContextFactory<LinkbaseDbContext> cont
             return new TimelineData([], [], 0, 0);
         }
 
-        var user = AppUser.DefaultId;
         var low = from ?? "";
         var high = to ?? "9999-99-99";
         var limit = EntryLimit;
@@ -67,38 +66,38 @@ public sealed class TimelineRepository(IDbContextFactory<LinkbaseDbContext> cont
 
         // A date a record's own label hides is read as no date, so the viewer can't tell it from a record that has none.
         var source = hidden.HasOverrides
-            ? $"(SELECT id, key, name, user_id, type, props - {Security.PropertyLabelSql.FailingKeys("id")} AS props FROM node)"
+            ? $"(SELECT id, key, name, type, props - {Security.PropertyLabelSql.FailingKeys("id")} AS props FROM node)"
             : "node";
         var entriesSql = $$"""
             SELECT n.id AS "Id", n.key AS "Key", n.name AS "Name", n.props ->> {0} AS "Date"
             FROM {{source}} n
-            WHERE n.user_id = {1} AND n.type = {2}
+            WHERE n.type = {1}
               AND n.props ->> {0} ~ '^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$'
-              AND n.props ->> {0} >= {3} AND n.props ->> {0} <= {4}
+              AND n.props ->> {0} >= {2} AND n.props ->> {0} <= {3}
             ORDER BY n.props ->> {0} DESC, n.name, n.id
-            LIMIT {5}
+            LIMIT {4}
             """;
-        var entries = await db.Database.SqlQueryRaw<EntryRow>(entriesSql, field, user, type, low, high, limit, months).ToListAsync(cancellationToken);
+        var entries = await db.Database.SqlQueryRaw<EntryRow>(entriesSql, field, type, low, high, limit, months).ToListAsync(cancellationToken);
 
         var perMonthSql = $$"""
             SELECT substr(n.props ->> {0}, 1, 7) AS "Month", count(*)::int AS "Count"
             FROM {{source}} n
-            WHERE n.user_id = {1} AND n.type = {2}
+            WHERE n.type = {1}
               AND n.props ->> {0} ~ '^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$'
-              AND n.props ->> {0} >= {3} AND n.props ->> {0} <= {4}
+              AND n.props ->> {0} >= {2} AND n.props ->> {0} <= {3}
             GROUP BY 1
             ORDER BY 1 DESC
-            LIMIT {6}
+            LIMIT {5}
             """;
-        var perMonth = await db.Database.SqlQueryRaw<MonthRow>(perMonthSql, field, user, type, low, high, limit, months).ToListAsync(cancellationToken);
+        var perMonth = await db.Database.SqlQueryRaw<MonthRow>(perMonthSql, field, type, low, high, limit, months).ToListAsync(cancellationToken);
 
         var undatedSql = $$"""
             SELECT count(*)::int AS "Value"
             FROM {{source}} n
-            WHERE n.user_id = {1} AND n.type = {2}
+            WHERE n.type = {1}
               AND (n.props ->> {0} IS NULL OR NOT n.props ->> {0} ~ '^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$')
             """;
-        var undated = await db.Database.SqlQueryRaw<int>(undatedSql, field, user, type, low, high, limit, months).SingleAsync(cancellationToken);
+        var undated = await db.Database.SqlQueryRaw<int>(undatedSql, field, type, low, high, limit, months).SingleAsync(cancellationToken);
 
         return new TimelineData(
             entries.Select(e => new { Row = e, Parsed = DateOnly.TryParseExact(e.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : (DateOnly?)null })

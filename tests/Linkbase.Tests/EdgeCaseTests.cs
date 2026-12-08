@@ -68,7 +68,7 @@ public class ContextEdgeCaseTests(PostgresFixture fixture) : IClassFixture<Postg
     public void Saving_synchronously_stamps_timestamps_too()
     {
         using var db = fixture.CreateContext();
-        var batch = new ImportBatch { UserId = AppUser.DefaultId, Source = DataSources.Csv, Status = ImportStatus.Staged };
+        var batch = new ImportBatch { Source = DataSources.Csv, Status = ImportStatus.Staged };
         db.ImportBatches.Add(batch);
 
         db.SaveChanges();

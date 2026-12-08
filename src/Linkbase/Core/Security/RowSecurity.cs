@@ -71,7 +71,6 @@ public static class RowSecurity
         ["__EFMigrationsHistory"] = ViewerAccess.ReadOnly,
 
         ["api_key"] = ViewerAccess.None,
-        ["app_user"] = ViewerAccess.None,
         ["data_protection_key"] = ViewerAccess.None,
         ["hook_position"] = ViewerAccess.None,
         ["refresh_definition_state"] = ViewerAccess.None,

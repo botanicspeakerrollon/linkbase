@@ -29,7 +29,6 @@ public sealed class CleanupRepository(IDbContextFactory<LinkbaseDbContext> conte
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var kept = await KeptTypesAsync(db, type, cancellationToken);
-        var user = AppUser.DefaultId;
         var limit = GroupLimit + 1;
         var rows = await db.Database.SqlQuery<DuplicateRow>(
             $"""
@@ -39,13 +38,13 @@ public sealed class CleanupRepository(IDbContextFactory<LinkbaseDbContext> conte
             FROM (
                 SELECT type, lower(regexp_replace(btrim(name), '\s+', ' ', 'g')) AS norm
                 FROM node
-                WHERE user_id = {user} AND type = ANY({kept})
+                WHERE type = ANY({kept})
                 GROUP BY 1, 2
                 HAVING count(*) > 1
                 ORDER BY count(*) DESC, 1, 2
                 LIMIT {limit}
             ) d
-            JOIN node n ON n.type = d.type AND lower(regexp_replace(btrim(n.name), '\s+', ' ', 'g')) = d.norm AND n.user_id = {user}
+            JOIN node n ON n.type = d.type AND lower(regexp_replace(btrim(n.name), '\s+', ' ', 'g')) = d.norm
             ORDER BY d.type, d.norm, n.created_at, n.id
             """).ToListAsync(cancellationToken);
 
@@ -61,13 +60,12 @@ public sealed class CleanupRepository(IDbContextFactory<LinkbaseDbContext> conte
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var kept = await KeptTypesAsync(db, type, cancellationToken);
-        var user = AppUser.DefaultId;
         var limit = ItemLimit + 1;
         var rows = await db.Database.SqlQuery<RecordRow>(
             $"""
             SELECT n.id AS "Id", n.type AS "Type", n.key AS "Key", n.name AS "Name"
             FROM node n
-            WHERE n.user_id = {user} AND n.type = ANY({kept})
+            WHERE n.type = ANY({kept})
               AND NOT EXISTS (SELECT 1 FROM node_link l WHERE l.source_id = n.id)
               AND NOT EXISTS (SELECT 1 FROM node_link l WHERE l.target_id = n.id)
             ORDER BY n.type, n.name, n.id
@@ -82,7 +80,6 @@ public sealed class CleanupRepository(IDbContextFactory<LinkbaseDbContext> conte
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var kept = await KeptTypesAsync(db, type, cancellationToken);
-        var user = AppUser.DefaultId;
         var issues = new List<CleanupIssue>();
 
         // A field the viewer can't see isn't reported, because saying a record lacks it would say it has no value.
@@ -103,20 +100,20 @@ public sealed class CleanupRepository(IDbContextFactory<LinkbaseDbContext> conte
             }
 
             // A value a record's own label hides isn't reported either, because saying it is missing would say it has no value.
-            var overridden = hidden.HasOverrides ? $"AND NOT ({Security.PropertyLabelSql.Fails("n.id", "{1}")})" : "";
+            var overridden = hidden.HasOverrides ? $"AND NOT ({Security.PropertyLabelSql.Fails("n.id", "{0}")})" : "";
             var sql = $$"""
                 SELECT n.id AS "Id", n.type AS "Type", n.key AS "Key", n.name AS "Name"
                 FROM node n
-                WHERE n.user_id = {0} AND n.type = {2}
-                  AND (n.props -> {1} IS NULL
-                       OR jsonb_typeof(n.props -> {1}) = 'null'
-                       OR n.props -> {1} = '[]'::jsonb
-                       OR n.props ->> {1} = '')
+                WHERE n.type = {1}
+                  AND (n.props -> {0} IS NULL
+                       OR jsonb_typeof(n.props -> {0}) = 'null'
+                       OR n.props -> {0} = '[]'::jsonb
+                       OR n.props ->> {0} = '')
                   {{overridden}}
                 ORDER BY n.name, n.id
-                LIMIT {3}
+                LIMIT {2}
                 """;
-            var rows = await db.Database.SqlQueryRaw<RecordRow>(sql, user, field.Key, field.NodeTypeName, limit).ToListAsync(cancellationToken);
+            var rows = await db.Database.SqlQueryRaw<RecordRow>(sql, field.Key, field.NodeTypeName, limit).ToListAsync(cancellationToken);
             issues.AddRange(rows.Select(r => new CleanupIssue(r.Id, r.Type, r.Key, r.Name, $"No {field.Key.Replace('_', ' ')}")));
         }
 
@@ -137,7 +134,7 @@ public sealed class CleanupRepository(IDbContextFactory<LinkbaseDbContext> conte
                 $"""
                 SELECT n.id AS "Id", n.type AS "Type", n.key AS "Key", n.name AS "Name"
                 FROM node n
-                WHERE n.user_id = {user} AND n.type = {link.SourceType}
+                WHERE n.type = {link.SourceType}
                   AND NOT EXISTS (
                       SELECT 1 FROM node_link l JOIN node o ON o.id = l.target_id
                       WHERE l.source_id = n.id AND l.rel_type = {link.RelType} AND o.type = {link.TargetType})

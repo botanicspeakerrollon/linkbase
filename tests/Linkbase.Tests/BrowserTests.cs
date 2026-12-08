@@ -454,10 +454,10 @@ public sealed class BrowserTests(PostgresFixture fixture) : IAsyncLifetime, ICla
             INSERT INTO field_definition (node_type_name, key, type) VALUES
                 ('Station', 'platforms', 'number'), ('Station', 'opened_date', 'date'), ('Station', 'operator', 'text'), ('Line', 'operator', 'text');
             INSERT INTO link_definition (source_type, rel_type, target_type, links) VALUES ('Line', 'CALLS_AT', 'Station', 2);
-            INSERT INTO node (id, user_id, type, key, name, props) VALUES
-                ('station:1', 1, 'Station', '1', 'Zurich HB', '{"platforms": 26, "opened_date": "1847-08-09", "operator": "SBB"}'),
-                ('station:2', 1, 'Station', '2', 'Bern', '{"platforms": 12, "opened_date": "1858-07-01", "operator": "SBB"}'),
-                ('line:1', 1, 'Line', '1', 'IC1', '{"operator": "SBB"}');
+            INSERT INTO node (id, type, key, name, props) VALUES
+                ('station:1', 'Station', '1', 'Zurich HB', '{"platforms": 26, "opened_date": "1847-08-09", "operator": "SBB"}'),
+                ('station:2', 'Station', '2', 'Bern', '{"platforms": 12, "opened_date": "1858-07-01", "operator": "SBB"}'),
+                ('line:1', 'Line', '1', 'IC1', '{"operator": "SBB"}');
             INSERT INTO node_link (source_id, target_id, rel_type) VALUES ('line:1', 'station:1', 'CALLS_AT'), ('line:1', 'station:2', 'CALLS_AT');
             """);
         var url = await RunningApp.StartAsync(connection);
@@ -533,7 +533,7 @@ public sealed class BrowserTests(PostgresFixture fixture) : IAsyncLifetime, ICla
         var stations = await fixture.CreateModelDatabaseAsync(
             """
             INSERT INTO node_type (name, color, icon, sort_order) VALUES ('Station', '#0f766e', 'Train', 1);
-            INSERT INTO node (id, user_id, type, key, name, props) VALUES ('station:1', 1, 'Station', '1', 'Zurich HB', '{}'), ('station:2', 1, 'Station', '2', 'Bern', '{}');
+            INSERT INTO node (id, type, key, name, props) VALUES ('station:1', 'Station', '1', 'Zurich HB', '{}'), ('station:2', 'Station', '2', 'Bern', '{}');
             """);
         var url = await RunningApp.StartAsync(
             _store.ConnectionString,

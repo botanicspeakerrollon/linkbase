@@ -297,7 +297,7 @@ public static partial class GraphPatternSql
     {
         var Add = ParameterAdder(parameters);
         var from = new StringBuilder("FROM graph_nodes n0");
-        var where = new List<string> { $"n0.user_id = {Add(AppUser.DefaultId, NpgsqlDbType.Bigint)}" };
+        var where = new List<string>();
 
         for (var i = 0; i < pattern.Rels.Count; i++)
         {
@@ -336,7 +336,8 @@ public static partial class GraphPatternSql
             }
         }
 
-        return (from, where);
+        // A pattern with nothing to check matches every node.
+        return (from, where.Count == 0 ? ["true"] : where);
     }
 
     // Conditions on the nodes an expansion adds, as node n0. A condition only applies to types that have that

@@ -99,7 +99,7 @@ public sealed class RecordReader(IDbContextFactory<LinkbaseDbContext> contextFac
         // A record's own labels on properties (overrides) hide values per record, so a read that filters, sorts or searches by value
         // looks at the properties with those removed (`props`), and still has the whole of them (`raw`) to show masks from.
         var masking = policy.HasOverrides && (!string.IsNullOrWhiteSpace(search) || filters.Count > 0 || sort?.Field is { } byField and not ("" or "name" or "key"));
-        var where = new List<string> { $"type = {Add(type, NpgsqlDbType.Text)}", $"user_id = {Add(AppUser.DefaultId, NpgsqlDbType.Bigint)}" };
+        var where = new List<string> { $"type = {Add(type, NpgsqlDbType.Text)}" };
         if (!string.IsNullOrWhiteSpace(search))
         {
             // search_text holds every value, hidden ones too, so a viewer who can't see some searches the visible ones instead.
@@ -114,7 +114,7 @@ public sealed class RecordReader(IDbContextFactory<LinkbaseDbContext> contextFac
         }
 
         var order = OrderSql(definition, sort, Add);
-        var source = masking ? $"(SELECT id, key, name, type, user_id, props AS raw, props - {Linkbase.Core.Security.PropertyLabelSql.FailingKeys("id")} AS props FROM node) node" : "node";
+        var source = masking ? $"(SELECT id, key, name, type, props AS raw, props - {Linkbase.Core.Security.PropertyLabelSql.FailingKeys("id")} AS props FROM node) node" : "node";
         var from = $"FROM {source} WHERE {string.Join(" AND ", where)}";
         var offset = Add(page * pageSize, NpgsqlDbType.Integer);
         var limit = Add(pageSize, NpgsqlDbType.Integer);
@@ -219,7 +219,7 @@ public sealed class RecordReader(IDbContextFactory<LinkbaseDbContext> contextFac
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
         var node = await db.Nodes.AsNoTracking()
-            .Where(n => n.Type == type && n.Key == key && n.UserId == AppUser.DefaultId)
+            .Where(n => n.Type == type && n.Key == key)
             .Select(n => new { n.Id, n.Type, n.Key, n.Name, n.Props, n.CreatedAt, n.UpdatedAt })
             .SingleOrDefaultAsync(cancellationToken);
         if (node is null)
@@ -340,7 +340,7 @@ public sealed class RecordReader(IDbContextFactory<LinkbaseDbContext> contextFac
     public async Task<IReadOnlyList<RecordOption>> FindAsync(string type, string? text, int limit, CancellationToken cancellationToken = default)
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
-        var query = db.Nodes.AsNoTracking().Where(n => n.Type == type && n.UserId == AppUser.DefaultId);
+        var query = db.Nodes.AsNoTracking().Where(n => n.Type == type);
         if (!string.IsNullOrWhiteSpace(text))
         {
             var pattern = $"%{RecordRepository.EscapeLike(text.Trim())}%";

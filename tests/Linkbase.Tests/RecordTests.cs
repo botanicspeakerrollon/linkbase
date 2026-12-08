@@ -142,8 +142,8 @@ public sealed class RecordRepositoryTests(PostgresFixture fixture) : IClassFixtu
             """
             INSERT INTO node_type (name, sort_order) VALUES ('Hub', 1), ('Spoke', 2);
             INSERT INTO link_definition (source_type, rel_type, target_type) VALUES ('Spoke', 'TO', 'Hub');
-            INSERT INTO node (id, user_id, type, key, name, props) VALUES ('hub:1', 1, 'Hub', '1', 'Centre', '{}');
-            INSERT INTO node (id, user_id, type, key, name, props) SELECT 'spoke:' || i, 1, 'Spoke', i::text, 'Spoke ' || lpad(i::text, 2, '0'), '{}' FROM generate_series(1, 30) i;
+            INSERT INTO node (id, type, key, name, props) VALUES ('hub:1', 'Hub', '1', 'Centre', '{}');
+            INSERT INTO node (id, type, key, name, props) SELECT 'spoke:' || i, 'Spoke', i::text, 'Spoke ' || lpad(i::text, 2, '0'), '{}' FROM generate_series(1, 30) i;
             INSERT INTO node_link (source_id, rel_type, target_id) SELECT 'spoke:' || i, 'TO', 'hub:1' FROM generate_series(1, 30) i;
             """));
 
@@ -301,8 +301,8 @@ public sealed class RecordRepositoryTests(PostgresFixture fixture) : IClassFixtu
             """
             INSERT INTO node_type (name, sort_order) VALUES ('Thing', 1);
             INSERT INTO field_definition (node_type_name, key, type) VALUES ('Thing', 'size', 'number'), ('Thing', 'colour', 'text');
-            INSERT INTO node (id, user_id, type, key, name, props, created_at, updated_at)
-            VALUES ('thing:1', 1, 'Thing', '1', 'Old', '{"size": 3, "colour": "red", "legacy": "kept"}', now() - interval '1 day', now() - interval '1 day');
+            INSERT INTO node (id, type, key, name, props, created_at, updated_at)
+            VALUES ('thing:1', 'Thing', '1', 'Old', '{"size": 3, "colour": "red", "legacy": "kept"}', now() - interval '1 day', now() - interval '1 day');
             """));
         var records = new RecordRepository(factory, Linkbase.Core.Records.RecordHooks.None, Linkbase.Core.Security.FieldPolicy.Unrestricted);
 

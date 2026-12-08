@@ -74,10 +74,9 @@ public sealed partial class ImportStagingService(IDbContextFactory<LinkbaseDbCon
 
         long batch;
         await using (var create = new NpgsqlCommand(
-            "INSERT INTO import_batch (user_id, source, status, raw_payload, created_by, created_at, updated_at) VALUES (@user, @source, 'staged', @summary, @createdBy, now(), now()) RETURNING id",
+            "INSERT INTO import_batch (source, status, raw_payload, created_by, created_at, updated_at) VALUES (@source, 'staged', @summary, @createdBy, now(), now()) RETURNING id",
             connection, transaction))
         {
-            create.Parameters.Add(new NpgsqlParameter("user", NpgsqlDbType.Bigint) { Value = AppUser.DefaultId });
             create.Parameters.Add(new NpgsqlParameter("createdBy", NpgsqlDbType.Text) { Value = (object?)await users.IdAsync(cancellationToken) ?? DBNull.Value });
             create.Parameters.Add(new NpgsqlParameter("source", NpgsqlDbType.Text) { Value = request.Source });
             create.Parameters.Add(new NpgsqlParameter("summary", NpgsqlDbType.Jsonb) { Value = summary.ToJsonString() });
