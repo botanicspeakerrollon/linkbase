@@ -16,6 +16,9 @@ namespace Linkbase.Core.CsvImport;
 
 public sealed partial class CsvImportService
 {
+    // A cell trimmed, or empty when the row is shorter than the column asked for.
+    private static string Cell(CsvReader reader, int index) => reader.GetField(index)?.Trim() ?? "";
+
     private static CsvReader Open(string path) =>
         new(new StreamReader(path, detectEncodingFromByteOrderMarks: true), new CsvConfiguration(CultureInfo.InvariantCulture)
         {

@@ -69,7 +69,7 @@ public sealed partial class CsvImportService
             rows++;
             if (preview.Count < PreviewRows)
             {
-                preview.Add(headers.Select((_, i) => reader.GetField(i)?.Trim() ?? "").ToList());
+                preview.Add(headers.Select((_, i) => Cell(reader, i)).ToList());
             }
 
             if (rows > GuessRows)
@@ -79,7 +79,7 @@ public sealed partial class CsvImportService
 
             for (var i = 0; i < headers.Length; i++)
             {
-                var value = reader.GetField(i)?.Trim() ?? "";
+                var value = Cell(reader, i);
                 if (value.Length > 0)
                 {
                     values[i].Add(value);

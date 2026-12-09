@@ -154,7 +154,7 @@ public sealed partial class CsvImportService
                 }
                 else
                 {
-                    key = reader.GetField(mapping.KeyColumn)?.Trim() ?? "";
+                    key = Cell(reader, mapping.KeyColumn);
                     if (key.Length == 0)
                     {
                         empty++;
@@ -175,7 +175,7 @@ public sealed partial class CsvImportService
                 foreach (var field in mapping.Fields)
                 {
                     // A list of nothing, such as "|", is no value, like an empty cell.
-                    var text = reader.GetField(field.Column)?.Trim() ?? "";
+                    var text = Cell(reader, field.Column);
                     var several = many.TryGetValue(field.Key, out var elementType);
                     if (text.Length == 0 || ((several || field.Type == FieldType.List) && FieldValues.SplitList(text, FieldValues.ListSeparator).Count == 0))
                     {
@@ -313,7 +313,7 @@ public sealed partial class CsvImportService
                     m => (string?)(attributes.First(a => a.Key == m.Key).IsMany
                         ? reader.GetField(m.Column)?.Replace('|', '\n')
                         : reader.GetField(m.Column)));
-                rows.Add((line, reader.GetField(mapping.FromColumn)?.Trim() ?? "", reader.GetField(mapping.ToColumn)?.Trim() ?? "", values));
+                rows.Add((line, Cell(reader, mapping.FromColumn), Cell(reader, mapping.ToColumn), values));
             }
         }
 
