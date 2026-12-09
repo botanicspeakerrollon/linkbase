@@ -48,7 +48,7 @@ docker run -d --name linkbase-load-app --network "$NETWORK" -p 127.0.0.1:8081:80
   -e "ConnectionStrings__LinkbaseCode=Host=loaddb;Database=linkbase_code;Username=linkbase;Password=demo-only" \
   -e "ConnectionStrings__ArchiMate=Host=loaddb;Database=archimate;Username=linkbase;Password=demo-only;Maximum Pool Size=$POOL" \
   "$IMAGE" >/dev/null
-until curl -s -o /dev/null http://127.0.0.1:8081/signin; do sleep 1; done
+until curl -s http://127.0.0.1:8081/signin >/dev/null; do sleep 1; done
 
 echo "Ready on http://127.0.0.1:8081 (database CPUs: $DB_CPUS, app CPUs: $APP_CPUS, pool: $POOL, max connections: $MAX_CONNECTIONS)."
 echo "Which queries cost the most after a run:"
