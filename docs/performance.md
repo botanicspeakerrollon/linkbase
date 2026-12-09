@@ -190,8 +190,8 @@ ran 15 seconds after a warm-up, with JIT off.
 - **An unfiltered relationship search is the worst case.** Following a relationship from every record of a type took 11 s for
   one user on the large model, so the scenario starts from a named record, as a person would.
 
-Not covered: row-security viewers (the test connects as the database owner, who bypasses the policies), writes alongside readers,
-the real climbing logbook, the browser and SignalR circuits, and the memory a circuit costs.
+Not covered here: row-security viewers (the test connects as the database owner, who bypasses the policies), writes alongside readers,
+and the real climbing logbook. Circuits and what one costs are measured under "Many circuits at once" below.
 
 ### Limits: what more hardware fixes and what it doesn't
 
@@ -240,8 +240,8 @@ the five, and opening the page is the worst per visit.
   about 1 s of database CPU per visit to none. This is the single largest gain available and it is code, not hardware.
 - **One server process holds every circuit.** Blazor Server keeps each user's session in memory on one replica. More
   replicas need sticky sessions (the Helm chart sets ingress cookie affinity; the Azure template pins one replica). It scales
-  out, but a replica that restarts drops its users' sessions, and per-circuit memory and CPU are **not measured** here (that
-  needs the browser-level test). Don't plan replica counts from these numbers.
+  out, but a replica that restarts drops its users' sessions. Per-circuit memory and CPU are measured under "Many circuits at
+  once" below, but only for one replica, so don't plan replica counts from them.
 - **Connection arithmetic.** Each replica's pool defaults to 100 connections, and PostgreSQL defaults to 100 in total (a small
   Azure tier allows fewer). Two replicas at the default can exhaust the server. Size the pool times the replicas under
   `max_connections`, leaving room for migrations and admin.
@@ -252,6 +252,87 @@ the five, and opening the page is the worst per visit.
 In short: for models up to hundreds of thousands of records, the architecture is not the limit, and one modest database serves
 dozens of people. For millions of records, database CPU is the limit and buying cores helps in proportion, but caching the
 schema and counts, and keeping the heaviest searches opt-in, buys more than the next hardware tier.
+
+## Many circuits at once
+
+`CircuitLoadTests` opens real Blazor Server circuits to a running app, so it measures what `LoadTests` cannot: the prerender, the
+SignalR connection, the page's own code and what a circuit costs to keep. Each simulated person signs in on the demo
+identity, opens Explore on the ArchiMate example (47,302 records, about 540,000 links), then **searches once every 10 s**: types a
+word of 5 to 12 letters at 120 ms a key, waits 400 ms, presses Enter, and clears the search. The test counts a search as done when the page tells the
+graph to draw. The client is `CircuitLoad/HeadlessCircuit.cs`: it speaks the blazorpack protocol, acknowledges render batches,
+answers the page's JavaScript calls with empty results, and finds the search box's event handlers in the render batches. It
+runs no scripts and draws nothing, so the browser's own cost is not in the numbers. Reads only.
+
+```powershell
+bash scripts/circuit-load-rig.sh 8 0 100 400                       # a copy of the demo stack on :8081: 8 database CPUs, pool 100, 400 connections
+pwsh -File scripts/circuit-load-test.ps1 -Url http://127.0.0.1:8081 -Users 100,200,300 -Seconds 45 -Ramp 20 `
+    -Containers linkbase-load-app,linkbase-load-db
+```
+
+Run the rig script again between runs. A collapsed run leaves the app holding connections and memory, and the next run then
+starts from a worse state.
+
+Measured on 9 December 2026 on one PC (14 logical CPUs, 7.5 GB for Docker) that also ran the client, so the figures are
+indicative and, if anything, pessimistic. The database was PostgreSQL 16 with `shared_buffers` 512 MB and `max_connections` 400,
+the app's pool was 100, and the app was not limited. Each level ran 45 s after a 20 s ramp. "Lost" is circuits that died
+during the level; every one of them died of a database timeout.
+
+| Database CPUs | Circuits | Lost | Search median | 95th | Slowest |
+| --- | --- | --- | --- | --- | --- |
+| 4 | 50 | 0 | 38 ms | 171 ms | 389 ms |
+| | 100 | 0 | 180 ms | 429 ms | 683 ms |
+| | 150 | 21 | 375 ms | 1.0 s | 2.0 s |
+| 8 | 100 | 0 | 39 ms | 106 ms | 226 ms |
+| | 150 | 0 | 106 ms | 286 ms | 465 ms |
+| | 200 | 6 | 149 ms | 377 ms | 812 ms |
+| | 250 | 56 | 233 ms | 719 ms | 1.4 s |
+| 14 | 100 | 0 | 35 ms | 71 ms | 104 ms |
+| | 200 | 0 | 85 ms | 219 ms | 388 ms |
+| | 300 | 68 | 172 ms | 847 ms | 2.3 s |
+
+The demo stack as it ships (`shared_buffers` 128 MB, `max_connections` 100, pool 100, 14 CPUs) held 25 and 100 circuits (95th
+percentile 230 ms at 100), then lost every circuit at 200 with connection timeouts, and was fragile after that: a later cold
+run lost circuits at 100 because pooled connections from the earlier run were still held. The pool and the server's limit were
+the same number, so one busy app used every connection. This test also starves the demo's own app of connections, which is why
+the rig script copies the databases instead.
+
+**What the circuits cost.** Not much. The app container grew by about 2 to 4 MB per circuit (peak minus start, so it includes
+garbage not yet collected), and peaked at 1.8 GB with 300 circuits. App CPU stayed under 240% of the 14 CPUs at 300 circuits.
+The database was the limit every time: it ran at the CPU it was given (about 400% on 4, 800% on 8, 1,200% on 14) at the point
+the searches slowed.
+
+**What the database spends it on.** From `pg_stat_statements` on the 8-CPU run: 70% was the suggestions the search box asks
+for on each keystroke (`MatchPropertiesAsync`, 15,269 calls, 61 ms each), 22% was the search itself (4,387 calls, 68 ms
+each), and 7% was fetching the nodes and links to draw. Each search typed about 7 letters, so each search cost about 7
+suggestion lookups and one search. Only the last lookup of a word is ever used.
+
+**How it fails.** It collapses rather than slows. When the database falls behind, a query passes the 30 s command timeout or
+a new connection passes the 15 s connect timeout, the exception reaches the page unhandled, and Blazor ends the circuit. The
+person loses their page and their search, not just time. This is the same collapse seen in the database-only test above.
+
+### Resources against architecture
+
+| Lever | What it buys | Evidence |
+| --- | --- | --- |
+| More app CPU or memory | Nothing yet. One process held 300 circuits in 1.8 GB at under 240% CPU, and the app was never the limit. Thousands per process look possible but were not measured. | Measured to 300 |
+| More database CPU | The clean ceiling moved from about 100 circuits on 4 CPUs to about 150 on 8 and about 200 on 14. Real, but less than proportional: each doubling bought about 1.4 times the users. | Measured |
+| Postgres settings | The stock demo settings broke at 100 to 200. `max_connections` above the pool, and a larger `shared_buffers`, are free. The two were changed together, so which mattered more isn't separated. | Measured, confounded |
+| Fewer suggestion lookups (debounce, or skip until the word pauses) | Takes about 60% of the database's work for the same people, about 2.5 times the headroom. It is code in `PatternSearchBar.RefreshAsync`, and it needs no new architecture. | Estimated from the query share, not measured |
+| Cache the schema, counts and suggestions per model | The model changes only on import, so they can be kept until a write. See "What it doesn't fix" above. | Estimated |
+| Catch database errors in the page | A slow database would show a message instead of ending the circuit. It doesn't raise the ceiling, but it turns a collapse into a slow patch. | Observed failure, fix not built |
+| More replicas of the app | Spreads circuits but not the database, so it doesn't help while the database is the limit. Needs sticky sessions, and a restart drops sessions. | Not measured |
+| Read replicas of the database, or a separate search index for suggestions | The way past one database's CPU. Explore only reads, so reads could go to replicas, but nothing in the app routes them yet. | Not built |
+
+So the architecture is not what stops a few hundred people today. A single Postgres is, and within it a query that runs on
+every keystroke. On this PC, 200 people at one search every 10 s is comfortable and 300 is not. Boosting the app tier
+changes nothing, boosting the database helps with diminishing returns, and the cheapest large gain is less work per search. The
+hard limits are the two the design chose: one Postgres that every circuit reads from, and a server round trip for every
+keystroke. Past what one database can serve, the answer is read replicas or moving suggestions into a precomputed index, not
+a different framework.
+
+Not covered: the browser's own cost (it draws and runs scripts), writes alongside readers, row-security viewers (the demo's
+`guest` sees the whole ArchiMate model), several replicas, and anyone typing slower than 120 ms a key or searching less
+than once in 10 s.
 
 ## Timing a slow Explore load
 
@@ -270,8 +351,8 @@ The table above times the queries only, so a slow load that is mostly "draw and 
   16 times more links than the `rail` tier. The canvas is never the limit, because it only ever draws what's asked for, 100 at
   a time.
 - **Not re-measured:** the generic store as it is now (see Results). Climbing's Insights queries (the `WITH` clause in `ClimbingInsightsSql`) are written for a logbook's size and have not been measured on a model this big.
-- **Not tested:** a real server with real circuits, and writes, including how much the indexes slow them. Several users at once is
-  measured below, for reads only. The busiest stop
+- **Not tested:** writes, including how much the indexes slow them. Several users at once is measured above, for reads only,
+  and a real server with real circuits under "Many circuits at once". The busiest stop
   measured is the busiest one named Zürich HB, so a stop with more links may exist.
 
 ## The everyday-use queries
