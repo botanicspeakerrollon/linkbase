@@ -394,6 +394,11 @@
         {
             // Superseded by the next keystroke.
         }
+        catch (Exception ex) when (DatabaseTrouble.Is(ex))
+        {
+            // The suggestions the page knows are already showing. Matching values are a convenience, and the search itself says
+            // so if the database is the problem, so a failed lookup mustn't end the circuit.
+        }
     }
 
     // With text typed, the first suggestion is ready for Enter. With none, Enter runs the search.

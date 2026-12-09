@@ -18,6 +18,9 @@ public sealed class SearchBarLookupTests : BunitContext
     {
         public List<string> Asked { get; } = [];
 
+        // Makes the lookups fail as a database that times out would.
+        public bool Fail { get; set; }
+
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
             if (targetMethod!.Name == nameof(IGraphRepository.MatchPropertiesAsync))
@@ -25,6 +28,11 @@ public sealed class SearchBarLookupTests : BunitContext
                 lock (Asked)
                 {
                     Asked.Add((string)args![1]!);
+                }
+
+                if (Fail)
+                {
+                    return Task.FromException<IReadOnlyList<PropertyMatch>>(new TimeoutException("Timeout during connection attempt"));
                 }
             }
 
@@ -93,6 +101,42 @@ public sealed class SearchBarLookupTests : BunitContext
         bar.WaitForAssertion(() => Assert.Contains(bar.FindAll("[role=option]"), o => o.TextContent.Contains("Crag", StringComparison.Ordinal)));
         Assert.Equal(0, graph.Count);
     }
+
+    [Fact]
+    public async Task A_lookup_the_database_cannot_answer_leaves_the_known_suggestions_and_does_not_throw()
+    {
+        var (bar, graph) = Render(TimeSpan.Zero);
+        graph.Fail = true;
+
+        // An exception out of the handler would reach the test here, and in the app would end the person's circuit.
+        await bar.Find("input[aria-label='Search phrase']").InputAsync(new ChangeEventArgs { Value = "payment" });
+
+        Assert.Equal(["payment"], graph.Asked);
+        Assert.Contains(bar.FindAll("[role=option]"), o => o.TextContent.Contains("Search everything for \"payment\"", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(typeof(TimeoutException), true)]
+    [InlineData(typeof(System.Data.Common.DbException), true)]
+    [InlineData(typeof(OperationCanceledException), false)]
+    [InlineData(typeof(ArgumentException), false)]
+    public void Only_a_database_that_did_not_answer_counts_as_trouble(Type type, bool trouble)
+    {
+        Exception exception = type == typeof(System.Data.Common.DbException) ? new FakeDbException() : (Exception)Activator.CreateInstance(type)!;
+
+        Assert.Equal(trouble, DatabaseTrouble.Is(exception));
+
+        // Entity Framework wraps a failure it retried, so what is inside counts.
+        Assert.Equal(trouble, DatabaseTrouble.Is(new InvalidOperationException("transient", exception)));
+    }
+
+    [Fact]
+    public void A_plain_error_is_not_trouble()
+    {
+        Assert.False(DatabaseTrouble.Is(new InvalidOperationException("a bug")));
+    }
+
+    private sealed class FakeDbException : System.Data.Common.DbException;
 
     [Fact]
     public async Task With_no_delay_every_key_after_the_first_asks()

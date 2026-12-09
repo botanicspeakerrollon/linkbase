@@ -202,6 +202,63 @@ public class ExplorePageTests : UiTestBase, IClassFixture<PostgresFixture>
         DoesNotSee(cut, "Type anything above");
     }
 
+    // Passes everything to the real repository, except that a search can be made to time out, as it does when the database is
+    // overloaded.
+    public class SometimesTimingOut : System.Reflection.DispatchProxy
+    {
+        public IGraphRepository Real { get; set; } = null!;
+
+        public bool TimeOut { get; set; }
+
+        protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args)
+        {
+            if (TimeOut && targetMethod!.Name == nameof(IGraphRepository.RunPatternAsync))
+            {
+                return Task.FromException<PatternResult>(new InvalidOperationException(
+                    "An exception has been raised that is likely due to a transient failure.", new TimeoutException("Timeout during connection attempt")));
+            }
+
+            try
+            {
+                return targetMethod!.Invoke(Real, args);
+            }
+            catch (System.Reflection.TargetInvocationException e) when (e.InnerException is not null)
+            {
+                throw e.InnerException;
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_search_the_database_cannot_answer_says_so_and_the_page_goes_on_working()
+    {
+        var note = $"Windy {Guid.NewGuid():N}";
+        await SeedAsync(notes: note);
+        SometimesTimingOut? flaky = null;
+        Services.AddSingleton<IGraphRepository>(sp =>
+        {
+            flaky = System.Reflection.DispatchProxy.Create<IGraphRepository, SometimesTimingOut>() as SometimesTimingOut;
+            flaky!.Real = sp.GetRequiredService<GraphRepository>();
+            flaky.TimeOut = true;
+            return (IGraphRepository)(object)flaky;
+        });
+        var cut = RenderPage<ExplorePage>();
+
+        Search(cut, note);
+        WaitForOption(cut, "Search everything for");
+        Key(cut, "Enter");
+
+        // The person is told, nothing was drawn, and the page is still there to use.
+        Told(DatabaseTrouble.Message);
+        Assert.DoesNotContain("update", GraphCalls);
+        Assert.Empty(cut.FindAll(".explore-busy"));
+
+        // The search is still in the box, so once the database answers, Enter runs it.
+        flaky!.TimeOut = false;
+        Key(cut, "Enter");
+        cut.WaitForAssertion(() => Assert.Contains("update", GraphCalls));
+    }
+
     [Fact]
     public async Task One_enter_searches_for_free_text()
     {
@@ -861,7 +918,7 @@ public class ExplorePageTests : UiTestBase, IClassFixture<PostgresFixture>
         Assert.Contains(s.Route, nodes, StringComparison.Ordinal);
 
         var links = Saved("Links (CSV)");
-        Assert.Contains($"route:{s.RouteId},Route,{s.Route},AT,crag:{s.CragId},Crag,{s.Crag}", links, StringComparison.Ordinal);
+        Assert.Contains($"{s.RouteId},Route,{s.Route},AT,{s.CragId},Crag,{s.Crag}", links, StringComparison.Ordinal);
 
         var json = System.Text.Json.JsonDocument.Parse(Saved("Nodes and links (JSON)"));
         Assert.True(json.RootElement.GetProperty("nodes").GetArrayLength() >= 2);

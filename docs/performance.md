@@ -310,6 +310,12 @@ suggestion lookups and one search. Only the last lookup of a word is ever used.
 a new connection passes the 15 s connect timeout, the exception reaches the page unhandled, and Blazor ends the circuit. The
 person loses their page and their search, not just time. This is the same collapse seen in the database-only test above.
 
+**Since then,** Explore catches a database that does not answer (`DatabaseTrouble`). A search, expansion or other busy action
+shows "The database is busy or didn’t answer" and leaves the page and the search box as they were, a failed suggestion lookup is
+ignored, and a page that cannot open says why. The circuit survives, so a person who is told can press Enter again. The
+losses in the tables above and below were measured before this, and the load test counts them the same way, so rerun it to
+see what a lost circuit becomes under this change: it should show as failed searches rather than lost circuits.
+
 ### After waiting for a pause in typing
 
 The search box now waits 250 ms after the last key before asking the database for matching values and properties

@@ -200,6 +200,11 @@ public partial class ExplorePage
         {
             await work();
         }
+        catch (Exception ex) when (DatabaseTrouble.Is(ex))
+        {
+            Log.LogWarning(ex, "Explore couldn't reach the database.");
+            Snackbar.Add(DatabaseTrouble.Message, Severity.Warning);
+        }
         finally
         {
             if (--_busyDepth == 0)
@@ -225,6 +230,12 @@ public partial class ExplorePage
         try
         {
             await FirstRenderAsync();
+        }
+        catch (Exception ex) when (DatabaseTrouble.Is(ex))
+        {
+            // Without the schema there is nothing to search with, so the page says why and can be reloaded.
+            Log.LogWarning(ex, "Explore couldn't reach the database to open.");
+            _loadError = DatabaseTrouble.Message;
         }
         finally
         {
