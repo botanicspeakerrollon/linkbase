@@ -27,9 +27,9 @@ public class ExploreExportTests
         var lines = Lines(ExploreExport.NodesCsv([Ada, Bo, Office]));
 
         Assert.Equal("id,type,name,role,grade,team", lines[0]);
-        Assert.Equal("person:1,Person,Ada Quill,Engineer,7,", lines[1]);
-        Assert.Equal("person:2,Person,\"Bo, \"\"the\"\" Tester\",,,Platform", lines[2]);
-        Assert.Equal("place:9,Office,North Yard,,,", lines[3]);
+        Assert.Equal("1,Person,Ada Quill,Engineer,7,", lines[1]);
+        Assert.Equal("2,Person,\"Bo, \"\"the\"\" Tester\",,,Platform", lines[2]);
+        Assert.Equal("9,Office,North Yard,,,", lines[3]);
     }
 
     [Fact]
@@ -47,8 +47,8 @@ public class ExploreExportTests
 
         // Crag isn't shown, so its field isn't a column. A property a node has that the model doesn't define still is.
         Assert.Equal("id,type,name,role,nickname,grade,address", lines[0]);
-        Assert.Equal("person:1,Person,Ada Quill,Engineer,,7,", lines[1]);
-        Assert.Equal("place:9,Office,North Yard,,,,", lines[2]);
+        Assert.Equal("1,Person,Ada Quill,Engineer,,7,", lines[1]);
+        Assert.Equal("9,Office,North Yard,,,,", lines[2]);
 
         var stray = new GraphNode("person:3", "Person", "Cy", [new("pet", "Cat")]);
         Assert.Equal("id,type,name,role,nickname,grade,address,pet", Lines(ExploreExport.NodesCsv([Ada, Office, stray], schema))[0]);
@@ -74,7 +74,7 @@ public class ExploreExportTests
 
         Assert.Equal("source_id,source_type,source_name,relationship,target_id,target_type,target_name,values", lines[0]);
         Assert.Equal(3, lines.Length);
-        Assert.Equal("person:1,Person,Ada Quill,WORKS_AT,place:9,Office,North Yard,", lines[1]);
+        Assert.Equal("1,Person,Ada Quill,WORKS_AT,9,Office,North Yard,", lines[1]);
         Assert.DoesNotContain(lines, l => l.Contains("KNOWS", StringComparison.Ordinal));
     }
 

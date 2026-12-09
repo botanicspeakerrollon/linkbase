@@ -36,7 +36,7 @@ public static class ExploreExport
             csv.NextRecord();
             foreach (var node in nodes)
             {
-                csv.WriteField(node.Id);
+                csv.WriteField(KeyOf(node.Id));
                 csv.WriteField(node.Label);
                 csv.WriteField(node.Name);
                 foreach (var key in keys)
@@ -67,7 +67,7 @@ public static class ExploreExport
             foreach (var edge in Shown(byId, edges))
             {
                 var (source, target) = (byId[edge.SourceId], byId[edge.TargetId]);
-                foreach (var field in new[] { source.Id, source.Label, source.Name, edge.RelType, target.Id, target.Label, target.Name, edge.ValuesText })
+                foreach (var field in new[] { KeyOf(source.Id), source.Label, source.Name, edge.RelType, KeyOf(target.Id), target.Label, target.Name, edge.ValuesText })
                 {
                     csv.WriteField(field);
                 }
@@ -102,6 +102,10 @@ public static class ExploreExport
         $"linkbase-{what}-{now.ToString("yyyy-MM-dd-HHmm", CultureInfo.InvariantCulture)}.{extension}";
 
     public static byte[] Utf8(string text) => Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(text)).ToArray();
+
+    // A graph node's id is "type:key". The CSV files give just the key, which is what an import reads from its id column;
+    // the type has its own column.
+    private static string KeyOf(string graphId) => graphId[(graphId.IndexOf(':') + 1)..];
 
     // Links whose ends are both shown, once each.
     private static IEnumerable<GraphEdge> Shown(Dictionary<string, GraphNode> byId, IReadOnlyList<GraphEdge> edges) =>

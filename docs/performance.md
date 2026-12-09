@@ -322,13 +322,18 @@ database with the image built from that change:
 | 300 | 0 | 31 ms | 72 ms | 253 ms | 336% | 1.3 GB |
 | 400 | 0 | 33 ms | 68 ms | 208 ms | 500% | 1.9 GB |
 | 500 | 0 | 36 ms | 75 ms | 151 ms | 613% | 1.8 GB |
+| 550 | 0 | 44 ms | 131 ms | 328 ms | 795% | 1.8 GB |
+| 600 | 4 | 49 ms | 189 ms | 1.3 s | 1,089% | 2.8 GB |
+| 650 | 11 | 66 ms | 619 ms | 1.7 s | 1,072% | 3.0 GB |
 | 700 | 3 | 63 ms | 231 ms | 623 ms | 950% | 3.0 GB |
 
 Before the change 300 lost 68 circuits (95th percentile 847 ms) and the database was pinned at 1,200%. Now 500 is comfortable and
 the database at 300 circuits is at about a quarter of the CPU it used. The suggestion query fell from 15,269 calls for 4,387
 searches to about one per search (4,766 for 4,764), and its mean from 61 ms to 23 ms, because it no longer competes with
-itself. At 700 the database is near its limit again and the app holds 3 GB, so memory per circuit starts to matter
-too. The ceiling on this PC moved from about 200 to between 500 and 700.
+itself. From 600 the database is near its limit again (about 1,100% of 1,400) and the app holds 3 GB, so memory per circuit starts to matter
+too. The ceiling on this PC moved from about 200 to about 550: 550 was clean, 600 lost 4 circuits (0.7%) and 650 lost 11
+(1.7%). The 700 row came from a separate run that started with a restarted app, so the rows past 500 are not one smooth
+curve, and the knee is somewhere between 550 and 700.
 
 This is the best case for the change. The test types 120 ms a key, so a word is one lookup. Someone who pauses for more than
 250 ms between keys, or who types slowly, still makes a lookup at each pause. The saving is smaller for them, and was not measured.
@@ -340,7 +345,7 @@ This is the best case for the change. The test types 120 ms a key, so a word is 
 | More app CPU or memory | Nothing yet. One process held 300 circuits in 1.8 GB at under 240% CPU, and the app was never the limit. Thousands per process look possible but were not measured. | Measured to 300 |
 | More database CPU | The clean ceiling moved from about 100 circuits on 4 CPUs to about 150 on 8 and about 200 on 14. Real, but less than proportional: each doubling bought about 1.4 times the users. | Measured |
 | Postgres settings | The stock demo settings broke at 100 to 200. `max_connections` above the pool, and a larger `shared_buffers`, are free. The two were changed together, so which mattered more isn't separated. | Measured, confounded |
-| Fewer suggestion lookups (wait for a pause in typing) | Done. It took the ceiling from about 200 circuits to between 500 and 700 on the 14-CPU database, with no new architecture. | Measured, for fast typists |
+| Fewer suggestion lookups (wait for a pause in typing) | Done. It took the ceiling from about 200 circuits to about 550 on the 14-CPU database, with no new architecture. | Measured, for fast typists |
 | Cache the schema, counts and suggestions per model | The model changes only on import, so they can be kept until a write. See "What it doesn't fix" above. | Estimated |
 | Catch database errors in the page | A slow database would show a message instead of ending the circuit. It doesn't raise the ceiling, but it turns a collapse into a slow patch. | Observed failure, fix not built |
 | More replicas of the app | Spreads circuits but not the database, so it doesn't help while the database is the limit. Needs sticky sessions, and a restart drops sessions. | Not measured |
