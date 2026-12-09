@@ -791,7 +791,7 @@ has `role` and `days_a_week`). They're kept in `node_link.props`, and their defi
 
 ## Lists and records
 
-Each type in a model file gets a place in the rail, and pages generated from its definition, with nothing to write:
+Each type in a model file gets a link in the rail (inside a *Records* group, shut until you open it, so a model with many types doesn't fill the rail), and pages generated from its definition, with nothing to write:
 
 - **The list** (`/data/<Type>`) shows every record, 50 at a time, with up to six of its fields. Search finds any part of the
   name or a value. Clicking a heading sorts by that field (again for the other way, a third time for name order), with blank

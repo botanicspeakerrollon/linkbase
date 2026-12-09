@@ -565,6 +565,8 @@ public sealed class BrowserTests(PostgresFixture fixture) : IAsyncLifetime, ICla
         // Its types are in the rail, each with a generated list and record pages. Switching loaded the page afresh, so wait
         // again, or the click can be lost while it starts.
         await WaitUntilInteractiveAsync();
+        await _page.Locator(".app-rail").HoverAsync();
+        await _page.Locator(".app-rail .mud-nav-group").GetByText("Records").ClickAsync();
         await _page.Locator(".app-rail a[href='data/Station']").ClickAsync();
         await Assertions.Expect(_page.Locator("h1")).ToHaveTextAsync("Station");
         await _page.GetByRole(AriaRole.Link, new() { Name = "Zurich HB" }).ClickAsync();

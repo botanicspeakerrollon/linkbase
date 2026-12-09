@@ -64,11 +64,6 @@
             {
                 <MudNavLink Href="@item.Href" Match="@(item.ExactMatch ? NavLinkMatch.All : NavLinkMatch.Prefix)" Icon="@item.Icon">@item.Title</MudNavLink>
             }
-            @* A model file's types each get a list, generated from their definitions. *@
-            @foreach (var type in _types)
-            {
-                <MudNavLink Href="@GraphStyle.RecordListLink(type.Name).TrimStart('/')" Match="NavLinkMatch.Prefix" Icon="@Styles.For(type.Name, type.Color, type.Icon).Icon">@type.Name</MudNavLink>
-            }
             @* A domain has its own imports, so this is for models with none. *@
             @if (!CurrentModel.Domains.Any() && _isAdmin)
             {
@@ -95,6 +90,17 @@
             @foreach (var slug in Docs.Slugs.Where(s => Docs.Find(s) is not null))
             {
                 <MudNavLink Href="@($"docs/{slug}")" Icon="@Icons.Material.Outlined.Article">@(char.ToUpperInvariant(slug[0]) + slug[1..].Replace('-', ' '))</MudNavLink>
+            }
+            @* A model file's types each get a generated list. A big model has dozens, so they sit in a group that starts shut
+               (open when the page is one of them), after the links above so their g numbers stay small. *@
+            @if (_types.Count > 0)
+            {
+                <MudNavGroup Title="Records" Icon="@Icons.Material.Outlined.ListAlt" @bind-Expanded="_typesOpen">
+                    @foreach (var type in _types)
+                    {
+                        <MudNavLink Href="@GraphStyle.RecordListLink(type.Name).TrimStart('/')" Match="NavLinkMatch.Prefix" Icon="@Styles.For(type.Name, type.Color, type.Icon).Icon">@type.Name</MudNavLink>
+                    }
+                </MudNavGroup>
             }
             @* With demo sign-in, who you are and a way to be someone else. A link out of the router, so the cookie is cleared. *@
             @if (_signedInAs is not null && Configuration["Security:Identity"] is "demo" or "oidc")
@@ -124,10 +130,12 @@
     private IReadOnlyList<RecordType> _types = [];
     private string? _signedInAs;
     private bool _isAdmin = true;
+    private bool _typesOpen;
 
     protected override async Task OnInitializedAsync()
     {
         _signedInAs = (await CurrentUserAccessor.GetAsync()).Id;
+        _typesOpen = Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("data/", StringComparison.OrdinalIgnoreCase);
         // Importing, New model and Refresh are for administrators when the deployment says who they are (Auth:Admin). The services
         // check it again.
         _isAdmin = Services.GetService<Linkbase.Core.Security.AdminAccess>() is not { } admin || await admin.IsAdminAsync();
