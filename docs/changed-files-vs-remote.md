@@ -122,10 +122,11 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `src/Linkbase/Core/DomainRegistry.cs` | Core cleanup |
 | Modified | `src/Linkbase/Core/Explore/AskBox.razor` | Core cleanup |
 | Modified | `src/Linkbase/Core/Explore/ExplorePage.razor` | Inverse names (DAT-11) |
-| Modified | `src/Linkbase/Core/Explore/ExplorePage.razor.cs` | Inverse names (DAT-11) |
+| Added | `src/Linkbase/Core/Explore/DatabaseTrouble.cs` | Tells a database that did not answer from a bug (FUN-1) |
+| Modified | `src/Linkbase/Core/Explore/ExplorePage.razor.cs` | Inverse names (DAT-11), database trouble caught (FUN-1) |
 | Modified | `src/Linkbase/Core/Explore/PathDialog.razor` | Inverse names (DAT-11) |
 | Modified | `src/Linkbase/Core/Explore/PatternBuilder.cs` | Inverse names (DAT-11) |
-| Modified | `src/Linkbase/Core/Explore/PatternSearchBar.razor` | Search box waits for a pause (FUN-1) |
+| Modified | `src/Linkbase/Core/Explore/PatternSearchBar.razor` | Search box waits for a pause, database trouble caught (FUN-1) |
 | Modified | `src/Linkbase/Core/Explore/TraceDialog.razor` | Inverse names (DAT-11) |
 | Added | `src/Linkbase/Core/Extraction/ExtractionSettings.cs` | Core cleanup |
 | Modified | `src/Linkbase/Core/Extraction/ModelExtractionService.cs` | Viewer lockdown (SEC-9) |
@@ -383,7 +384,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Added | `tests/Linkbase.Tests/CircuitLoad/MessagePackLite.cs` | Circuit load test (PERF-5) |
 | Added | `tests/Linkbase.Tests/CircuitLoad/RenderBatchReader.cs` | Circuit load test (PERF-5) |
 | Added | `tests/Linkbase.Tests/CircuitLoadTests.cs` | Circuit load test (PERF-5) |
-| Added | `tests/Linkbase.Tests/SearchBarLookupTests.cs` | Search box waits for a pause (FUN-1) |
+| Added | `tests/Linkbase.Tests/SearchBarLookupTests.cs` | Search box waits for a pause, database trouble (FUN-1) |
 | Added | `tests/Linkbase.Tests/ChangeReverterRefusalTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/ChromiumLauncher.cs` | Browser test fix |
 | Added | `tests/Linkbase.Tests/CleanupAndTimelinePageTests.cs` | More tests |
@@ -405,7 +406,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `tests/Linkbase.Tests/HistoryTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/HistoryWordingTests.cs` | More tests |
 | Added | `tests/Linkbase.Tests/HttpJsonSourceKindTests.cs` | Field refresh (INT-7) |
-| Modified | `tests/Linkbase.Tests/ImportAndExplorePageTests.cs` | Core cleanup |
+| Modified | `tests/Linkbase.Tests/ImportAndExplorePageTests.cs` | Core cleanup, a search that times out (FUN-1) |
 | Added | `tests/Linkbase.Tests/ImportLabelTests.cs` | Import label (SEC-20) |
 | Modified | `tests/Linkbase.Tests/ImportStagingTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/InverseRelationshipTests.cs` | Inverse names (DAT-11) |
