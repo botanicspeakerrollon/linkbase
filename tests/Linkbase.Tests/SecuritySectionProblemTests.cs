@@ -89,7 +89,10 @@ public sealed class SecuritySectionProblemTests
     {
         string Users(ModelSecurity parts, string id, UserGrants grants) => Problems(new ModelSecurity
         {
-            Level = parts.Level, AnyOf = parts.AnyOf, AllOf = parts.AllOf, Users = new Dictionary<string, UserGrants> { [id] = grants },
+            Level = parts.Level,
+            AnyOf = parts.AnyOf,
+            AllOf = parts.AllOf,
+            Users = new Dictionary<string, UserGrants> { [id] = grants },
         });
         var levelOnly = new ModelSecurity { Level = Level };
         var setOnly = new ModelSecurity { AnyOf = Part("Practice") };
