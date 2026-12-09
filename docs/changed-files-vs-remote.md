@@ -77,6 +77,7 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 
 - More tests, mainly of refresh sources, page fetching, sign-in handlers, attachments, notifications, cleanup and the timeline. A trace tree test that could fail on a redraw is fixed. A second round covers the model editor's refusals, history wording, security settings, outside server answers, record lists, the trace tree, CSV links and labels, and records the figures in [test coverage](test-coverage.md). A third covers the record page and its history, the Explore canvas and keys, the model page and the New model page. A fourth covers file uploads, the model page, the staged import review, and the add-link and trace dialogs. A fifth went after branch coverage: the question checker, the search phrase's ranking, the revert refusals and the Explore keys, with stored JSON objects and CSV cells now read in one place each.
 - Whitespace fixed so that CI's formatting check passes. It was failing before these changes too.
+- A circuit-level load test (PERF-5): `scripts/circuit-load-test.ps1` opens hundreds of real Blazor Server circuits against a running app, and `scripts/circuit-load-rig.sh` builds a copy of the demo stack to run it against. [performance.md](performance.md) has the results and what resources buy against what needs a different design.
 - New guides to [migrations](migrations.md) and to [learning the stack](learning.md), and a test that the generated migration script runs.
 - Requirements corrected in several places, and DEP-9's status reworded.
 - Architecture, reference, operations, schema, models, Postgres, performance and README docs brought up to date. The performance figures are marked as measured on an earlier schema.
@@ -269,11 +270,11 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Added | `docs/migrations.md` |  |
 | Modified | `docs/models.md` | Field refresh (INT-7) |
 | Modified | `docs/operations.md` | Field refresh (INT-7) |
-| Modified | `docs/performance.md` | Field refresh (INT-7) |
+| Modified | `docs/performance.md` | Field refresh (INT-7), circuit load test (PERF-5) |
 | Modified | `docs/postgres.md` |  |
 | Modified | `docs/reference.md` | Field refresh (INT-7) |
 | Added | `docs/refresh-sources.md` | Field refresh (INT-7) |
-| Modified | `docs/requirements.md` | Field refresh (INT-7) |
+| Modified | `docs/requirements.md` | Field refresh (INT-7), circuit load test (PERF-5) |
 | Modified | `docs/schema.md` | Migration squash |
 | Added | `docs/security-audit-nist.md` | NIST audit |
 | Added | `docs/test-coverage.md` | More tests |
@@ -309,7 +310,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | --- | --- | --- |
 | Modified | `.gitignore` |  |
 | Modified | `CLAUDE.md` | Viewer lockdown (SEC-9) |
-| Modified | `README.md` | Field refresh (INT-7) |
+| Modified | `README.md` | Field refresh (INT-7), circuit load test (PERF-5) |
 | Modified | `deploy/README.md` | OpenShift demo (DEP-11) |
 | Modified | `deploy/azure/README.md` | Migration squash |
 | Modified | `deploy/azure/deploy.ps1` | Migration squash |
@@ -361,6 +362,8 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Added | `nuget-packages/microsoft.jsinterop.10.0.13.nupkg` |  |
 | Added | `nuget-packages/microsoft.jsinterop.webassembly.10.0.13.nupkg` |  |
 | Added | `nuget-packages/smartreader.0.11.1.nupkg` |  |
+| Added | `scripts/circuit-load-rig.sh` | Circuit load test (PERF-5) |
+| Added | `scripts/circuit-load-test.ps1` | Circuit load test (PERF-5) |
 | Modified | `scripts/rehearse-recovery.ps1` |  |
 | Modified | `scripts/restore-db.ps1` |  |
 
@@ -373,6 +376,10 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `tests/Linkbase.Tests/AskTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/BrowserTests.cs` | Browser test fix |
 | Modified | `tests/Linkbase.Tests/ChangeRecorderCoverageTests.cs` | Default labels |
+| Added | `tests/Linkbase.Tests/CircuitLoad/HeadlessCircuit.cs` | Circuit load test (PERF-5) |
+| Added | `tests/Linkbase.Tests/CircuitLoad/MessagePackLite.cs` | Circuit load test (PERF-5) |
+| Added | `tests/Linkbase.Tests/CircuitLoad/RenderBatchReader.cs` | Circuit load test (PERF-5) |
+| Added | `tests/Linkbase.Tests/CircuitLoadTests.cs` | Circuit load test (PERF-5) |
 | Added | `tests/Linkbase.Tests/ChangeReverterRefusalTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/ChromiumLauncher.cs` | Browser test fix |
 | Added | `tests/Linkbase.Tests/CleanupAndTimelinePageTests.cs` | More tests |
