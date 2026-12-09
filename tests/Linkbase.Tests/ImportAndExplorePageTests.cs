@@ -129,6 +129,10 @@ public class ExplorePageTests : UiTestBase, IClassFixture<PostgresFixture>
     {
         var cut = OpenWith(s);
         cut.WaitForAssertion(() => Assert.Contains($"<h2", cut.Markup));
+
+        // The heading shows when the node is first selected, but the search is still finishing and selects it again when it
+        // does. A test that deselected it before then, with Esc, found it selected again.
+        cut.WaitForAssertion(() => Assert.Equal("false", cut.Find(".explore-canvas").GetAttribute("aria-busy")));
         return cut;
     }
 
