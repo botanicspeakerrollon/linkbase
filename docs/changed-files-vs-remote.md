@@ -1,6 +1,6 @@
 # Changes since the live version
 
-A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 338 files changed, 23863 insertions(+), 15245 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 45 commits and five merges, not counting updates to this file.
+A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 338 files changed, 23867 insertions(+), 15245 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 46 commits and five merges, not counting updates to this file.
 
 Part 1 says what changed in terms of what people can do. Part 2 lists every changed file. Requirement ids refer to [requirements.md](requirements.md).
 
@@ -79,7 +79,7 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 - Plans for field refresh and inverse names are in `docs/history/`. Everything there is now marked as a record of why, not a description of the app.
 - The docs were checked against the code and corrected, among them the `types` example and the `PerSecond` limit in the models and operations docs. The Account page now says an administrator also covers the Refresh page.
 - A browser test that failed because it clicked before the page was interactive is fixed, and browser assertions now wait up to 30 s.
-- Test databases now pool their connections, so a run on Windows no longer leaves thousands of sockets waiting to close. Test connections also wait up to 60 s, not 15 s, because connections through Docker Desktop now and then stall that long.
+- Test databases now pool their connections, so a run on Windows no longer leaves thousands of sockets waiting to close. Test connections also wait up to 60 s, not 15 s, because connections through Docker Desktop now and then stall that long. An Explore page test that sometimes failed, because its helper returned while a search was still finishing, now waits for the page to be idle.
 - A [security audit against NIST publications](security-audit-nist.md). It lists open findings and changes no code.
 
 ## Part 2: Changed files
