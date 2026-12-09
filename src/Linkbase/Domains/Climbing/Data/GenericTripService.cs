@@ -1,3 +1,4 @@
+using Linkbase.Core;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Linkbase.Core.Records;
@@ -56,7 +57,7 @@ public sealed class GenericTripService(IDbContextFactory<LinkbaseDbContext> cont
         var ascents = new List<(string Id, TripAscent Ascent)>();
         foreach (var node in dated)
         {
-            var props = JsonNode.Parse(node.Props) as JsonObject ?? [];
+            var props = JsonObjects.Parse(node.Props);
             if (!ascentRoutes.TryGetValue(node.Id, out var route) || !routeCrags.TryGetValue(route, out var crag) || !cragAreas.TryGetValue(crag, out var area)
                 || !DateOnly.TryParseExact((string?)props["date"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
             {

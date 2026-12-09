@@ -25,7 +25,7 @@ public sealed partial class ImportStagingService(IDbContextFactory<LinkbaseDbCon
     // Staged values without those masked on the record they would go to.
     private static string Unmasked(Security.HiddenFields hidden, string type, string id, string? props)
     {
-        var values = JsonNode.Parse(props ?? "{}") as JsonObject ?? [];
+        var values = JsonObjects.Parse(props);
         foreach (var key in hidden.For(type, id))
         {
             values.Remove(key);

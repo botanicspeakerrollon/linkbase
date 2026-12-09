@@ -276,7 +276,7 @@ public sealed class ModelExtractionService(
                 continue;
             }
 
-            var props = JsonNode.Parse(record.Props) as JsonObject ?? [];
+            var props = JsonObjects.Parse(record.Props);
             foreach (var key in masked)
             {
                 props.Remove(key);
@@ -304,7 +304,7 @@ public sealed class ModelExtractionService(
             // What the module keeps is worked out from the record as it will be, then staged where it differs from now.
             if (_hooks.Watch(record.Type) && types.FirstOrDefault(t => t.Name == record.Type) is { } type)
             {
-                var merged = JsonNode.Parse(node.Props) as JsonObject ?? [];
+                var merged = JsonObjects.Parse(node.Props);
                 foreach (var (key, value) in props.ToList())
                 {
                     merged[key] = value?.DeepClone();
@@ -338,7 +338,7 @@ public sealed class ModelExtractionService(
             return record;
         }
 
-        var props = JsonNode.Parse(record.Props) as JsonObject ?? [];
+        var props = JsonObjects.Parse(record.Props);
         _hooks.BeforeSave(type, record.Name, props);
         return record with { Props = props.ToJsonString() };
     }

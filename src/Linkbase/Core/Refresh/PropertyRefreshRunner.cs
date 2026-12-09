@@ -359,7 +359,7 @@ public sealed class PropertyRefreshRunner(
                     state.Detail = null;
                     state.Failures = 0;
                     state.NextDueAt = slot;
-                    var props = JsonNode.Parse(node.Props) as JsonObject ?? [];
+                    var props = JsonObjects.Parse(node.Props);
                     var before = RecordRepository.Values(node.Props);
                     props[fieldKey] = answer.Value!.DeepClone();
                     var afterProps = props.ToJsonString();

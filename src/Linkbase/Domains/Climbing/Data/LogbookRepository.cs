@@ -1,3 +1,4 @@
+using Linkbase.Core;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Linkbase.Data;
@@ -153,7 +154,7 @@ public sealed class LogbookRepository(IDbContextFactory<LinkbaseDbContext> conte
             .ForRecordsAsync(db, ascents.Select(a => a.Id).Concat(nodes.Keys), cancellationToken);
         JsonObject Seen(string type, string id, string json)
         {
-            var values = JsonNode.Parse(json) as JsonObject ?? [];
+            var values = JsonObjects.Parse(json);
             foreach (var key in hidden.For(type, id))
             {
                 values.Remove(key);

@@ -43,8 +43,8 @@ public sealed class RecordMerger(IDbContextFactory<LinkbaseDbContext> contextFac
         // Values: only gaps are filled, so the kept record's own never change.
         var before = RecordRepository.Values(keep.Props);
         var oldName = keep.Name;
-        var mine = JsonNode.Parse(keep.Props) as JsonObject ?? [];
-        var theirs = JsonNode.Parse(drop.Props) as JsonObject ?? [];
+        var mine = JsonObjects.Parse(keep.Props);
+        var theirs = JsonObjects.Parse(drop.Props);
         var filled = 0;
         foreach (var (key, value) in theirs.ToList())
         {

@@ -44,7 +44,7 @@ public sealed partial class ImportStagingService
     private async Task<StagedCommit> CommitAsync(LinkbaseDbContext db, long batchId, CancellationToken cancellationToken)
     {
         var batch = await EnsureStagedAsync(db, batchId, cancellationToken);
-        var summary = JsonNode.Parse(batch.RawPayload ?? "{}") as JsonObject ?? [];
+        var summary = JsonObjects.Parse(batch.RawPayload);
         var model = summary["model"] is { } node ? node.Deserialize<ModelChanges>(Json) ?? ModelChanges.None : ModelChanges.None;
 
         // A type made here has no look of its own, so it gets a colour and icon that no other type in the model has.
@@ -334,8 +334,8 @@ public sealed partial class ImportStagingService
         var found = new List<PlannedUpdate>();
         foreach (var (current, staged) in rows)
         {
-            var props = JsonNode.Parse(current.OldProps) as JsonObject ?? [];
-            foreach (var (key, value) in JsonNode.Parse(Unmasked(hidden, current.Type, current.Id, staged)) as JsonObject ?? [])
+            var props = JsonObjects.Parse(current.OldProps);
+            foreach (var (key, value) in JsonObjects.Parse(Unmasked(hidden, current.Type, current.Id, staged)))
             {
                 props[key] = value?.DeepClone();
             }

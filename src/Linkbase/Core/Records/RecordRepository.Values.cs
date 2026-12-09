@@ -21,7 +21,7 @@ public sealed partial class RecordRepository
             return props;
         }
 
-        var json = JsonNode.Parse(props) as JsonObject ?? [];
+        var json = JsonObjects.Parse(props);
         hooks.BeforeSave(type, name, json);
         return json.ToJsonString();
     }

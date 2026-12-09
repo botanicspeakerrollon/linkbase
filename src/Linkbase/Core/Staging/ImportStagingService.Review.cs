@@ -60,7 +60,7 @@ public sealed partial class ImportStagingService
     private StagedBatch Summarise(
         long id, string source, string? payload, ImportStatus status, DateTimeOffset at, Dictionary<StagedKind, (int Total, int Included)> counts)
     {
-        var summary = JsonNode.Parse(payload ?? "{}") as JsonObject ?? [];
+        var summary = JsonObjects.Parse(payload);
         var records = counts.GetValueOrDefault(StagedKind.Record);
         var links = counts.GetValueOrDefault(StagedKind.Link);
         var notes = (summary["notes"] as JsonArray)?.Select(n => (string?)n ?? "").ToList() ?? [];
@@ -160,14 +160,14 @@ public sealed partial class ImportStagingService
     // The kinds of record it links, then the link's values, such as "Person WORKS_ON Project · role: Lead".
     private static string LinkDetail(string sourceType, string? relType, string? targetType, string? props)
     {
-        var values = JsonNode.Parse(props ?? "{}") as JsonObject ?? [];
+        var values = JsonObjects.Parse(props);
         return string.Join(" · ", new[] { $"{sourceType} {relType} {targetType}" }.Concat(values.Select(v => $"{v.Key}: {Shown(v.Value)}")));
     }
 
     // The key, then each value, such as "s1 · city: Bern · rating: 4".
     private static string Detail(string? key, string? props)
     {
-        var values = JsonNode.Parse(props ?? "{}") as JsonObject ?? [];
+        var values = JsonObjects.Parse(props);
         return string.Join(" · ", new[] { key ?? "" }.Concat(values.Select(v => $"{v.Key}: {Shown(v.Value)}")));
     }
 

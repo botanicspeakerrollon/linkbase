@@ -96,7 +96,7 @@ public sealed partial class CsvImportService(IDbContextFactory<LinkbaseDbContext
                 ?? new RecordType(mapping.Type, null, null, mapping.Fields.Select(f => new RecordField(f.Key, f.Type)).ToList());
             rows = rows.Select(row =>
             {
-                var props = JsonNode.Parse(row.Props) as JsonObject ?? [];
+                var props = JsonObjects.Parse(row.Props);
                 _hooks.BeforeSave(type, row.Name, props);
                 return row with { Props = props.ToJsonString() };
             }).ToList();
