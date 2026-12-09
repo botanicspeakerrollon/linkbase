@@ -1,6 +1,6 @@
 # Changes since the live version
 
-A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 338 files changed, 23982 insertions(+), 15253 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 54 commits and five merges, not counting updates to this file.
+A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 350 files changed, 25695 insertions(+), 15273 deletions(-). This file isn't counted. Everything here is pushed to the remote, which is ahead of the live version.
 
 Part 1 says what changed in terms of what people can do. Part 2 lists every changed file. Requirement ids refer to [requirements.md](requirements.md).
 
