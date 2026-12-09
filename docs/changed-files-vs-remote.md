@@ -78,6 +78,7 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 - More tests, mainly of refresh sources, page fetching, sign-in handlers, attachments, notifications, cleanup and the timeline. A trace tree test that could fail on a redraw is fixed. A second round covers the model editor's refusals, history wording, security settings, outside server answers, record lists, the trace tree, CSV links and labels, and records the figures in [test coverage](test-coverage.md). A third covers the record page and its history, the Explore canvas and keys, the model page and the New model page. A fourth covers file uploads, the model page, the staged import review, and the add-link and trace dialogs. A fifth went after branch coverage: the question checker, the search phrase's ranking, the revert refusals and the Explore keys, with stored JSON objects and CSV cells now read in one place each.
 - Whitespace fixed so that CI's formatting check passes. It was failing before these changes too.
 - A circuit-level load test (PERF-5): `scripts/circuit-load-test.ps1` opens hundreds of real Blazor Server circuits against a running app, and `scripts/circuit-load-rig.sh` builds a copy of the demo stack to run it against. [performance.md](performance.md) has the results and what resources buy against what needs a different design.
+- The Explore search box waits 250 ms after the last key before asking the database for matching values, which took the load test's ceiling from about 200 to about 500 people (FUN-1, PERF-5).
 - New guides to [migrations](migrations.md) and to [learning the stack](learning.md), and a test that the generated migration script runs.
 - Requirements corrected in several places, and DEP-9's status reworded.
 - Architecture, reference, operations, schema, models, Postgres, performance and README docs brought up to date. The performance figures are marked as measured on an earlier schema.
@@ -123,6 +124,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `src/Linkbase/Core/Explore/ExplorePage.razor.cs` | Inverse names (DAT-11) |
 | Modified | `src/Linkbase/Core/Explore/PathDialog.razor` | Inverse names (DAT-11) |
 | Modified | `src/Linkbase/Core/Explore/PatternBuilder.cs` | Inverse names (DAT-11) |
+| Modified | `src/Linkbase/Core/Explore/PatternSearchBar.razor` | Search box waits for a pause (FUN-1) |
 | Modified | `src/Linkbase/Core/Explore/TraceDialog.razor` | Inverse names (DAT-11) |
 | Added | `src/Linkbase/Core/Extraction/ExtractionSettings.cs` | Core cleanup |
 | Modified | `src/Linkbase/Core/Extraction/ModelExtractionService.cs` | Viewer lockdown (SEC-9) |
@@ -272,7 +274,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `docs/operations.md` | Field refresh (INT-7) |
 | Modified | `docs/performance.md` | Field refresh (INT-7), circuit load test (PERF-5) |
 | Modified | `docs/postgres.md` |  |
-| Modified | `docs/reference.md` | Field refresh (INT-7) |
+| Modified | `docs/reference.md` | Field refresh (INT-7), search box pause (FUN-1) |
 | Added | `docs/refresh-sources.md` | Field refresh (INT-7) |
 | Modified | `docs/requirements.md` | Field refresh (INT-7), circuit load test (PERF-5) |
 | Modified | `docs/schema.md` | Migration squash |
@@ -380,6 +382,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Added | `tests/Linkbase.Tests/CircuitLoad/MessagePackLite.cs` | Circuit load test (PERF-5) |
 | Added | `tests/Linkbase.Tests/CircuitLoad/RenderBatchReader.cs` | Circuit load test (PERF-5) |
 | Added | `tests/Linkbase.Tests/CircuitLoadTests.cs` | Circuit load test (PERF-5) |
+| Added | `tests/Linkbase.Tests/SearchBarLookupTests.cs` | Search box waits for a pause (FUN-1) |
 | Added | `tests/Linkbase.Tests/ChangeReverterRefusalTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/ChromiumLauncher.cs` | Browser test fix |
 | Added | `tests/Linkbase.Tests/CleanupAndTimelinePageTests.cs` | More tests |

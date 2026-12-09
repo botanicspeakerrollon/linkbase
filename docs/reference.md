@@ -92,7 +92,7 @@ joined by relationships written `REL →` or `← REL`, or `INVERSE →` when th
 | boolean | `=` |
 
 Typing plain text searches every record's name and values. Suggestions follow the step you are on and draw values from the
-data. Typing `graph` shows the model itself (types as nodes, relationships as links); *Show all* on a type brings in its records.
+data. Types, relationships and properties appear at once; values from the data appear about a quarter of a second after you stop typing. Typing `graph` shows the model itself (types as nodes, relationships as links); *Show all* on a type brings in its records.
 
 *Ask.* The Ask box under the search bar (`a`) turns a question of up to 300 characters into a pattern via an LLM call and puts it in the search
 bar, where it can be read and edited. Only the question and the model's type, field and relationship names are sent out. The

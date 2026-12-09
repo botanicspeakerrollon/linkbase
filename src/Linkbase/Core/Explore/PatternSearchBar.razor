@@ -136,6 +136,10 @@
     // the page as it opens.
     [Parameter] public bool AutoFocus { get; set; }
 
+    // How long typing must pause before the suggestions that come from the database (matching values and properties) are
+    // asked for. The ones the page already knows show at once. Zero asks on every key.
+    [Parameter] public TimeSpan LookupDelay { get; set; } = TimeSpan.FromMilliseconds(250);
+
     // ARIA wants the words true and false, which a C# bool doesn't render as. hotkeys.js reads this too.
     private bool SuggestionsShown => _open && _suggestions.Count > 0;
 
@@ -364,6 +368,14 @@
         {
             IReadOnlyList<PropertyMatch> matches = [];
             IReadOnlyList<string> values = [];
+
+            // Each key cancels the lookup the one before started, but by then it is usually well under way, and only the last
+            // one of a word is ever shown. Waiting for a pause leaves the database one lookup for the word, not one per key.
+            if ((_builder.NeedsValues || (_builder.PendingKey is null && _text.Trim().Length >= 2)) && LookupDelay > TimeSpan.Zero)
+            {
+                await Task.Delay(LookupDelay, lookup.Token);
+            }
+
             if (_builder.NeedsValues)
             {
                 values = await Graph.PropertyValuesAsync(_builder.CurrentLabel, _builder.PendingKey!, _text, _builder.PendingIsList, lookup.Token);

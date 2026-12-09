@@ -310,6 +310,29 @@ suggestion lookups and one search. Only the last lookup of a word is ever used.
 a new connection passes the 15 s connect timeout, the exception reaches the page unhandled, and Blazor ends the circuit. The
 person loses their page and their search, not just time. This is the same collapse seen in the database-only test above.
 
+### After waiting for a pause in typing
+
+The search box now waits 250 ms after the last key before asking the database for matching values and properties
+(`PatternSearchBar.LookupDelay`). Types, relationships and property names still show at once. The same test, on the 14-CPU
+database with the image built from that change:
+
+| Circuits | Lost | Search median | 95th | Slowest | Database CPU at peak | App memory at peak |
+| --- | --- | --- | --- | --- | --- | --- |
+| 200 | 0 | 30 ms | 62 ms | 187 ms | 203% | 0.8 GB |
+| 300 | 0 | 31 ms | 72 ms | 253 ms | 336% | 1.3 GB |
+| 400 | 0 | 33 ms | 68 ms | 208 ms | 500% | 1.9 GB |
+| 500 | 0 | 36 ms | 75 ms | 151 ms | 613% | 1.8 GB |
+| 700 | 3 | 63 ms | 231 ms | 623 ms | 950% | 3.0 GB |
+
+Before the change 300 lost 68 circuits (95th percentile 847 ms) and the database was pinned at 1,200%. Now 500 is comfortable and
+the database at 300 circuits is at about a quarter of the CPU it used. The suggestion query fell from 15,269 calls for 4,387
+searches to about one per search (4,766 for 4,764), and its mean from 61 ms to 23 ms, because it no longer competes with
+itself. At 700 the database is near its limit again and the app holds 3 GB, so memory per circuit starts to matter
+too. The ceiling on this PC moved from about 200 to between 500 and 700.
+
+This is the best case for the change. The test types 120 ms a key, so a word is one lookup. Someone who pauses for more than
+250 ms between keys, or who types slowly, still makes a lookup at each pause. The saving is smaller for them, and was not measured.
+
 ### Resources against architecture
 
 | Lever | What it buys | Evidence |
@@ -317,15 +340,16 @@ person loses their page and their search, not just time. This is the same collap
 | More app CPU or memory | Nothing yet. One process held 300 circuits in 1.8 GB at under 240% CPU, and the app was never the limit. Thousands per process look possible but were not measured. | Measured to 300 |
 | More database CPU | The clean ceiling moved from about 100 circuits on 4 CPUs to about 150 on 8 and about 200 on 14. Real, but less than proportional: each doubling bought about 1.4 times the users. | Measured |
 | Postgres settings | The stock demo settings broke at 100 to 200. `max_connections` above the pool, and a larger `shared_buffers`, are free. The two were changed together, so which mattered more isn't separated. | Measured, confounded |
-| Fewer suggestion lookups (debounce, or skip until the word pauses) | Takes about 60% of the database's work for the same people, about 2.5 times the headroom. It is code in `PatternSearchBar.RefreshAsync`, and it needs no new architecture. | Estimated from the query share, not measured |
+| Fewer suggestion lookups (wait for a pause in typing) | Done. It took the ceiling from about 200 circuits to between 500 and 700 on the 14-CPU database, with no new architecture. | Measured, for fast typists |
 | Cache the schema, counts and suggestions per model | The model changes only on import, so they can be kept until a write. See "What it doesn't fix" above. | Estimated |
 | Catch database errors in the page | A slow database would show a message instead of ending the circuit. It doesn't raise the ceiling, but it turns a collapse into a slow patch. | Observed failure, fix not built |
 | More replicas of the app | Spreads circuits but not the database, so it doesn't help while the database is the limit. Needs sticky sessions, and a restart drops sessions. | Not measured |
 | Read replicas of the database, or a separate search index for suggestions | The way past one database's CPU. Explore only reads, so reads could go to replicas, but nothing in the app routes them yet. | Not built |
 
-So the architecture is not what stops a few hundred people today. A single Postgres is, and within it a query that runs on
-every keystroke. On this PC, 200 people at one search every 10 s is comfortable and 300 is not. Boosting the app tier
-changes nothing, boosting the database helps with diminishing returns, and the cheapest large gain is less work per search. The
+So the architecture was not what stopped a few hundred people. A single Postgres was, and within it a query that ran on
+every keystroke. Before the change, 200 people at one search every 10 s was comfortable on this PC and 300 was not. After it, 500 is
+comfortable. Boosting the app tier changed nothing, boosting the database helped with diminishing returns, and the large gain
+was less work per search. The
 hard limits are the two the design chose: one Postgres that every circuit reads from, and a server round trip for every
 keystroke. Past what one database can serve, the answer is read replicas or moving suggestions into a precomputed index, not
 a different framework.
