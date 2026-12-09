@@ -1,6 +1,6 @@
 # Changes since the live version
 
-A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 338 files changed, 23867 insertions(+), 15245 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 46 commits and five merges, not counting updates to this file.
+A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 338 files changed, 23982 insertions(+), 15253 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 54 commits and five merges, not counting updates to this file.
 
 Part 1 says what changed in terms of what people can do. Part 2 lists every changed file. Requirement ids refer to [requirements.md](requirements.md).
 
@@ -41,11 +41,16 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 
 **The demo on OpenShift (DEP-11, Partial).** An `openshift-demo` overlay runs the demo and its monitoring server on a cluster. It has never been applied to a real cluster.
 
+**A collapsible Records group in the rail (REC-1).** The generated list pages are linked from one *Records* group at the end of the rail, shut unless the current page is one of them, so a model with many types no longer pushes the other links off screen. The `g` numbers of Timeline, Cleanup, Model and Guide are lower in such models.
+
+**The demo writes an audit log.** `appsettings.Demo.json` turns on the `audit-log` hook with the `console` kind.
+
 **A C4 container diagram,** `docs/diagrams/c4-containers.svg`.
 
 ### Fixed
 
 - **Only administrators change or make models (SEC-13, SEC-15).** Before, anyone could delete a type, delete a field with its values, rename a relationship or make up to 50 databases. Others now see the Model page without its buttons, and no New model. What an administrator may do is listed in [operations](operations.md#administrators). A blank `Auth:Admin:Claim` counts as unset.
+- **Refresh now showed no progress (INT-7).** The Refresh page read its counts once as a run began, so the numbers and "Asking now." stayed frozen until `r` was pressed. It now looks again every 1.5 seconds while a field is being asked, and stops when none is.
 - **Sorting a record list could freeze it (REC-2).** Clearing a sort, or moving it to another column, set off an endless re-sort.
 - **"Label all n…" stayed at 0 (SEC-7)** and greyed out, however many records the list held.
 - **Attachment downloads (INT-6).** A download address now names its model, `/uploads/{model}/{id}`. Before, an attachment in any model but the first was missing, or another model's file came back. The old `/uploads/{id}` address is gone.
@@ -100,7 +105,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Status | File | Feature |
 | --- | --- | --- |
 | Modified | `src/Linkbase/Components/Layout/HotkeysDialog.razor` | Fixes |
-| Modified | `src/Linkbase/Components/Layout/MainLayout.razor` | Field refresh (INT-7) |
+| Modified | `src/Linkbase/Components/Layout/MainLayout.razor` | Field refresh (INT-7), Records group |
 | Modified | `src/Linkbase/Components/Pages/Home.razor` | Core cleanup |
 | Modified | `src/Linkbase/Components/Pages/UserGuide.razor` | Fixes |
 | Modified | `src/Linkbase/Core/Api/ApiEndpoints.cs` | Inverse names (DAT-11) |
