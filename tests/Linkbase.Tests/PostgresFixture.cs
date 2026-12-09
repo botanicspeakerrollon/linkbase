@@ -138,7 +138,9 @@ internal sealed class PostgresServer
         if (_container is not null)
         {
             await _container.StartAsync();
-            _connectionString = _container.GetConnectionString();
+            // Through Docker Desktop on Windows a connection now and then stalls for 15 to 30 seconds before it goes through,
+            // although Postgres itself is quick. The default 15 s gave up on those, so wait for them instead.
+            _connectionString = new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Timeout = 60, CommandTimeout = 60 }.ConnectionString;
         }
         else
         {
