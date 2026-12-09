@@ -1,6 +1,6 @@
 # Changes since the live version
 
-A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 327 files changed, 23157 insertions(+), 15227 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 35 commits and five merges, not counting updates to this file.
+A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 328 files changed, 23374 insertions(+), 15227 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 37 commits and five merges, not counting updates to this file.
 
 Part 1 says what changed in terms of what people can do. Part 2 lists every changed file. Requirement ids refer to [requirements.md](requirements.md).
 
@@ -80,6 +80,7 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 - The docs were checked against the code and corrected, among them the `types` example and the `PerSecond` limit in the models and operations docs. The Account page now says an administrator also covers the Refresh page.
 - A browser test that failed because it clicked before the page was interactive is fixed, and browser assertions now wait up to 30 s.
 - Test databases now pool their connections, so a run on Windows no longer leaves thousands of sockets waiting to close. Some tests still fail at random with database timeouts.
+- A [security audit against NIST publications](security-audit-nist.md). It lists open findings and changes no code.
 
 ## Part 2: Changed files
 
@@ -88,11 +89,11 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Area | Files | Added | Modified | Renamed | Removed |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Core and UI | 137 | 26 | 93 | 4 | 14 |
-| Docs | 25 | 8 | 17 | 0 | 0 |
+| Docs | 26 | 9 | 17 | 0 | 0 |
 | Models | 20 | 6 | 14 | 0 | 0 |
 | Other | 56 | 45 | 10 | 1 | 0 |
 | Tests | 89 | 43 | 46 | 0 | 0 |
-| **Total** | **327** | **128** | **180** | **5** | **14** |
+| **Total** | **328** | **129** | **180** | **5** | **14** |
 
 ### Core and UI
 
@@ -264,6 +265,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Added | `docs/refresh-sources.md` | Field refresh (INT-7) |
 | Modified | `docs/requirements.md` | Field refresh (INT-7) |
 | Modified | `docs/schema.md` | Migration squash |
+| Added | `docs/security-audit-nist.md` | NIST audit |
 | Added | `docs/test-coverage.md` | More tests |
 
 ### Models
