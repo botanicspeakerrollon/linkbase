@@ -27,7 +27,21 @@ public sealed class RefreshNowPageTests(PostgresFixture fixture) : UiTestBase(fi
             throw new InvalidOperationException("The test asks no source.");
     }
 
-    private async Task<ModelFactory> OpenAsync(string refresh)
+    private sealed class AnswersTrue : IRefreshSourceKind
+    {
+        public string Id => HttpJsonSourceKind.KindId;
+        public IEnumerable<string> Problems(RefreshSource source, ModelRefresh refresh) => [];
+
+        public TaskCompletionSource Release { get; } = new();
+
+        public async Task<RefreshAnswer> FetchAsync(RefreshRequest request, CancellationToken cancellationToken)
+        {
+            await Release.Task.WaitAsync(cancellationToken);
+            return new RefreshAnswer(RefreshAnswerKind.Value, System.Text.Json.Nodes.JsonValue.Create(true), null, "https://apm.test/x");
+        }
+    }
+
+    private async Task<ModelFactory> OpenAsync(string refresh, IRefreshSourceKind? kind = null)
     {
         var folder = Path.Combine(Path.GetTempPath(), $"refresh-now-{Guid.NewGuid():N}");
         Directory.CreateDirectory(folder);
@@ -37,15 +51,20 @@ public sealed class RefreshNowPageTests(PostgresFixture fixture) : UiTestBase(fi
               "types": [ { "name": "Svc", "source": { "file": "svc.csv", "key": "id", "name": "name" },
                 "fields": [ { "key": "is_running", "type": "boolean"{{refresh}} } ] } ] }
             """);
-        var factory = new ModelFactory(await Fixture.CreateModelDatabaseAsync("SELECT 1"));
+        var connectionString = await Fixture.CreateModelDatabaseAsync("SELECT 1");
+        var factory = new ModelFactory(connectionString);
         await new ModelLoader(factory, Linkbase.Domains.RegisteredDomains.Registry).LoadAsync(Path.Combine(folder, "model.json"), TextWriter.Null);
         Services.AddSingleton<IDbContextFactory<LinkbaseDbContext>>(factory);
-        Services.AddSingleton(new RefreshSources(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Refresh:Sources:apm:BaseUrl"] = "https://apm.test",
-        }).Build()));
+            ["Models:m:Name"] = "Monitored",
+            ["ConnectionStrings:m"] = connectionString,
+        }).Build();
+        Services.AddSingleton(new ModelCatalog(configuration, Linkbase.Domains.RegisteredDomains.Registry));
+        Services.AddSingleton(new RefreshSources(configuration));
         Services.AddSingleton(sp => new RefreshCoordinator(
-            sp.GetRequiredService<ModelCatalog>(), sp.GetRequiredService<RefreshSources>(), [new NeverAnswers()], TimeProvider.System,
+            sp.GetRequiredService<ModelCatalog>(), sp.GetRequiredService<RefreshSources>(), [kind ?? new NeverAnswers()], TimeProvider.System,
             NullLogger<RefreshCoordinator>.Instance));
         Services.AddSingleton<RefreshRepository>();
         return factory;
@@ -87,5 +106,23 @@ public sealed class RefreshNowPageTests(PostgresFixture fixture) : UiTestBase(fi
 
         await KeyAsync(cut, "r");
         cut.WaitForAssertion(() => Assert.Equal("1", cut.FindAll(".refresh-definition tbody td")[2].TextContent.Trim()));
+    }
+
+    [Fact]
+    public async Task The_counts_move_by_themselves_after_Refresh_now_and_Asking_now_goes_away()
+    {
+        var source = new AnswersTrue();
+        await OpenAsync(Hourly, source);
+        var cut = RenderPage<Linkbase.Core.Refresh.RefreshPage>();
+        Sees(cut, "Svc.is_running");
+        Assert.Equal("0", cut.FindAll(".refresh-definition tbody td")[1].TextContent.Trim());
+
+        await KeyAsync(cut, "n");
+        Sees(cut, "Asking now.");
+        source.Release.SetResult();
+
+        // No r: the page looks again on its own, and the record the source answered shows as ok.
+        cut.WaitForAssertion(() => Assert.Equal("1", cut.FindAll(".refresh-definition tbody td")[1].TextContent.Trim()), TimeSpan.FromSeconds(15));
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Asking now.", cut.Markup), TimeSpan.FromSeconds(15));
     }
 }

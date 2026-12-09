@@ -1,5 +1,6 @@
 @using Linkbase.Core.Time
 @page "/refresh"
+@implements IDisposable
 @inject TimeProvider Time
 @inject RefreshRepository Refresh
 @inject ISnackbar Snackbar
@@ -9,7 +10,7 @@
 
 <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-1">Refresh</MudText>
 <MudText Typo="Typo.body2" Class="mb-3" Style="color: var(--mud-palette-text-secondary)">
-    Fields whose value is fetched from an outside source on a schedule. The model file sets how often and when; nothing here changes that. The counts cover the records you can see. Refresh now asks for every record of a field, including any you can't, ignoring its window. It carries on if you leave the page; press r to see how far it has got.
+    Fields whose value is fetched from an outside source on a schedule. The model file sets how often and when; nothing here changes that. The counts cover the records you can see. Refresh now asks for every record of a field, including any you can't, ignoring its window. It carries on if you leave the page. While a field is being asked the counts update by themselves; press r to read them again.
 </MudText>
 
 @if (_refused is not null)
@@ -66,6 +67,7 @@ else
 }
 
 @code {
+    private static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(1.5);
     private static readonly string[] Hotkeys = ["r", "n"];
 
     private IReadOnlyList<RefreshDefinitionInfo> _definitions = [];
@@ -74,10 +76,18 @@ else
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
-    private async Task LoadAsync()
+    private readonly CancellationTokenSource _leaving = new();
+    private bool _polling;
+
+    // Quiet is for a reload of what is already on screen, so the table stays put instead of giving way to a progress bar.
+    private async Task LoadAsync(bool quiet = false)
     {
-        _busy = true;
-        StateHasChanged();
+        if (!quiet)
+        {
+            _busy = true;
+            StateHasChanged();
+        }
+
         try
         {
             _definitions = await Refresh.DefinitionsAsync();
@@ -88,6 +98,52 @@ else
         }
 
         _busy = false;
+        StartPolling();
+    }
+
+    // The run is in the background, so nothing tells the page its counts moved: look again while any field is being asked,
+    // which also clears "Asking now." and the disabled button when it ends.
+    private void StartPolling()
+    {
+        if (_polling || _leaving.IsCancellationRequested || !_definitions.Any(d => Refresh.IsRefreshing(d.Field)))
+        {
+            return;
+        }
+
+        _polling = true;
+        _ = InvokeAsync(PollAsync);
+    }
+
+    private async Task PollAsync()
+    {
+        try
+        {
+            while (!_leaving.IsCancellationRequested && _definitions.Any(d => Refresh.IsRefreshing(d.Field)))
+            {
+                await Task.Delay(PollEvery, _leaving.Token);
+                await LoadAsync(quiet: true);
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left.
+        }
+        finally
+        {
+            _polling = false;
+        }
+
+        if (!_leaving.IsCancellationRequested)
+        {
+            StateHasChanged();
+        }
+    }
+
+    public void Dispose()
+    {
+        _leaving.Cancel();
+        _leaving.Dispose();
     }
 
     private string When(DateTimeOffset? at) => at is null ? "never" : Time.Format(at.Value, "d MMM HH:mm:ss");
