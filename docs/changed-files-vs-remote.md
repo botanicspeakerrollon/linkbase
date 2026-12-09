@@ -1,6 +1,6 @@
 # Changes since the live version
 
-A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 328 files changed, 23374 insertions(+), 15227 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 37 commits and five merges, not counting updates to this file.
+A review aid, not part of the app's documentation. It compares this version with what was live at `c9459f36`: 338 files changed, 23860 insertions(+), 15244 deletions(-). This file isn't counted. The remote was already at `29df538`, some way past the live version, and everything since then is 44 commits and five merges, not counting updates to this file.
 
 Part 1 says what changed in terms of what people can do. Part 2 lists every changed file. Requirement ids refer to [requirements.md](requirements.md).
 
@@ -70,7 +70,7 @@ Part 1 says what changed in terms of what people can do. Part 2 lists every chan
 
 ### Documentation, data and tests only
 
-- More tests, mainly of refresh sources, page fetching, sign-in handlers, attachments, notifications, cleanup and the timeline. A trace tree test that could fail on a redraw is fixed. A second round covers the model editor's refusals, history wording, security settings, outside server answers, record lists, the trace tree, CSV links and labels, and records the figures in [test coverage](test-coverage.md). A third covers the record page and its history, the Explore canvas and keys, the model page and the New model page. A fourth covers file uploads, the model page, the staged import review, and the add-link and trace dialogs.
+- More tests, mainly of refresh sources, page fetching, sign-in handlers, attachments, notifications, cleanup and the timeline. A trace tree test that could fail on a redraw is fixed. A second round covers the model editor's refusals, history wording, security settings, outside server answers, record lists, the trace tree, CSV links and labels, and records the figures in [test coverage](test-coverage.md). A third covers the record page and its history, the Explore canvas and keys, the model page and the New model page. A fourth covers file uploads, the model page, the staged import review, and the add-link and trace dialogs. A fifth went after branch coverage: the question checker, the search phrase's ranking, the revert refusals and the Explore keys, with stored JSON objects and CSV cells now read in one place each.
 - Whitespace fixed so that CI's formatting check passes. It was failing before these changes too.
 - New guides to [migrations](migrations.md) and to [learning the stack](learning.md), and a test that the generated migration script runs.
 - Requirements corrected in several places, and DEP-9's status reworded.
@@ -88,12 +88,12 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 
 | Area | Files | Added | Modified | Renamed | Removed |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Core and UI | 137 | 26 | 93 | 4 | 14 |
+| Core and UI | 142 | 27 | 97 | 4 | 14 |
 | Docs | 26 | 9 | 17 | 0 | 0 |
 | Models | 20 | 6 | 14 | 0 | 0 |
 | Other | 56 | 45 | 10 | 1 | 0 |
-| Tests | 89 | 43 | 46 | 0 | 0 |
-| **Total** | **328** | **129** | **180** | **5** | **14** |
+| Tests | 94 | 48 | 46 | 0 | 0 |
+| **Total** | **338** | **135** | **184** | **5** | **14** |
 
 ### Core and UI
 
@@ -107,7 +107,9 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `src/Linkbase/Core/Cleanup/CleanupRepository.cs` | Core cleanup |
 | Modified | `src/Linkbase/Core/CsvImport/CsvImportPanel.razor` | Import label (SEC-20) |
 | Modified | `src/Linkbase/Core/CsvImport/CsvImportPanel.razor.cs` | Import label (SEC-20) |
+| Modified | `src/Linkbase/Core/CsvImport/CsvImportService.Reading.cs` | Branch clean-up |
 | Modified | `src/Linkbase/Core/CsvImport/CsvImportService.Staging.cs` | Viewer lockdown (SEC-9) |
+| Modified | `src/Linkbase/Core/CsvImport/CsvImportService.Values.cs` | Branch clean-up |
 | Modified | `src/Linkbase/Core/CsvImport/CsvImportService.cs` | Import label (SEC-20) |
 | Modified | `src/Linkbase/Core/DomainRegistry.cs` | Core cleanup |
 | Modified | `src/Linkbase/Core/Explore/AskBox.razor` | Core cleanup |
@@ -127,6 +129,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `src/Linkbase/Core/Home/HomeRepository.cs` | Viewer lockdown (SEC-9) |
 | Modified | `src/Linkbase/Core/IDomainModule.cs` | Core cleanup |
 | Modified | `src/Linkbase/Core/Import/ImportHubPage.razor` | Core cleanup |
+| Added | `src/Linkbase/Core/JsonObjects.cs` | Branch clean-up |
 | Modified | `src/Linkbase/Core/Models/CurrentModel.cs` | Default labels |
 | Modified | `src/Linkbase/Core/Models/ModelCommands.cs` | Viewer lockdown (SEC-9) |
 | Modified | `src/Linkbase/Core/Models/ModelCreator.cs` | Download fix (INT-6) |
@@ -153,6 +156,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `src/Linkbase/Core/Records/RecordModels.cs` |  |
 | Modified | `src/Linkbase/Core/Records/RecordPage.razor` | Field refresh (INT-7) |
 | Modified | `src/Linkbase/Core/Records/RecordReader.cs` |  |
+| Modified | `src/Linkbase/Core/Records/RecordRepository.Values.cs` | Branch clean-up |
 | Modified | `src/Linkbase/Core/Records/RecordRepository.Writes.cs` | Viewer lockdown (SEC-9) |
 | Added | `src/Linkbase/Core/Refresh/Examples/VulnerabilityScannerSourceKind.cs` | Field refresh (INT-7) |
 | Added | `src/Linkbase/Core/Refresh/HttpJsonSourceKind.cs` | Field refresh (INT-7) |
@@ -223,6 +227,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Added | `src/Linkbase/Data/RefreshEntities.cs` | Field refresh (INT-7) |
 | Modified | `src/Linkbase/Domains/Climbing/ClimbingDomain.cs` | Core cleanup |
 | Added | `src/Linkbase/Domains/Climbing/ClimbingEnums.cs` | Core cleanup |
+| Modified | `src/Linkbase/Domains/Climbing/Data/GenericTripService.cs` | Branch clean-up |
 | Modified | `src/Linkbase/Domains/Climbing/Data/LogbookRepository.cs` | Viewer lockdown (SEC-9) |
 | Modified | `src/Linkbase/Domains/Climbing/Features/Guide/ClimbingGuidePage.razor` | Fixes |
 | Added | `src/Linkbase/Domains/Climbing/Import/ClimbingSources.cs` | Core cleanup |
@@ -363,6 +368,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `tests/Linkbase.Tests/AskTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/BrowserTests.cs` | Browser test fix |
 | Modified | `tests/Linkbase.Tests/ChangeRecorderCoverageTests.cs` | Default labels |
+| Added | `tests/Linkbase.Tests/ChangeReverterRefusalTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/ChromiumLauncher.cs` | Browser test fix |
 | Added | `tests/Linkbase.Tests/CleanupAndTimelinePageTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/ClimbingHookTests.cs` | Default labels |
@@ -373,6 +379,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `tests/Linkbase.Tests/EdgeCaseTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/EverydayUseTests.cs` | Viewer lockdown (SEC-9) |
 | Added | `tests/Linkbase.Tests/ExploreCanvasAndKeyTests.cs` | More tests |
+| Added | `tests/Linkbase.Tests/ExploreKeyGuardTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/ExtractionMatchingTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/FieldLabelModelTests.cs` | Viewer lockdown (SEC-9) |
 | Modified | `tests/Linkbase.Tests/GenericImportTests.cs` | Core cleanup |
@@ -386,6 +393,7 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Added | `tests/Linkbase.Tests/ImportLabelTests.cs` | Import label (SEC-20) |
 | Modified | `tests/Linkbase.Tests/ImportStagingTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/InverseRelationshipTests.cs` | Inverse names (DAT-11) |
+| Added | `tests/Linkbase.Tests/JsonObjectsTests.cs` | More tests |
 | Added | `tests/Linkbase.Tests/JsonPathTests.cs` | Field refresh (INT-7) |
 | Modified | `tests/Linkbase.Tests/LabelsTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/LinkHistoryAndLabelFieldTests.cs` | More tests |
@@ -408,6 +416,8 @@ Status is against `c9459f36`. Feature links a file back to Part 1; blank means i
 | Modified | `tests/Linkbase.Tests/OidcSettingsTests.cs` | Administrators (SEC-15) |
 | Modified | `tests/Linkbase.Tests/PageTests.cs` | Core cleanup |
 | Added | `tests/Linkbase.Tests/PageTextFetcherTests.cs` | More tests |
+| Added | `tests/Linkbase.Tests/PatternBuilderRankEdgeTests.cs` | More tests |
+| Added | `tests/Linkbase.Tests/PatternCheckerEdgeTests.cs` | More tests |
 | Modified | `tests/Linkbase.Tests/PostgresFixture.cs` | Test socket fix |
 | Modified | `tests/Linkbase.Tests/ParserEdgeCaseTests.cs` | Core cleanup |
 | Modified | `tests/Linkbase.Tests/ParserTests.cs` | Core cleanup |
